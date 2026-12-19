@@ -25,21 +25,26 @@ const Gallery = (() => {
     float a = alpha * (1. - smoothstep(-.8, .8, e)); c = vec4(col * a, a);
   }`;
   const DUST_VS = `#version 300 es
-  in vec3 tg; in vec4 sd; uniform vec2 res; uniform float persp, oy, H, y0, z0, ph, prog, time, ry, rx, burst, show, pulse, dpr; out float v;
+  in vec3 tg; in vec4 sd; uniform vec2 res; uniform float persp, oy, H, y0, z0, ph, prog, time, ry, rx, burst, show, pulse, dpr, pull, hover; uniform vec2 mouse; out float v;
   void main() {
     float k = smoothstep(sd.x, sd.x + .05, prog * 1.05), e = k * k * (3. - 2. * k);
     float rad = H * (.62 + 1.75 * sd.y * sd.y) * (1. + (1. - show) * 1.6), ang = sd.z * 6.2832 + ph * 1.7 / (.45 + sd.y * 1.6) + e * 3.;
     vec3 disc = vec3(cos(ang) * rad, (sd.w - .5) * H * .2 * (1. - sd.y * .6) + sin(ang * 3. + sd.w * 6.) * H * .022, sin(ang) * rad);
     disc.y += disc.z * .3 - disc.x * .1;
     vec3 b = tg * H + H * .0035 * vec3(sin(time * 2.1 + sd.w * 50.), cos(time * 1.7 + sd.z * 50.), 0.);
-    float d = length(b.xy) / H, w0 = (d - pulse * 1.5) * 8.; b += normalize(b + .001) * exp(-w0 * w0) * exp(-pulse * 1.6) * H * .1;
+    float d = length(b.xy) / H, w0 = (d - pulse * 1.15) * 7., hit = exp(-w0 * w0) * exp(-pulse * 1.5); b += normalize(b + .001) * hit * H * .16;
     b = vec3(b.x * cos(ry) + b.z * sin(ry), b.y, -b.x * sin(ry) + b.z * cos(ry)); b = vec3(b.x, b.y * cos(rx) - b.z * sin(rx), b.y * sin(rx) + b.z * cos(rx));
     vec3 q = mix(disc, b, e); q.y -= sin(e * 3.1416) * H * .3 * (sd.w - .25);
+    float tw = pull * 5. * (1. - length(q.xz) / (H * 3.)); q.xz = vec2(q.x * cos(tw) - q.z * sin(tw), q.x * sin(tw) + q.z * cos(tw)); q *= 1. - .965 * pull;
     q *= 1. + burst * (1. + 6. * sd.y); q.x += burst * H * .5 * sin(sd.z * 40.); q.y += y0; q.z += z0;
     float w = (persp - q.z) / persp;
+    vec2 away = q.xy / w - mouse; float r = length(away) / (H * .2); q.xy += away / (r * H * .2 + .5) * exp(-r * r) * H * .13 * hover * (1. - pull) * w;   // the points part around the pointer
     gl_Position = vec4(q.x / res.x * 2., -q.y / res.y * 2. + oy * w, 0., w);
     gl_PointSize = dpr * clamp((.9 + 1.5 * sd.w * sd.w) * mix(1.05, 1.55, e) / max(w, .2), .8, 6.);
-    v = show * (1. - burst) * mix(.28 + .5 * sd.w, .75 + .25 * sd.z, e);
+    // light: the near side is brighter, and a bright band climbs through the finished part
+    float near = clamp(b.z / H * 1.1 + .5, 0., 1.), band = (tg.y + .62 - fract(time * .34) * 1.5) * 9.; band = exp(-band * band) * e;
+    gl_PointSize = min(gl_PointSize * (1. + band * .7 + hit * .5), 9. * dpr);
+    v = show * (1. - burst) * mix(1., (.34 + .8 * near) + band * .8 + hit * .6, e) * mix(.28 + .5 * sd.w, .75 + .25 * sd.z, e);
   }`;
   const DUST_FS = `#version 300 es
   precision mediump float; in float v; out vec4 c; void main() { float r = length(gl_PointCoord - .5); float a = v * smoothstep(.5, .3, r); c = vec4(a); }`;
@@ -64,13 +69,13 @@ const Gallery = (() => {
   function initDust() {
     const sh = (t, s) => { const o = gl.createShader(t); gl.shaderSource(o, s); gl.compileShader(o); if (!gl.getShaderParameter(o, gl.COMPILE_STATUS)) console.error(gl.getShaderInfoLog(o)); return o; };
     dust = gl.createProgram(); gl.attachShader(dust, sh(gl.VERTEX_SHADER, DUST_VS)); gl.attachShader(dust, sh(gl.FRAGMENT_SHADER, DUST_FS)); gl.linkProgram(dust);
-    for (const n of ['res', 'persp', 'oy', 'H', 'y0', 'z0', 'ph', 'prog', 'time', 'ry', 'rx', 'burst', 'show', 'pulse', 'dpr']) D[n] = gl.getUniformLocation(dust, n);
+    for (const n of ['res', 'persp', 'oy', 'H', 'y0', 'z0', 'ph', 'prog', 'time', 'ry', 'rx', 'burst', 'show', 'pulse', 'dpr', 'pull', 'hover', 'mouse']) D[n] = gl.getUniformLocation(dust, n);
     // the mark, as a cloud of points: some through its body, more along its edge so it reads sharply
     const N = 300, c = document.createElement('canvas'), x = c.getContext('2d', { willReadFrequently: true }), m = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); c.width = c.height = N; x.scale(N / 100, N / 100);
     drawMark(m, 1); for (const p of m.children) { const d = p.getAttribute('d'); if (d) x.fill(new Path2D(d), 'evenodd'); }
     const px = x.getImageData(0, 0, N, N).data, on = (a, b) => a >= 0 && b >= 0 && a < N && b < N && px[(b * N + a) * 4 + 3] > 127, all = [], edge = [];
     for (let b = 0; b < N; b++) for (let a = 0; a < N; a++) if (on(a, b)) { all.push([a, b]); if (!on(a - 1, b) || !on(a + 1, b) || !on(a, b - 1) || !on(a, b + 1)) edge.push([a, b]); }
-    dustN = 42000; const v = new Float32Array(dustN * 7);
+    dustN = 90000; const v = new Float32Array(dustN * 7);
     for (let i = 0; i < dustN; i++) {
       const rim = i % 5 < 2, [a, b] = (rim ? edge : all)[Math.floor(Math.random() * (rim ? edge : all).length)], yy = (b + Math.random()) / N, face = Math.random();
       const z = rim ? (Math.random() - .5) * .26 : face < .8 ? (face < .4 ? .13 : -.13) : (Math.random() - .5) * .26;
@@ -84,7 +89,7 @@ const Gallery = (() => {
   function drawDust(t) {
     const { vw, vh, W, H, cy } = G.box, d = G.dust; gl.useProgram(dust); gl.bindVertexArray(dustVao);
     gl.uniform2f(D.res, vw, vh); gl.uniform1f(D.persp, W * 2.1); gl.uniform1f(D.oy, 1 - cy / vh * 2); gl.uniform1f(D.dpr, cv.width / vw);
-    const set = { H: H * 1.14, y0: -H * .03, z0: -orbitR() * .45, ph: d.ph, prog: d.p, time: calm.matches ? 0 : t, ry: calm.matches ? 0 : Math.sin(t * .55) * .5 + d.lx * .5, rx: calm.matches ? 0 : d.ly * -.3, burst: d.burst, show: d.show, pulse: Math.min(5, t - d.pulse) };
+    gl.uniform2f(D.mouse, ptr.x - vw / 2, ptr.y - cy); const set = { pull: d.pull, hover: calm.matches ? 0 : d.hover, H: H * 1.26, y0: H * .02, z0: -orbitR() * .45, ph: d.ph, prog: d.p, time: calm.matches ? 0 : t, ry: calm.matches ? 0 : Math.sin(t * .55) * .5 + d.lx * .5 + d.turn, rx: calm.matches ? 0 : d.ly * -.3, burst: d.burst, show: d.show, pulse: Math.min(5, t - d.pulse) };
     for (const k in set) gl.uniform1f(D[k], set[k]);
     gl.drawArrays(gl.POINTS, 0, dustN); gl.bindVertexArray(null); gl.useProgram(prog);
   }
@@ -124,19 +129,13 @@ const Gallery = (() => {
       if (!c) return { x: it.v.x || 0, y: (it.v.y || 0) + 60, z: -700, w: 120, ry: 0, bend: 0, a: 0 };
       return { x: c.x + c.w / 2 - vw / 2, y: c.y + c.h / 2 - cy, z: 0, w: c.w * (.84 + .16 * it.sel), ry: 0, bend: 0, a: 1 };
     }
-    if (G.mode === 'orbit') {                                  // around the growing 9, the one being installed in front
-      const on = G.ring, n = on.length, k = on.indexOf(it.id);
-      if (k < 0) return { x: 0, y: 0, z: -W * 1.4, w: 60, ry: 0, bend: 0, a: 0 };
-      const r = orbitR(), th = k / n * Math.PI * 2 + G.spin, c = Math.cos(th), w = Math.min(W * .3, n > 2 ? Math.PI * 2 * r / n * .8 : W * .3);
-      return { x: r * Math.sin(th), y: G.box.H * .2 + c * W * .1, z: r * c - r * .45, w, ry: -th, bend: -1 / r, a: 1 };
-    }
     if (G.mode === 'ring') {
       const on = G.ring, n = on.length, k = on.indexOf(it.id);
       if (k < 0) return { x: 0, y: 0, z: -900, w: 60, ry: 0, bend: 0, a: 0 };
       const r = Math.min(vw * .4, W * .74), th = k / n * Math.PI * 2 + G.spin, w = Math.min(W * .5, n > 2 ? Math.PI * 2 * r / n * .92 : W * .5);
       return { x: r * Math.sin(th), y: Math.cos(th) * W * .085, z: r * Math.cos(th) - r * .45, w, ry: -th, bend: -1 / r, a: 1 };
     }
-    if (G.mode === 'core') return { x: 0, y: 0, z: -orbitR() * .45, w: 26, ry: i * 1.3 + 5, bend: 0, a: 1 };   // all of it pulled into the 9
+    if (G.mode === 'core') return { x: 0, y: 0, z: -orbitR() * .45, w: 26, ry: i * 1.3 + 5, bend: 0, a: 0 };   // all of it pulled into the 9
     if (G.mode === 'open') {                                  // one picture fills the window, whole; the wheel goes closer
       const { vh } = G.box, w = openWidth(), off = i - G.pos, here = i === index, z = here ? G.zoom : 1;
       return { x: off * (w + 40) - (here ? G.panX : 0), y: 60 + (vh - 76) / 2 - cy - (here ? G.panY : 0), z: 0, w: w * z, ry: 0, bend: 0, a: Math.abs(off) < 1.7 && (here || G.zoom < 1.02) ? 1 : 0 };
@@ -155,21 +154,19 @@ const Gallery = (() => {
     const near = Math.max(0, Math.min(G.items.length - 1, Math.round(G.pos)));
     if (near !== index) { const d = Math.sign(near - index); index = near; G.onIndex?.(near, d); }
     if (G.mode === 'ring' && !drag) { G.spinV += ((calm.matches ? 0 : .35) - G.spinV) * Math.min(1, dt * 1.3); G.spin += dt * G.spinV; }
-    if (G.mode === 'orbit' && !calm.matches) {
-      const at = G.ring.indexOf(G.items[G.front]?.id), full = Math.PI * 2; let want = .22;
-      if (at >= 0) { let gap = (-at / G.ring.length * full + Math.sin(t * .9) * .07 - G.spin) % full; if (gap > Math.PI) gap -= full; if (gap < -Math.PI) gap += full; want = gap * 3.2; }
-      G.spinV += (want - G.spinV) * Math.min(1, dt * 5); G.spin += dt * G.spinV;
-    }
     const d = G.dust;
     if (d.on) {
       d.ph += dt * (.16 + d.energy * 1.5); d.show += ((d.going ? 1 : d.show) - d.show) * Math.min(1, dt * 2.6);
       d.lx += ((ptr.x / G.box.vw - .5) * 2 - d.lx) * Math.min(1, dt * 4); d.ly += ((ptr.y / G.box.vh - .5) * 2 - d.ly) * Math.min(1, dt * 4);
+      // each finished part turns the 9 once around
+      const tv = (d.turns * Math.PI * 2 - d.turn) * 22 - d.tv * 8.6; d.tv += tv * dt; d.turn += d.tv * dt;
+      d.hover += (((ptr.x || ptr.y) && d.going ? 1 : 0) - d.hover) * Math.min(1, dt * 4); d.pull = d.pulling ? Math.min(1, d.pull + dt * (.5 + d.pull * 5.5)) : d.pull * Math.exp(-dt * 9);
       if (!d.going) { d.burst = Math.min(1, d.burst + dt * 1.5); if (d.burst >= 1) { d.on = false; dirty = true; } }
     }
     const k = Math.min(1, dt * 9); G.zoom += (G.zoomTo - G.zoom) * k; G.panX += ((ptr.x - G.box.vw / 2) * (G.zoomTo - 1) - G.panX) * k; G.panY += ((ptr.y - G.box.vh / 2) * (G.zoomTo - 1) - G.panY) * k;
     ptr.on += (ptr.want - ptr.on) * Math.min(1, dt * 8);
     G.onFrame?.(G);
-    let busy = !!drag || G.pos !== G.goal || Math.abs(G.speed) > .01 || G.mode === 'ring' || G.mode === 'orbit' || G.mode === 'core' || d.on || Math.abs(G.zoomTo - G.zoom) > .001 || (G.mode === 'open' && G.zoom > 1.001) || Math.abs(ptr.want - ptr.on) > .01 || ptr.moved; ptr.moved = false;
+    let busy = !!drag || G.pos !== G.goal || Math.abs(G.speed) > .01 || G.mode === 'ring' || G.mode === 'core' || d.on || Math.abs(G.zoomTo - G.zoom) > .001 || (G.mode === 'open' && G.zoom > 1.001) || Math.abs(ptr.want - ptr.on) > .01 || ptr.moved; ptr.moved = false;
     const list = [];
     G.items.forEach((it, i) => {
       const want = G.chosen(it.id) ? 1 : 0; it.sv += ((want - it.sel) * 420 - it.sv * 24) * dt; it.sel += it.sv * dt; if (Math.abs(want - it.sel) > .002 || Math.abs(it.sv) > .02) busy = true; else { it.sel = want; it.sv = 0; }
@@ -211,9 +208,11 @@ const Gallery = (() => {
     },
     go(i, jump) { G.goal = Math.max(0, Math.min(G.items.length - 1, i)); if (jump || calm.matches) { G.pos = G.goal; G.v = 0; } wake(); },
     pointer(x, y, on) { ptr.x = x; ptr.y = y; ptr.want = on && !calm.matches ? 1 : 0; ptr.moved = true; wake(); },
-    rise() { if (!gl) return; if (!dust) { initDust(); gl.useProgram(prog); } Object.assign(G.dust, { on: true, going: true, p: 0, show: 0, burst: 0, energy: 0, pulse: -9 }); G.front = -1; wake(); },
+    rise() { if (!gl) return; if (!dust) { initDust(); gl.useProgram(prog); } Object.assign(G.dust, { on: true, going: true, pull: 0, pulling: false, turn: 0, turns: 0, tv: 0, hover: 0, p: 0, show: 0, burst: 0, energy: 0, pulse: -9 }); wake(); },
     beat() { G.dust.pulse = performance.now() / 1000; },
-    scatter() { G.dust.going = false; wake(); },
+    turn() { if (!calm.matches) G.dust.turns++; G.beat(); },
+    implode() { G.dust.pulling = true; wake(); },
+    scatter() { G.dust.pulling = G.dust.going = false; wake(); },
     closer(d) { G.zoomTo = Math.max(1, Math.min(4, G.zoomTo * (d < 0 ? 1.35 : 1 / 1.35))); if (G.zoomTo < 1.05) G.zoomTo = 1; wake(); },
     grab(x) { drag = { x, pos: G.pos, at: performance.now(), v: 0, moved: 0 }; wake(); },
     pull(x) { if (!drag) return; const now = performance.now(); if (G.mode === 'ring') { const d = (x - (drag.last ?? drag.x)) / (G.box.W * .9); drag.last = x; G.spin += d; G.spinV = .6 * G.spinV + .4 * d / Math.max(.004, (now - drag.at) / 1000); drag.at = now; drag.moved = Math.max(drag.moved, Math.abs(x - drag.x)); return wake(); } const n = G.items.length - 1, step = G.mode === 'open' ? openWidth() + 40 : G.box.W * 1.02; let p = drag.pos - (x - drag.x) / step; if (p < 0) p *= .3; if (p > n) p = n + (p - n) * .3; drag.v = .6 * drag.v + .4 * (p - G.pos) / Math.max(.004, (now - drag.at) / 1000); drag.at = now; drag.moved = Math.max(drag.moved, Math.abs(x - drag.x)); G.pos = p; wake(); },

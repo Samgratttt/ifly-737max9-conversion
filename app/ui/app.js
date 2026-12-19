@@ -236,7 +236,7 @@ async function summary() {
 }
 
 /* ---------- button to progress: the button floods the room with black, and drains back into itself ---------- */
-let target = 0, drawn = 0, raf = 0, part = '', phase = '';
+let target = 0, drawn = 0, raf = 0, part = '', phase = '', last = '';
 const PHASE = { download: 'Downloading', check: 'Checking files for', build: 'Building', remove: 'Removing', verify: 'Checking' };
 const say = t => { retext($('sub'), t); $('live').textContent = t; };
 function tick() {
@@ -250,7 +250,7 @@ function onProgress(p) {
   if (p.component === part && p.phase === phase) return;
   part = p.component; phase = p.phase;
   const i = data.items.find(x => x.id === p.component), k = Gallery.items.findIndex(x => x.id === p.component);
-  Gallery.front = k; if (k >= 0) { Gallery.go(k); Gallery.beat(); }
+  if (k >= 0) Gallery.go(k, true); if (p.component && p.component !== last) { if (last) Gallery.turn(); last = p.component; }
   say(p.phase === 'place' ? 'Moving into place' : p.phase === 'done' ? 'Finishing' : `${PHASE[p.phase] || 'Working on'} ${i ? i.title : 'the MAX 9'}`);
   if (p.phase === 'place' || p.phase === 'done') { $('cancel').hidden = true; if ($('ask').open) $('ask-no').click(); }
 }
@@ -260,29 +260,28 @@ function flood(on) {
   f.style.clipPath = on ? big : 'circle(0 at 50% 50%)';
   return calm.matches ? Promise.resolve() : f.animate([{ clipPath: on ? small : big }, { clipPath: on ? big : small }], { duration: on ? 950 : 850, easing: on ? 'cubic-bezier(.6,0,.15,1)' : OUT }).finished;
 }
-/* the end of an install: the 9 takes every livery in, then bursts, and the light comes from its middle */
+/* the end of an install: the 9 falls into a point and bursts, the liveries come out of it, and the light comes from its middle */
 async function flash() {
   const f = $('flash'), b = Gallery.box, big = `circle(${Math.hypot(b.vw, b.vh)}px at 50% ${b.cy}px)`;
   if (!calm.matches) { f.style.clipPath = big; await f.animate([{ clipPath: `circle(0px at 50% ${b.cy}px)` }, { clipPath: big }], { duration: 900, easing: 'cubic-bezier(.5,0,.2,1)' }).finished; }
   $('flood').style.clipPath = f.style.clipPath = 'circle(0 at 50% 50%)';
 }
 async function work(job, done, stoppable) {
-  working = true; const began = performance.now(); target = drawn = 0; part = phase = ''; const go = $('go');
+  working = true; const began = performance.now(); target = drawn = 0; part = phase = last = ''; const go = $('go');
   $('remove').hidden = $('repair').hidden = true; $('sum').innerHTML = ''; pctOdo.put(0); go.disabled = true;
   if (mode !== 'row') enter('row');
   parts('run'); body.add('dark'); go.classList.add('busy'); $('cancel').hidden = !stoppable; cursorTo(cx, cy, 0); stage.style.cursor = 'default'; say('Getting ready');
   flood(true); move($('pct-odo'), [{ transform: 'translateY(60%)', opacity: 0 }, { transform: 'none', opacity: 1 }], S.soft, { delay: 260 });
-  raf = requestAnimationFrame(tick); if (stoppable) { Flow.start(); Gallery.rise(); Gallery.set('orbit', { ring: Gallery.items.filter(i => chosen.has(i.id)).map(i => i.id), delay: .15 }); move($('flow'), [{ opacity: 0, transform: 'translateY(60px)' }, { opacity: 1, transform: 'none' }], S.soft, { delay: 420 }); }
+  raf = requestAnimationFrame(tick); if (stoppable) { Flow.start(); Gallery.rise(); Gallery.set('core'); move($('flow'), [{ opacity: 0, transform: 'translateY(60px)' }, { opacity: 1, transform: 'none' }], S.soft, { delay: 420 }); }
   let error = null, result;
   try { result = await job(); } catch (e) { error = String(e?.message || e); }
   if (!error) { target = 1; await wait(1000); if (stoppable) { Gallery.beat(); await wait(650); } }
   if (!error && typeof done === 'function') done = done(result);
-  const burst = !error && stoppable; if (burst) { Gallery.set('core'); await wait(760); Gallery.beat(); }
+  const burst = !error && stoppable; if (burst) { Gallery.implode(); await wait(720); }
   Gallery.scatter();
   const took = Math.round((performance.now() - began) / 1000);
   cancelAnimationFrame(raf); $('cancel').hidden = true; Flow.stop();
-  if (!error && done.ring && chosen.size > 3) { mode = 'ring'; body.remove('row'); body.add('ring'); Gallery.set('ring', { ring: Gallery.items.filter(i => chosen.has(i.id)).map(i => i.id) }); if (!burst) await wait(350); }
-  else if (stoppable) { mode = 'row'; body.remove('ring'); body.add('row'); Gallery.set('row'); }
+  if (stoppable) Gallery.set('row');
   $('go-label').textContent = ''; body.remove('dark');
   await (burst ? flash() : flood(false));
   go.classList.remove('busy'); if (!error) go.classList.add('done'); stage.style.cursor = ''; working = false;
