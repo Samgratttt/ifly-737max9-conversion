@@ -20,17 +20,6 @@ function move(el, frames, s = S.soft, opt = {}) {
   const a = el.animate(frames, { duration: s.duration, easing: s.easing, fill: 'backwards', ...opt });
   return a.finished.catch(() => {});
 }
-/** Change the page, then spring each element from where it was to where it is. */
-function flip(els, change, s = S.soft) {
-  const before = els.map(e => e.getBoundingClientRect());
-  change();
-  els.forEach((e, i) => {
-    const a = before[i], b = e.getBoundingClientRect();
-    if (!a.width || !b.width) return;
-    if (a.width !== b.width) { const f = r => ({ width: r.width + 'px', height: r.height + 'px', minWidth: 0, flex: 'none', marginLeft: 'auto' }); move(e, [f(a), f(b)], s); }
-    else if (a.left !== b.left || a.top !== b.top) move(e, [{ transform: `translate(${a.left - b.left}px,${a.top - b.top}px)` }, { transform: 'none' }], s);
-  });
-}
 /** Swap text through a short blur. */
 async function retext(el, text) {
   if ((el.dataset.next ?? el.textContent) === text) return;
@@ -44,22 +33,15 @@ async function retext(el, text) {
 }
 const wait = ms => new Promise(r => setTimeout(r, calm.matches ? Math.min(ms, 10) : ms));
 
-// The mark: an 8 whose lower loop opens into a 9, white on a gradient tile.
-const LOOP = [50, 46, 67, 46, 77, 56, 77, 69, 77, 83, 66, 92, 50, 92, 34, 92, 23, 83, 23, 69, 23, 56, 33, 46, 50, 46];
-const TAIL = [77, 34, 77.5, 41, 77, 48, 75, 55, 73, 62, 69, 69, 64, 75, 60, 80, 55, 85, 49, 89, 46, 91, 43, 92.5, 40, 94];
-let markId = 0;
+// The mark: a solid 8 whose lower half gives way to a straight leg, making a 9.
+const ring = (cx, cy, r, h) => `M${cx - r} ${cy}a${r} ${r} 0 1 0 ${2 * r} 0a${r} ${r} 0 1 0 ${-2 * r} 0ZM${cx - h} ${cy}a${h} ${h} 0 1 1 ${2 * h} 0a${h} ${h} 0 1 1 ${-2 * h} 0Z`;
 function drawMark(svg, k) {
-  if (!svg.firstChild) {
-    const i = ++markId;
-    svg.innerHTML = `<defs><linearGradient id="mt${i}" x1="0" y1="0" x2="1" y2="1"><stop class="m1"/><stop class="m2" offset="1"/></linearGradient><linearGradient id="mg${i}" gradientUnits="userSpaceOnUse" x1="70" y1="40" x2="42" y2="95"><stop stop-color="#fff" offset=".1"/><stop class="m3" stop-color="#fff" offset="1"/></linearGradient><radialGradient id="ml${i}" cx=".25" cy=".05" r=".9"><stop stop-color="#fff" stop-opacity=".45"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></radialGradient></defs>
-      <path d="M50 0C86 0 100 14 100 50S86 100 50 100 0 86 0 50 14 0 50 0Z" fill="url(#mt${i})"/><path d="M50 0C86 0 100 14 100 50S86 100 50 100 0 86 0 50 14 0 50 0Z" fill="url(#ml${i})"/>
-      <g class="glyph" transform="translate(18.5 18) scale(.63 .63)"><path class="t" stroke="url(#mg${i})"/><circle class="c" cx="50"/></g>`;
-  }
-  const p = LOOP.map((a, i) => (a + (TAIL[i] - a) * k).toFixed(2));
-  const c = svg.querySelector('.c'), t = svg.querySelector('.t');
-  c.setAttribute('r', 19 + 8 * k); c.setAttribute('cy', 27 + 7 * k);
-  svg.querySelector('.m3').setAttribute('stop-opacity', Math.max(.35, Math.min(1, 1 - .65 * k)));
-  t.setAttribute('d', `M${p[0]} ${p[1]}C${p.slice(2, 8).join(' ')}C${p.slice(8, 14).join(' ')}C${p.slice(14, 20).join(' ')}C${p.slice(20, 26).join(' ')}`);
+  if (!svg.firstChild) svg.innerHTML = '<path fill-rule="evenodd"/><path fill-rule="evenodd"/><path/>';
+  const [top, low, leg] = svg.children, q = Math.max(0, Math.min(1, k * 1.5)), r = Math.max(0, 31 * (1 - q)), L = Math.max(0, k);
+  top.setAttribute('d', ring(50, 27 + 7 * k, 25 + 7 * k, 9 + 2.5 * k));
+  low.setAttribute('d', r > .3 ? ring(50 + 12 * q, 69 - 22 * q, r, r * .37) : '');
+  leg.setAttribute('d', `M78 49.3 ${78 - 27.5 * L} ${49.3 + 48.7 * L}H${(78 - 27.5 * L - 25 * Math.min(1, L * 2)).toFixed(2)}L53 46.5Z`);
+  leg.style.opacity = L > .02 ? 1 : 0;
 }
 function morphMark(svg, s = S.bouncy) {
   if (calm.matches) return drawMark(svg, 1);
