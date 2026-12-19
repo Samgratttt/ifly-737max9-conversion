@@ -12,8 +12,9 @@ const items = kind => data.items.filter(i => i.kind === kind);
 
 /* ---------- theme ---------- */
 const sysDark = matchMedia('(prefers-color-scheme: dark)');
+let dim = false;                                             // night pictures in the tour turn the lights down
 function theme() {
-  const dark = (keep.get('theme') || (sysDark.matches ? 'dark' : 'light')) === 'dark';
+  const dark = dim || (keep.get('theme') || (sysDark.matches ? 'dark' : 'light')) === 'dark';
   document.documentElement.dataset.theme = dark ? 'dark' : 'light';
   $('theme').classList.toggle('on', dark);
   $('theme').setAttribute('aria-label', dark ? 'Switch to light theme' : 'Switch to dark theme');
@@ -22,8 +23,21 @@ sysDark.addEventListener('change', theme);
 $('theme').onclick = () => { keep.set('theme', document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark'); theme(); };
 theme();
 
-/* ---------- opening: an 8 becomes a 9, the name widens, the mark flies to its place ---------- */
+/* ---------- colour: the app takes on the livery you look at ---------- */
+const INK = { UAL: ['#0a5cad', '#39a0dc'], COR: ['#c8141e', '#f08a1c'], THY: ['#c4101c', '#e2495a'], AMX: ['#12408f', '#d32a45'], CMP: ['#0f529c', '#b58a3c'], ASA: ['#0b5a86', '#18a8a0'], ICB: ['#0b6e6e', '#1f9ed1'], ICD: ['#2a2a96', '#d92682'], night: ['#8f4a0c', '#d9541e'] };
+const OF = { N17401: 'UAL', N17423: 'UAL', 'PH-CDQ': 'COR', 'TC-LYA': 'THY', 'TC-LYB': 'THY', N115AM: 'AMX', 'HP-9901CMP': 'CMP', N913AK: 'ASA', 'TF-ICB': 'ICB', 'TF-ICD': 'ICD', lights: 'night', cockpit: 'night' };
+function mood(src, brand) {
+  const c = !brand && INK[OF[src] || (src === 'PH-CDP' ? 'COR' : '')], st = document.documentElement.style;
+  if (c) { st.setProperty('--a', c[0]); st.setProperty('--b', c[1]); } else { st.removeProperty('--a'); st.removeProperty('--b'); }
+  document.documentElement.classList.toggle('night', !!c && c === INK.night);
+  const i = new Image(), box = $('ambient'), old = [...box.children];
+  i.alt = ''; i.src = `img/${src}-s.webp`; box.append(i);
+  (calm.matches ? Promise.resolve() : i.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 900, easing: 'ease-out' }).finished).then(() => old.forEach(o => o.remove()));
+}
+
+/* ---------- opening: an 8 becomes a 9, then the mark flies to its place ---------- */
 async function boot() {
+  $('boot-word').firstElementChild.innerHTML = [...'737 MAX'].map(l => l === ' ' ? ' ' : `<i>${l}</i>`).join('');
   const b = $('boot'), big = $('boot-mark'), small = $('mark');
   drawMark(small, 1); drawMark(big, 0);
   let skip = false;
@@ -31,12 +45,14 @@ async function boot() {
   addEventListener('keydown', hurry, { once: true }); b.addEventListener('pointerdown', hurry, { once: true });
   const pause = async ms => { if (!skip) await wait(ms); };
   if (!calm.matches) {
-    for (const [i, s] of [...big.children].entries()) {
-      const n = s.getTotalLength();
-      s.animate([{ strokeDasharray: n, strokeDashoffset: n }, { strokeDasharray: n, strokeDashoffset: 0 }], { duration: 520, delay: i * 260, easing: 'cubic-bezier(.6,0,.2,1)', fill: 'backwards' });
+    move(big, [{ transform: 'scale(.3) rotate(-25deg)', opacity: 0, filter: 'blur(14px)' }, { transform: 'none', opacity: 1, filter: 'blur(0)' }], S.bouncy);
+    for (const [i, s] of [big.querySelector('.c'), big.querySelector('.t')].entries()) {
+      const n = s.getTotalLength() + 1;
+      s.animate([{ strokeDasharray: n, strokeDashoffset: n }, { strokeDasharray: n, strokeDashoffset: 0 }], { duration: 520, delay: 160 + i * 230, easing: 'cubic-bezier(.6,0,.2,1)', fill: 'backwards' });
     }
-    move($('boot-word'), [{ opacity: 0, transform: 'translateY(14px)' }, { opacity: 1, transform: 'none' }], S.soft, { delay: 420 });
-    await pause(1000);
+    [...$('boot-word').querySelectorAll('i')].forEach((l, i) => move(l, [{ opacity: 0, transform: 'translateY(26px) scale(.8)', filter: 'blur(9px)' }, { opacity: 1, transform: 'none', filter: 'blur(0)' }], S.soft, { delay: 380 + i * 38 }));
+    move($('boot-num'), [{ opacity: 0, transform: 'translateY(26px) scale(.8)', filter: 'blur(9px)' }, { opacity: 1, transform: 'none', filter: 'blur(0)' }], S.soft, { delay: 640 });
+    await pause(1150);
     const m = skip ? drawMark(big, 1) : morphMark(big, S.bouncy);
     const num = $('boot-num');
     if (!skip) await num.animate([{ transform: 'none', opacity: 1, filter: 'blur(0)' }, { transform: 'translateY(-60%)', opacity: 0, filter: 'blur(6px)' }], { duration: 130, easing: 'ease-in' }).finished;
@@ -44,15 +60,15 @@ async function boot() {
     if (!skip) {
       move(num, [{ transform: 'translateY(70%)', opacity: 0 }, { transform: 'none', opacity: 1 }], S.bouncy);
       $('boot-word').animate([{ fontStretch: '75%' }, { fontStretch: '100%' }], { duration: S.long.duration, easing: S.long.easing, fill: 'forwards' });
-      $('boot-line').animate([{ transform: 'scaleX(0)' }, { transform: 'scaleX(1)' }], { duration: S.long.duration, easing: S.long.easing, fill: 'forwards' });
+      $('boot-ring').animate([{ transform: 'scale(.6)', opacity: .9 }, { transform: 'scale(2.6)', opacity: 0 }], { duration: 900, easing: 'cubic-bezier(.1,.7,.2,1)' });
     }
     await m; await pause(150);
     drawMark(big, 1);
     const from = big.getBoundingClientRect(), to = small.getBoundingClientRect();
     if (!skip) {
       const k = to.width / from.width;
-      for (const id of ['boot-word', 'boot-line']) $(id).animate([{ opacity: 1 }, { opacity: 0, translate: '0 10px' }], { duration: 180, fill: 'forwards' });
-      b.animate([{ backgroundColor: 'var(--air)' }, { backgroundColor: 'transparent' }], { duration: 420, fill: 'forwards' });
+      for (const id of ['boot-word']) $(id).animate([{ opacity: 1 }, { opacity: 0, translate: '0 10px' }], { duration: 180, fill: 'forwards' });
+      $('boot-bg').animate([{ opacity: 1 }, { opacity: 0 }], { duration: 420, fill: 'forwards' });
       await big.animate([{ transform: 'none' }, { transform: `translate(${to.left + to.width / 2 - from.left - from.width / 2}px,${to.top + to.height / 2 - from.top - from.height / 2}px) scale(${k})` }], { duration: 560, easing: 'cubic-bezier(.5,0,.1,1)', fill: 'forwards' }).finished;
     }
   }
@@ -64,16 +80,17 @@ async function boot() {
 
 /* ---------- picture ---------- */
 let shown = '';
-function show(src, title, sub) {
+function show(src, title, sub, brand) {
   retext($('cap-title'), title); retext($('cap-sub'), sub);
   if (src === shown) return;
-  shown = src;
+  shown = src; mood(src, brand);
+  for (const b of $('strip').children) b.toggleAttribute('aria-current', b.dataset.src === src && !brand);
   const img = new Image();
   img.alt = ''; img.src = `img/${src}.webp`;
   img.decode().catch(() => {}).then(() => {
     if (shown !== src) return;
-    const old = [...$('photo').children];
-    $('photo').append(img);
+    const old = [...$('shots').children];
+    $('shots').append(img);
     move(img, [{ opacity: 0, transform: 'scale(1.05)', filter: 'blur(10px)' }, { opacity: 1, transform: 'none', filter: 'blur(0)' }], S.long).then(() => old.forEach(o => o.remove()));
   });
 }
@@ -82,8 +99,21 @@ function showItem(i) {
   focusId = i.id;
   if (i.kind === 'livery') show(i.reg, i.airline, `${i.reg}, painted by ${i.credit}`);
   else if (i.kind === 'lights') show('lights', i.title, `By ${i.credit}`);
-  else show('PH-CDP', '737 MAX 9', 'Built on this PC from your iFly 737 MAX 8');
+  else show('PH-CDP', '737 MAX 9', 'Built on this PC from your iFly 737 MAX 8', true);
 }
+
+/* a strip of every livery that swells under the pointer */
+function strip() {
+  $('strip').innerHTML = items('livery').map(i => `<button type="button" data-id="${esc(i.id)}" data-src="${esc(i.reg)}" aria-label="${esc(i.title)}" title="${esc(i.title)}"><img src="img/${esc(i.reg)}-s.webp" alt=""></button>`).join('');
+  for (const b of $('strip').children) b.toggleAttribute('aria-current', b.dataset.src === shown && focusId !== 'aircraft');
+  [...$('strip').children].forEach((b, i) => move(b, [{ opacity: 0, transform: 'translateY(22px) scale(.7)' }, { opacity: 1, transform: 'none' }], S.bouncy, { delay: 120 + i * 30 }));
+}
+$('strip').onclick = e => { const b = e.target.closest('button'); if (b && !working) showItem(data.items.find(i => i.id === b.dataset.id)); };
+$('strip').onpointermove = e => { if (calm.matches || e.pointerType === 'touch') return; for (const b of $('strip').children) { const r = b.getBoundingClientRect(), d = Math.abs(e.clientX - r.left - r.width / 2); b.style.setProperty('--k', (Math.max(0, 1 - d / 110) ** 1.5).toFixed(3)); } };
+$('strip').onpointerleave = () => { for (const b of $('strip').children) b.style.removeProperty('--k'); };
+/* the picture leans toward the pointer */
+$('stage').onpointermove = e => { if (calm.matches || working) return; const r = $('photo').getBoundingClientRect(), x = (e.clientX - r.left) / r.width - .5, y = (e.clientY - r.top) / r.height - .5; if (Math.abs(x) > .5 || Math.abs(y) > .5) return $('stage').onpointerleave(); const st = $('photo').style; st.setProperty('--rx', (-y * 5).toFixed(2) + 'deg'); st.setProperty('--ry', (x * 6).toFixed(2) + 'deg'); st.setProperty('--gx', (x * 100 + 50).toFixed(0) + '%'); st.setProperty('--gy', (y * 100 + 50).toFixed(0) + '%'); st.setProperty('--g', 1); };
+$('stage').onpointerleave = () => { for (const p of ['--rx', '--ry', '--g']) $('photo').style.removeProperty(p); };
 
 /* ---------- checks: the grey shapes hand over to real rows in the same boxes ---------- */
 function bones() {
@@ -244,16 +274,13 @@ function extras(add) {
   return plane ? (t ? (p.length > 1 ? `, ${t}` : ` and ${t}`) : '') : t[0].toUpperCase() + t.slice(1);
 }
 
-/* ---------- button to progress: the button stretches like the fuselage, and the cabin lights up window by window ---------- */
+/* ---------- button to progress: the button flattens into the bar while the picture fills with colour ---------- */
 let target = 0, drawn = 0, raf = 0, part = '', phase = '';
 const PHASE = { download: 'Downloading', check: 'Checking the files for', build: 'Building', place: 'Moving into place', remove: 'Removing' };
 function tick() {
-  const gap = target - drawn;
-  drawn = calm.matches ? target : drawn + gap * .09;
-  $('go').querySelector('.fill').style.transform = `scaleX(${drawn})`;
-  const w = $('cabin').children, box = $('go').clientWidth;
-  for (const i of w) i.classList.toggle('lit', i.offsetLeft + 32 + 10 < drawn * box);
-  $('go-label').textContent = Math.floor(drawn * 100 + .2) + '%';
+  drawn = calm.matches ? target : drawn + (target - drawn) * .09;
+  document.documentElement.style.setProperty('--p', (drawn * 100).toFixed(2) + '%');
+  $('pct').textContent = Math.floor(drawn * 100 + .2) + '%';
   raf = requestAnimationFrame(tick);
 }
 function onProgress(p) {
@@ -273,9 +300,9 @@ async function work(job, doneLabel, doneText, stoppable) {
   const go = $('go');
   working = true; target = drawn = 0; part = phase = '';
   $('remove').hidden = true;
-  flip([go], () => { document.body.classList.add('working'); go.classList.add('busy'); go.disabled = true; $('cancel').hidden = !stoppable; }, S.soft);
+  flip([go], () => { document.body.classList.add('working'); document.body.classList.toggle('painting', !!stoppable); go.classList.add('busy'); go.disabled = true; $('cancel').hidden = !stoppable; }, S.soft);
   $('side').inert = true;
-  $('cabin').innerHTML = '<i></i>'.repeat(Math.max(6, Math.floor(($('go-slot').clientWidth - (stoppable ? 290 : 210)) / 24)));
+  $('pct').hidden = false; move($('pct'), [{ opacity: 0, filter: 'blur(8px)', transform: 'translateY(14px)' }, { opacity: 1, filter: 'blur(0)', transform: 'none' }], S.soft);
   retext($('sum'), 'Getting ready');
   raf = requestAnimationFrame(tick);
   let error = null;
@@ -283,8 +310,8 @@ async function work(job, doneLabel, doneText, stoppable) {
   if (!error) { target = 1; await wait(650); }
   cancelAnimationFrame(raf);
   working = false;
-  flip([go], () => { document.body.classList.remove('working'); go.classList.remove('busy'); $('cancel').hidden = true; $('go-label').textContent = ''; if (!error) go.classList.add('done'); }, S.snappy);
-  go.querySelector('.fill').style.transform = '';
+  flip([go], () => { document.body.classList.remove('working', 'painting'); $('pct').hidden = true; go.classList.remove('busy'); $('cancel').hidden = true; $('go-label').textContent = ''; if (!error) go.classList.add('done'); }, S.snappy);
+  document.documentElement.style.removeProperty('--p');
   $('side').inert = false;
   if (!error) {
     const t = go.querySelector('.tick');
@@ -378,8 +405,10 @@ const TOUR = [
 ];
 let step = -1, playing = true, timer = null, tourDone = null;
 $('dots').innerHTML = TOUR.map((t, i) => `<button type="button" aria-label="${i + 1} of ${TOUR.length}: ${esc(t[0])}"><i></i></button>`).join('');
+const MOOD = ['PH-CDP', 'cabin-blue', 'wobble', 'lights', 'cockpit', 'PH-CDP', 'TF-ICD'];
 function slide(n) {
   if (n >= TOUR.length) return endTour();
+  mood(MOOD[n], n === 0 || n === 5); dim = n > 0 && n < 5; theme();
   const fwd = n >= step; step = n;
   timer?.cancel();
   const art = $('tour-art'), old = [...art.children], [title, body, make] = TOUR[n], el = make();
@@ -399,7 +428,7 @@ function play(on) {
 }
 function openTour() {
   const t = $('tour');
-  t.hidden = false; $('main').inert = true; step = -1;
+  t.hidden = false; $('main').inert = true; document.body.classList.add('touring'); step = -1;
   play(!calm.matches); slide(0);
   move(t, [{ opacity: 0 }, { opacity: 1 }], S.soft);
   keys ? $('tour-next').focus() : $('tour-title').focus();
@@ -408,9 +437,10 @@ function openTour() {
 async function endTour() {
   const t = $('tour');
   if (t.hidden || t.dataset.out) return;
-  t.dataset.out = 1; timer?.cancel(); keep.set('toured', '1');
+  t.dataset.out = 1; dim = false; theme(); if (shown) mood(shown, focusId === 'aircraft'); timer?.cancel(); keep.set('toured', '1');
   $('main').inert = false;
-  if (!calm.matches) await t.animate([{ opacity: 1, transform: 'none' }, { opacity: 0, transform: 'scale(1.03)' }], { duration: 260, easing: 'ease-in' }).finished;
+  if (!calm.matches) await t.animate([{ opacity: 1, transform: 'none' }, { opacity: 0, transform: 'scale(1.03)' }], { duration: 190, easing: 'ease-in' }).finished;
+  document.body.classList.remove('touring'); move($('main'), [{ opacity: 0, transform: 'translateY(18px) scale(.985)' }, { opacity: 1, transform: 'none' }], S.soft);
   t.hidden = true; delete t.dataset.out; $('tour-art').innerHTML = '';
   tourDone?.();
   if (keys) ($('go').disabled ? $('tour-open') : $('go')).focus();
@@ -444,7 +474,7 @@ async function scan(shapes) {
     chosen = new Set((have.length ? have : data.items).map(i => i.id));
     if (have.length && have.length < data.items.length && first) setMode('pick');
   }
-  checks(); list(); if (mode === 'all') fan();
+  checks(); list(); strip(); if (mode === 'all') fan();
   $('segment').style.visibility = $('panel').style.visibility = data.items.length ? '' : 'hidden';
   await summary();
 }

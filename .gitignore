@@ -2,3 +2,5 @@ target/
 /release/
 node_modules/
 *.m9
+__pycache__/
+/app/gen/
