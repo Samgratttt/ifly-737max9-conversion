@@ -17,6 +17,22 @@ pub struct Index {
     /// blob id -> where it is
     pub blobs: BTreeMap<String, Blob>,
     pub components: Vec<Component>,
+    /// what each version brought, for the page shown after an update
+    #[serde(default)]
+    pub news: Vec<News>,
+}
+
+#[derive(Serialize, Deserialize, Clone, Debug)]
+pub struct News {
+    pub version: String,
+    pub title: String,
+    pub text: String,
+    /// components whose pictures go with it
+    #[serde(default)]
+    pub items: Vec<String>,
+    /// without pictures: "compare" for the MAX 8 and 9 photo, else a short text shown large
+    #[serde(default)]
+    pub show: String,
 }
 
 #[derive(Serialize, Deserialize, Clone, Debug)]

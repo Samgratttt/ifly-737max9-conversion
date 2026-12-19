@@ -1,0 +1,6 @@
+[
+  {"version": "1.1.0", "title": "Side by side", "text": "Drag across the picture to turn the MAX 8 into the MAX 9.", "show": "compare"},
+  {"version": "1.1.0", "title": "Repair", "text": "It checks every installed file and makes only the broken ones again.", "show": "100%"},
+  {"version": "1.1.0", "title": "Waits for you", "text": "Press Install with the simulator open, and it starts by itself once you close it.", "show": "Zzz"},
+  {"version": "1.1.0", "title": "One button", "text": "When everything is up to date, the big button starts the simulator.", "show": "Fly"}
+]

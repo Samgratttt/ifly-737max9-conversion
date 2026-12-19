@@ -130,6 +130,15 @@ impl Env {
         r
     }
 
+    /// Starts Flight Simulator the way its own shortcut does.
+    pub fn start_sim(&self) -> Result<()> {
+        if std::env::var_os("MAX9_SANDBOX").is_some() {
+            return Ok(std::fs::write(self.state.join("started-sim"), "")?);
+        }
+        let how = if self.store_name == "Steam" { "steam://rungameid/2537590" } else { r"shell:AppsFolder\Microsoft.Limitless_8wekyb3d8bbwe!App" };
+        std::process::Command::new("explorer.exe").arg(how).spawn().map(|_| ()).map_err(|e| anyhow!("Couldn't start Flight Simulator: {e}"))
+    }
+
     pub fn require_safe(&self) -> Result<()> {
         if self.sim_running() {
             return Err(anyhow!("Flight Simulator is running. Close it, then try again."));

@@ -136,6 +136,7 @@ const Gallery = (() => {
       const r = Math.min(vw * .4, W * .74), th = k / n * Math.PI * 2 + G.spin, w = Math.min(W * .5, n > 2 ? Math.PI * 2 * r / n * .92 : W * .5);
       return { x: r * Math.sin(th), y: Math.cos(th) * W * .085, z: r * Math.cos(th) - r * .45, w, ry: -th, bend: -1 / r, a: 1 };
     }
+    if (G.mode === 'core') return { x: 0, y: 0, z: -orbitR() * .45, w: 26, ry: i * 1.3 + 5, bend: 0, a: 1 };   // all of it pulled into the 9
     if (G.mode === 'open') {                                  // one picture fills the window, whole; the wheel goes closer
       const { vh } = G.box, w = openWidth(), off = i - G.pos, here = i === index, z = here ? G.zoom : 1;
       return { x: off * (w + 40) - (here ? G.panX : 0), y: 60 + (vh - 76) / 2 - cy - (here ? G.panY : 0), z: 0, w: w * z, ry: 0, bend: 0, a: Math.abs(off) < 1.7 && (here || G.zoom < 1.02) ? 1 : 0 };
@@ -168,7 +169,7 @@ const Gallery = (() => {
     const k = Math.min(1, dt * 9); G.zoom += (G.zoomTo - G.zoom) * k; G.panX += ((ptr.x - G.box.vw / 2) * (G.zoomTo - 1) - G.panX) * k; G.panY += ((ptr.y - G.box.vh / 2) * (G.zoomTo - 1) - G.panY) * k;
     ptr.on += (ptr.want - ptr.on) * Math.min(1, dt * 8);
     G.onFrame?.(G);
-    let busy = !!drag || G.pos !== G.goal || Math.abs(G.speed) > .01 || G.mode === 'ring' || G.mode === 'orbit' || d.on || Math.abs(G.zoomTo - G.zoom) > .001 || (G.mode === 'open' && G.zoom > 1.001) || Math.abs(ptr.want - ptr.on) > .01 || ptr.moved; ptr.moved = false;
+    let busy = !!drag || G.pos !== G.goal || Math.abs(G.speed) > .01 || G.mode === 'ring' || G.mode === 'orbit' || G.mode === 'core' || d.on || Math.abs(G.zoomTo - G.zoom) > .001 || (G.mode === 'open' && G.zoom > 1.001) || Math.abs(ptr.want - ptr.on) > .01 || ptr.moved; ptr.moved = false;
     const list = [];
     G.items.forEach((it, i) => {
       const want = G.chosen(it.id) ? 1 : 0; it.sv += ((want - it.sel) * 420 - it.sv * 24) * dt; it.sel += it.sv * dt; if (Math.abs(want - it.sel) > .002 || Math.abs(it.sv) > .02) busy = true; else { it.sel = want; it.sv = 0; }

@@ -305,12 +305,7 @@ fn run(e: &Env, ix: &Index, o: &Origin, todo: &[&Component], gone: &[&Component]
             if old.is_dir() {
                 copy_dir(&old, &efb.join("data"))? // keep the pilot's tablet settings and logins
             }
-            let cfg = format!(
-                "[Setting]\nPackageFolder={}\nWorkFolder={}\nAutoConnect=1\nDelayTime=3\nReadDefaultAirport=1\nReadAddonAirport=1\n",
-                win(&e.community.join(p)),
-                win(&e.wasm.join(BASE_PKG).join("work"))
-            );
-            fs::write(efb.join("config.ini"), cfg)?;
+            tablet_config(e, &np)?;
         }
         write_layout(&np)?;
     }
@@ -428,6 +423,151 @@ fn stop_tablet(e: &Env) {
     if any {
         std::thread::sleep(std::time::Duration::from_millis(800))
     }
+}
+
+#[derive(Serialize, Clone, Debug)]
+pub struct Repaired {
+    pub checked: usize,
+    pub fixed: Vec<String>,
+}
+
+/// Compares every installed file with the release and makes the missing or changed ones again. Only parts installed from
+/// this very release are looked at; older ones are for an update. Files the simulator or the pilot added stay.
+pub fn repair(e: &Env, ix: &Index, o: &Origin, stop: &AtomicBool, on: &(dyn Fn(Progress) + Sync)) -> Result<Repaired> {
+    e.require_safe()?;
+    let r = receipt(e);
+    let mine: Vec<&Component> = ix
+        .components
+        .iter()
+        .filter(|c| r.components.get(&c.id).is_some_and(|i| i.fingerprint == fingerprint(c)) && c.packages.iter().any(|p| e.community.join(p).is_dir()))
+        .collect();
+    if mine.is_empty() {
+        bail!("There is nothing to repair. Install or update the MAX 9 instead.");
+    }
+    let all: Vec<(&Component, &FileEntry)> = mine.iter().flat_map(|c| c.files.iter().map(move |f| (*c, f))).collect();
+    let total: u64 = all.iter().map(|(_, f)| f.size).sum();
+    let m = Meter { on, last: Mutex::new(Instant::now()), done: AtomicI64::new(0), total: total as f64, phase: "verify", from: 0.0, span: 0.6 };
+    let pool = rayon::ThreadPoolBuilder::new().num_threads(std::thread::available_parallelism().map_or(4, |n| n.get()).clamp(2, 6)).build()?;
+    let good = |p: &Path, f: &FileEntry| -> Result<bool> {
+        let Ok(mut h) = File::open(p) else { return Ok(false) };
+        if h.metadata()?.len() != f.size {
+            return Ok(false);
+        }
+        let (mut sum, mut buf) = (blake3::Hasher::new(), vec![0; 1 << 20]);
+        loop {
+            check_stop(stop)?;
+            match std::io::Read::read(&mut h, &mut buf) {
+                Ok(0) => return Ok(sum.finalize().to_hex().as_str() == f.hash),
+                Ok(n) => sum.update(&buf[..n]),
+                Err(_) => return Ok(false),
+            };
+        }
+    };
+    let bad: Vec<(&Component, &FileEntry)> = pool
+        .install(|| {
+            all.par_iter()
+                .map(|(c, f)| {
+                    check_stop(stop)?;
+                    let ok = good(&e.community.join(&f.path), f)?;
+                    m.add(f.size as i64, &c.title, &c.id);
+                    Ok((!ok).then_some((*c, *f)))
+                })
+                .collect::<Result<Vec<_>>>()
+        })?
+        .into_iter()
+        .flatten()
+        .collect();
+
+    let stage = staging(e);
+    remove_tree(&stage)?;
+    let mut lists: Vec<String> = vec![];
+    let mut work = || -> Result<()> {
+        if !bad.is_empty() {
+            if !e.max8_ok() {
+                bail!("The iFly 737 MAX 8 wasn't found. It's needed to make the missing files again.");
+            }
+            let mut need: Vec<usize> = bad.iter().filter_map(|(_, f)| f.blob.as_ref()).map(|b| ix.blobs[b].asset).collect();
+            need.sort_unstable();
+            need.dedup();
+            let size: u64 = bad.iter().map(|(_, f)| f.size).sum();
+            let room = size + (1 << 30) + if matches!(o, Origin::Web(_)) { need.iter().map(|&a| ix.assets[a].size).sum() } else { 0 };
+            if e.free_bytes() < room {
+                bail!("Not enough space on this drive: {:.1} GB needed, {:.1} GB free.", room as f64 / 1e9, e.free_bytes() as f64 / 1e9);
+            }
+            let who = bad[0].0;
+            let m = Meter { on, last: Mutex::new(Instant::now()), done: AtomicI64::new(0), total: need.iter().map(|&a| ix.assets[a].size).sum::<u64>() as f64, phase: "download", from: 0.6, span: 0.2 };
+            let mut files: Vec<Option<File>> = (0..ix.assets.len()).map(|_| None).collect();
+            for &a in &need {
+                files[a] = Some(File::open(o.asset(&ix.assets[a], &cache(e), stop, &|n| m.add(n, &who.title, &who.id))?)?);
+            }
+            let m = Meter { on, last: Mutex::new(Instant::now()), done: AtomicI64::new(0), total: size as f64, phase: "build", from: 0.8, span: 0.15 };
+            for (c, f) in &bad {
+                check_stop(stop)?;
+                let to = stage.join("new").join(&f.path);
+                fs::create_dir_all(to.parent().unwrap())?;
+                fs::write(&to, make(e, ix, &files, f)?).with_context(|| format!("Couldn't write {}", f.path))?;
+                m.add(f.size as i64, &c.title, &c.id);
+            }
+        }
+        check_stop(stop)?;
+        e.require_safe()?;
+        on(Progress { phase: "place", fraction: 0.96, bytes: 0, total: 0, label: "Moving into place".into(), component: String::new() });
+        if !bad.is_empty() {
+            stop_tablet(e);
+        }
+        // all or nothing, like an install
+        let mut undo: Vec<(PathBuf, PathBuf)> = vec![];
+        let mut swap = || -> Result<()> {
+            for (_, f) in &bad {
+                let (live, new, old) = (e.community.join(&f.path), stage.join("new").join(&f.path), stage.join("old").join(&f.path));
+                fs::create_dir_all(live.parent().unwrap())?;
+                fs::create_dir_all(old.parent().unwrap())?;
+                if fs::symlink_metadata(&live).is_ok() {
+                    fs::rename(&live, &old).with_context(|| format!("{} is in use. Close the simulator, then try again.", f.path))?;
+                    undo.push((old, live.clone()));
+                }
+                fs::rename(&new, &live).with_context(|| format!("Couldn't place {}", f.path))?;
+                undo.push((live, new));
+            }
+            Ok(())
+        };
+        if let Err(x) = swap() {
+            for (from, to) in undo.iter().rev() {
+                let _ = fs::rename(from, to);
+            }
+            return Err(x);
+        }
+        for p in mine.iter().flat_map(|c| &c.packages) {
+            let dir = e.community.join(p);
+            if p == BASE_PKG && !dir.join(EFB_DIR).join("config.ini").is_file() {
+                tablet_config(e, &dir)?;
+            }
+            let old = fs::read(dir.join("layout.json")).unwrap_or_default();
+            write_layout(&dir)?;
+            if fs::read(dir.join("layout.json"))? != old && !bad.iter().any(|(_, f)| f.path.starts_with(&format!("{p}/"))) {
+                lists.push(format!("{p}/layout.json"));
+            }
+        }
+        let mut r = receipt(e);
+        let post = finish(e, &mine, &mut r);
+        save_receipt(e, &r)?;
+        post
+    };
+    let done = work();
+    let _ = remove_tree(&stage);
+    done?;
+    let _ = remove_tree(&cache(e));
+    on(Progress { phase: "done", fraction: 1.0, bytes: 0, total: 0, label: String::new(), component: String::new() });
+    Ok(Repaired { checked: all.len(), fixed: bad.iter().map(|(_, f)| f.path.clone()).chain(lists).collect() })
+}
+
+fn tablet_config(e: &Env, pkg: &Path) -> Result<()> {
+    let cfg = format!(
+        "[Setting]\nPackageFolder={}\nWorkFolder={}\nAutoConnect=1\nDelayTime=3\nReadDefaultAirport=1\nReadAddonAirport=1\n",
+        win(&e.community.join(BASE_PKG)),
+        win(&e.wasm.join(BASE_PKG).join("work"))
+    );
+    Ok(fs::write(pkg.join(EFB_DIR).join("config.ini"), cfg)?)
 }
 
 /// Takes the conversion off this PC. The MAX 8, its work folder and other add-ons stay as they are.

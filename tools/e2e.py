@@ -256,6 +256,35 @@ def mini():
         check("folder in use: uninstall undone", code != 0 and "in use" in out and snap(w) == s, f"{code} {out}")
     check("then works once it's free", run(w, rel2, "install", "a")[0] == 0 and not (c / LV[1]).exists())
 
+    # repair
+    w, c = world("w5")
+    check("repair without an install refuses", "nothing to repair" in run(w, rel, "repair")[1])
+    run(w, rel, "install", "all")
+    put(c / BASE / "Data/Tool/EFB/data/navigraph_tokens.json", "MY LOGIN")
+    s = snap(w)
+    code, out = run(w, rel, "repair")
+    check("repair finds nothing wrong in a good install", code == 0 and "fixed []" in out and snap(w) == s, out)
+    put(c / BASE / "Data/same.bin", "broken")
+    (c / BASE / "SimObjects/Airplanes/iFly 737-MAX9/model/iFly737Max.gltf").unlink()
+    d = bytearray((c / LV[0] / "tex/common.dds").read_bytes())
+    d[99] ^= 1
+    (c / LV[0] / "tex/common.dds").write_bytes(d)
+    (c / LV[1] / "layout.json").unlink()
+    t = (c / BASE / "Data/new.bin").stat().st_mtime_ns
+    broken = snap(w)
+    with open(c / BASE / "Data/same.bin", "rb"):
+        code, out = run(w, rel, "repair")
+        check("repair with a file in use: undone", code != 0 and "in use" in out and snap(w) == broken, f"{code} {out}")
+    code, out = run(w, rel, "repair", MAX9_STOP_AT="0.3")
+    check("repair can be cancelled", code != 0 and snap(w) == broken, out)
+    code, out = run(w, rel, "repair")
+    same = {k: v for k, v in snap(w).items() if "layout.json" not in k} == {k: v for k, v in s.items() if "layout.json" not in k}
+    check("repair fixes exactly the broken files", code == 0 and same and out.count('"') == 8 and all(layout_ok(c / n) for n in [BASE, *LV]), out)
+    check("repair leaves good files and the login alone", (c / BASE / "Data/new.bin").stat().st_mtime_ns == t and (c / BASE / "Data/Tool/EFB/data/navigraph_tokens.json").read_text() == "MY LOGIN")
+    check("repair leaves nothing behind", sorted(p.name for p in (w / "Packages").iterdir()) == ["Community"])
+    put(w / "state/pretend-running", "")
+    check("repair waits for the simulator", "running" in run(w, rel, "repair")[1])
+
     # work folder that already has something in it
     w, c = world("w3")
     put(wasm3 := w / "WASM/MSFS2020" / BASE / "work/old.txt", "old")

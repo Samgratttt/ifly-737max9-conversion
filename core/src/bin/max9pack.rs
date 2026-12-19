@@ -16,6 +16,8 @@ struct Plan {
     max8: PathBuf,
     level: i32,
     components: Vec<Part>,
+    #[serde(default)]
+    news: Vec<News>,
 }
 
 #[derive(Deserialize)]
@@ -200,7 +202,7 @@ fn main() -> Result<()> {
         }
     }
     let ifly_version = man["package_version"].as_str().context("no MAX 8 version")?.to_string();
-    let ix = Index { format: FORMAT, version: plan.version, ifly_version, assets, blobs, components: comps };
+    let ix = Index { format: FORMAT, version: plan.version, ifly_version, assets, blobs, components: comps, news: plan.news };
     let t = serde_json::to_string(&ix)?;
     Index::parse(&t)?;
     fs::write(out.join("index.json"), t)?;

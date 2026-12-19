@@ -33,6 +33,7 @@ struct Scan {
     items: Vec<Item>,
     /// the aircraft is in Community, whoever put it there
     installed: bool,
+    news: Vec<max9core::bundle::News>,
     /// why the release list couldn't be read
     release_error: Option<String>,
 }
@@ -73,6 +74,7 @@ async fn scan(app: AppHandle) -> Result<Scan, String> {
             Ok(ix) => {
                 let st = env.as_ref().map(|e| install::status(e, &ix)).unwrap_or_default();
                 s.version = ix.version.clone();
+                s.news = ix.news.clone();
                 s.items = ix
                     .components
                     .iter()
@@ -205,6 +207,34 @@ async fn remove(app: AppHandle) -> Result<(), String> {
 }
 
 #[tauri::command]
+async fn repair(app: AppHandle) -> Result<install::Repaired, String> {
+    let busy = Busy::take(&app)?;
+    off_thread(move || {
+        let _busy = busy;
+        let a = app.state::<App>();
+        let ix = a.index.lock().unwrap().clone().ok_or("The release list isn't loaded yet.")?;
+        let e = Env::detect().map_err(text)?;
+        let h = app.clone();
+        install::repair(&e, &ix, &Origin::detect(), &a.stop, &move |p| {
+            taskbar(&h, Some(p.fraction));
+            let _ = h.emit("progress", p);
+        })
+        .map_err(text)
+    })
+    .await
+}
+
+#[tauri::command]
+async fn sim_running() -> bool {
+    tauri::async_runtime::spawn_blocking(|| Env::detect().is_ok_and(|e| e.sim_running())).await.unwrap_or(false)
+}
+
+#[tauri::command]
+fn start_sim() -> Result<(), String> {
+    Env::detect().and_then(|e| e.start_sim()).map_err(text)
+}
+
+#[tauri::command]
 fn open_community() -> Result<(), String> {
     let e = Env::detect().map_err(text)?;
     debug_assert!(is_our_package(max9core::BASE_PKG));
@@ -220,7 +250,7 @@ fn main() {
     std::thread::spawn(|| std::env::current_exe().map(|e| renew::tidy(&e)));
     tauri::Builder::default()
         .manage(App::default())
-        .invoke_handler(tauri::generate_handler![scan, newer, renew_self, measure, apply, cancel, remove, open_community, open_project])
+        .invoke_handler(tauri::generate_handler![scan, newer, renew_self, measure, apply, cancel, remove, repair, sim_running, start_sim, open_community, open_project])
         .on_window_event(|w, ev| {
             // closing in the middle of an install stops it cleanly first
             if let tauri::WindowEvent::CloseRequested { api, .. } = ev {

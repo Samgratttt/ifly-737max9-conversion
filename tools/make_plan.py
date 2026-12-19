@@ -33,7 +33,8 @@ for reg in LC.ALL:
                       credit=man.get("creator") or job.get("painter", ""), packages=[job["pkg"]], profile=profile,
                       group=code.lower()))
 plan = dict(version=sys.argv[2], community=str(LC.COMMUNITY), max8=str(LC.COMMUNITY / "ifly-aircraft-737max8"),
-            level=int(sys.argv[4]) if len(sys.argv) > 4 else 12, components=parts)
+            level=int(sys.argv[4]) if len(sys.argv) > 4 else 12, components=parts,
+            news=json.loads((Path(__file__).parent / "news.json").read_text(encoding="utf-8")))
 Path(sys.argv[3]).write_text(json.dumps(plan, indent=1), encoding="utf-8")
 for p in parts:
     print(f"{p['id']:22} {p['title']:34} by {p['credit']}{'  +options' if p.get('profile') else ''}")
