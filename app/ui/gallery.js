@@ -24,32 +24,8 @@ const Gallery = (() => {
     vec2 q = abs(uv - .5) * size - size * .5 + round_; float e = length(max(q, 0.)) + min(max(q.x, q.y), 0.) - round_;
     float a = alpha * (1. - smoothstep(-.8, .8, e)); c = vec4(col * a, a);
   }`;
-  const DUST_VS = `#version 300 es
-  in vec3 tg; in vec4 sd; uniform vec2 res; uniform float persp, oy, H, y0, z0, ph, prog, time, ry, rx, burst, show, pulse, dpr, pull, hover; uniform vec2 mouse; out float v;
-  void main() {
-    float k = smoothstep(sd.x, sd.x + .05, prog * 1.05), e = k * k * (3. - 2. * k);
-    float rad = H * (.62 + 1.75 * sd.y * sd.y) * (1. + (1. - show) * 1.6), ang = sd.z * 6.2832 + ph * 1.7 / (.45 + sd.y * 1.6) + e * 3.;
-    vec3 disc = vec3(cos(ang) * rad, (sd.w - .5) * H * .2 * (1. - sd.y * .6) + sin(ang * 3. + sd.w * 6.) * H * .022, sin(ang) * rad);
-    disc.y += disc.z * .3 - disc.x * .1;
-    vec3 b = tg * H + H * .0035 * vec3(sin(time * 2.1 + sd.w * 50.), cos(time * 1.7 + sd.z * 50.), 0.);
-    float d = length(b.xy) / H, w0 = (d - pulse * 1.15) * 7., hit = exp(-w0 * w0) * exp(-pulse * 1.5); b += normalize(b + .001) * hit * H * .16;
-    b = vec3(b.x * cos(ry) + b.z * sin(ry), b.y, -b.x * sin(ry) + b.z * cos(ry)); b = vec3(b.x, b.y * cos(rx) - b.z * sin(rx), b.y * sin(rx) + b.z * cos(rx));
-    vec3 q = mix(disc, b, e); q.y -= sin(e * 3.1416) * H * .3 * (sd.w - .25);
-    float tw = pull * 5. * (1. - length(q.xz) / (H * 3.)); q.xz = vec2(q.x * cos(tw) - q.z * sin(tw), q.x * sin(tw) + q.z * cos(tw)); q *= 1. - .965 * pull;
-    q *= 1. + burst * (1. + 6. * sd.y); q.x += burst * H * .5 * sin(sd.z * 40.); q.y += y0; q.z += z0;
-    float w = (persp - q.z) / persp;
-    vec2 away = q.xy / w - mouse; float r = length(away) / (H * .2); q.xy += away / (r * H * .2 + .5) * exp(-r * r) * H * .13 * hover * (1. - pull) * w;   // the points part around the pointer
-    gl_Position = vec4(q.x / res.x * 2., -q.y / res.y * 2. + oy * w, 0., w);
-    gl_PointSize = dpr * clamp((.9 + 1.5 * sd.w * sd.w) * mix(1.05, 1.55, e) / max(w, .2), .8, 6.);
-    // light: the near side is brighter, and a bright band climbs through the finished part
-    float near = clamp(b.z / H * 1.1 + .5, 0., 1.), band = (tg.y + .62 - fract(time * .34) * 1.5) * 9.; band = exp(-band * band) * e;
-    gl_PointSize = min(gl_PointSize * (1. + band * .7 + hit * .5), 9. * dpr);
-    v = show * (1. - burst) * mix(1., (.34 + .8 * near) + band * .8 + hit * .6, e) * mix(.28 + .5 * sd.w, .75 + .25 * sd.z, e);
-  }`;
-  const DUST_FS = `#version 300 es
-  precision mediump float; in float v; out vec4 c; void main() { float r = length(gl_PointCoord - .5); float a = v * smoothstep(.5, .3, r); c = vec4(a); }`;
   const cv = document.getElementById('gl'), gl = cv.getContext('webgl2', { alpha: true, antialias: true, premultipliedAlpha: true });
-  const G = { items: [], mode: 'stack', pos: 2, goal: 2, speed: 0, dust: { on: false, p: 0, ph: 0, energy: 0, show: 0, burst: 0, going: false, pulse: -9, lx: 0, ly: 0 }, front: -1, box: null, onIndex: null, show: null, spin: 0, spinV: .35, zoom: 1, zoomTo: 1, panX: 0, panY: 0, chosen: () => true };
+  const G = { items: [], mode: 'stack', pos: 2, goal: 2, speed: 0, dust: { on: false, p: 0, ph: 0, energy: 0, show: 0, burst: 0, going: false, pulse: -9, lx: 0, ly: 0, fit: 'num', S: 300, zoom: 1, dive: 0, eye: 0, roll: 0 }, front: -1, box: null, onIndex: null, show: null, spin: 0, spinV: .35, zoom: 1, zoomTo: 1, panX: 0, panY: 0, chosen: () => true };
   let upload = Promise.resolve(), prog, U = {}, count = 0, raf = 0, last = 0, dirty = true, changed = 0, still = 0, ptr = { x: 0, y: 0, on: 0, want: 0 }, drag = null, index = 2;
   const KEYS = ['x', 'y', 'z', 'w', 'ry', 'bend', 'a'];
 
@@ -65,33 +41,16 @@ const Gallery = (() => {
     gl.enableVertexAttribArray(0); gl.bindAttribLocation(prog, 0, 'p'); const loc = gl.getAttribLocation(prog, 'p'); gl.enableVertexAttribArray(loc); gl.vertexAttribPointer(loc, 2, gl.FLOAT, false, 0, 0);
     gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
   }
-  let dust, D = {}, dustN = 0, dustVao;
-  function initDust() {
-    const sh = (t, s) => { const o = gl.createShader(t); gl.shaderSource(o, s); gl.compileShader(o); if (!gl.getShaderParameter(o, gl.COMPILE_STATUS)) console.error(gl.getShaderInfoLog(o)); return o; };
-    dust = gl.createProgram(); gl.attachShader(dust, sh(gl.VERTEX_SHADER, DUST_VS)); gl.attachShader(dust, sh(gl.FRAGMENT_SHADER, DUST_FS)); gl.linkProgram(dust);
-    for (const n of ['res', 'persp', 'oy', 'H', 'y0', 'z0', 'ph', 'prog', 'time', 'ry', 'rx', 'burst', 'show', 'pulse', 'dpr', 'pull', 'hover', 'mouse']) D[n] = gl.getUniformLocation(dust, n);
-    // the mark, as a cloud of points: some through its body, more along its edge so it reads sharply
-    const N = 300, c = document.createElement('canvas'), x = c.getContext('2d', { willReadFrequently: true }), m = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); c.width = c.height = N; x.scale(N / 100, N / 100);
-    drawMark(m, 1); for (const p of m.children) { const d = p.getAttribute('d'); if (d) x.fill(new Path2D(d), 'evenodd'); }
-    const px = x.getImageData(0, 0, N, N).data, on = (a, b) => a >= 0 && b >= 0 && a < N && b < N && px[(b * N + a) * 4 + 3] > 127, all = [], edge = [];
-    for (let b = 0; b < N; b++) for (let a = 0; a < N; a++) if (on(a, b)) { all.push([a, b]); if (!on(a - 1, b) || !on(a + 1, b) || !on(a, b - 1) || !on(a, b + 1)) edge.push([a, b]); }
-    dustN = 90000; const v = new Float32Array(dustN * 7);
-    for (let i = 0; i < dustN; i++) {
-      const rim = i % 5 < 2, [a, b] = (rim ? edge : all)[Math.floor(Math.random() * (rim ? edge : all).length)], yy = (b + Math.random()) / N, face = Math.random();
-      const z = rim ? (Math.random() - .5) * .26 : face < .8 ? (face < .4 ? .13 : -.13) : (Math.random() - .5) * .26;
-      v.set([(a + Math.random()) / N - .5, yy - .5, z, Math.max(0, Math.min(1, (1 - (yy - .02) / .96) * .9 + Math.random() * .1)), Math.random(), Math.random(), Math.random()], i * 7);
-    }
-    dustVao = gl.createVertexArray(); gl.bindVertexArray(dustVao); gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer()); gl.bufferData(gl.ARRAY_BUFFER, v, gl.STATIC_DRAW);
-    for (const [n, s, o] of [['tg', 3, 0], ['sd', 4, 12]]) { const l = gl.getAttribLocation(dust, n); gl.enableVertexAttribArray(l); gl.vertexAttribPointer(l, s, gl.FLOAT, false, 28, o); }
-    gl.bindVertexArray(null);
-  }
+  let cloud = null;
   const orbitR = () => Math.min(G.box.vw * .42, G.box.W * .78);
+  // how large the cloud's shape stands, in pixels, and where
+  const fit = { num: () => [Math.min(G.box.vw * .255, (G.box.vh - 60 - G.box.low) * .84), 0], mark: () => [(G.box.vh - 60 - G.box.low) * .88, 0], boot: () => [G.box.vh * .52, G.box.vh / 2 - G.box.cy] };
   function drawDust(t) {
-    const { vw, vh, W, H, cy } = G.box, d = G.dust; gl.useProgram(dust); gl.bindVertexArray(dustVao);
-    gl.uniform2f(D.res, vw, vh); gl.uniform1f(D.persp, W * 2.1); gl.uniform1f(D.oy, 1 - cy / vh * 2); gl.uniform1f(D.dpr, cv.width / vw);
-    gl.uniform2f(D.mouse, ptr.x - vw / 2, ptr.y - cy); const set = { pull: d.pull, hover: calm.matches ? 0 : d.hover, H: H * 1.26, y0: H * .02, z0: -orbitR() * .45, ph: d.ph, prog: d.p, time: calm.matches ? 0 : t, ry: calm.matches ? 0 : Math.sin(t * .55) * .5 + d.lx * .5 + d.turn, rx: calm.matches ? 0 : d.ly * -.3, burst: d.burst, show: d.show, pulse: Math.min(5, t - d.pulse) };
-    for (const k in set) gl.uniform1f(D[k], set[k]);
-    gl.drawArrays(gl.POINTS, 0, dustN); gl.bindVertexArray(null); gl.useProgram(prog);
+    const { vw, vh, W, H, cy } = G.box, d = G.dust, sway = calm.matches ? 0 : 1, [, y] = fit[d.fit](), up = -d.eye * d.S * d.dive;
+    cloud.draw({
+      res: [vw, vh], mouse: [ptr.x - vw / 2, ptr.y - cy], off: [0, y + up, 0], eye: [0, d.eye, 0], persp: W * 2.1, oy: 1 - cy / vh * 2, dpr: cv.width / vw, S: d.S, R: H * 1.45, time: sway * t,
+      rot: [d.ly * -.22 * sway * (1 - d.dive), (Math.sin(t * .6) * (d.fit === 'num' ? .26 : .42) * sway + d.lx * .35 + d.turn) * (1 - d.dive), d.roll * (1 - d.dive)], join: d.fit === 'num' ? .34 + .66 * d.p : 1, ph: d.ph, burst: d.burst, pull: d.pull, show: d.show, pulse: Math.min(5, t - d.pulse), hover: d.hover * sway, zoom: d.zoom,
+    }, t); gl.useProgram(prog);
   }
   function texture(it) {
     const im = new Image(); im.src = `img/${it.pic}.webp`;
@@ -158,8 +117,12 @@ const Gallery = (() => {
     if (d.on) {
       d.ph += dt * (.16 + d.energy * 1.5); d.show += ((d.going ? 1 : d.show) - d.show) * Math.min(1, dt * 2.6);
       d.lx += ((ptr.x / G.box.vw - .5) * 2 - d.lx) * Math.min(1, dt * 4); d.ly += ((ptr.y / G.box.vh - .5) * 2 - d.ly) * Math.min(1, dt * 4);
-      // each finished part turns the 9 once around
-      const tv = (d.turns * Math.PI * 2 - d.turn) * 22 - d.tv * 8.6; d.tv += tv * dt; d.turn += d.tv * dt;
+      // a finished part knocks the shape, and the opening turns it once around
+      const tv = (d.turns * Math.PI * 2 - d.turn) * 30 - d.tv * 7.5; d.tv += tv * dt; d.turn += d.tv * dt; d.S += (fit[d.fit]()[0] - d.S) * Math.min(1, dt * 7);
+      if (d.diving) {                                          // through the hole of the 9, into the light
+        d.dive = Math.min(1, d.dive + dt / .86); const f = d.dive, far = Math.hypot(G.box.vw, G.box.vh) / 2 * 1.08, hole = .112 * d.S;
+        d.zoom = Math.exp(Math.pow(f, 2.3) * Math.log(far / hole)); const s = Math.min(1, f * 3), y = G.box.vh / 2 + d.eye * d.S * (1 - f); d.onDive(hole * d.zoom * s * s * (3 - 2 * s), y, f); if (f >= 1) { d.on = d.going = d.diving = false; dirty = true; }
+      }
       d.hover += (((ptr.x || ptr.y) && d.going ? 1 : 0) - d.hover) * Math.min(1, dt * 4); d.pull = d.pulling ? Math.min(1, d.pull + dt * (.5 + d.pull * 5.5)) : d.pull * Math.exp(-dt * 9);
       if (!d.going) { d.burst = Math.min(1, d.burst + dt * 1.5); if (d.burst >= 1) { d.on = false; dirty = true; } }
     }
@@ -208,9 +171,18 @@ const Gallery = (() => {
     },
     go(i, jump) { G.goal = Math.max(0, Math.min(G.items.length - 1, i)); if (jump || calm.matches) { G.pos = G.goal; G.v = 0; } wake(); },
     pointer(x, y, on) { ptr.x = x; ptr.y = y; ptr.want = on && !calm.matches ? 1 : 0; ptr.moved = true; wake(); },
-    rise() { if (!gl) return; if (!dust) { initDust(); gl.useProgram(prog); } Object.assign(G.dust, { on: true, going: true, pull: 0, pulling: false, turn: 0, turns: 0, tv: 0, hover: 0, p: 0, show: 0, burst: 0, energy: 0, pulse: -9 }); wake(); },
+    /** The particles come up with a number ('num') or, for the opening, out of nowhere into the 8 ('boot'). */
+    rise(how = 'num') {
+      if (!gl) return false; if (!cloud) { cloud = Cloud(gl); cloud.prepare(); gl.useProgram(prog); }
+      const t = performance.now() / 1000, d = Object.assign(G.dust, { on: true, going: true, diving: false, pull: 0, pulling: false, turn: 0, turns: 0, tv: 0, hover: 0, p: 0, show: how === 'boot' ? 1 : 0, burst: 0, energy: 0, pulse: -9, fit: how, zoom: 1, dive: 0, eye: 0, roll: 0, at: t }); d.S = fit[how]()[0]; d.text = how === 'boot' ? '8' : '0%';
+      cloud.from(d.text, t, how === 'boot' ? { md: .8, mw: .45, wild: .35 } : { md: 1, mw: .4, wild: .2 }); wake(); return true;
+    },
+    /** The number follows the progress, a few times a second so that it always has time to form. */
+    count(n) { const t = performance.now() / 1000, d = G.dust, s = n + '%'; if (!cloud || !d.going || d.fit !== 'num' || s === d.text || t - d.at < (d.text === '0%' ? 1 : .52)) return; cloud.to(s, t, { md: .24, mw: .1, wild: s.length === d.text.length ? .05 : .2 }); d.text = s; d.at = t; },
+    nine() { if (!cloud) return; G.dust.fit = G.dust.fit === 'boot' ? 'boot' : 'mark'; cloud.to('9 ', performance.now() / 1000, { md: .5, mw: .3, wild: .28 }); if (G.dust.fit === 'boot') G.dust.turns++; },
+    dive(f) { Object.assign(G.dust, { diving: true, eye: -.155, onDive: f }); },
     beat() { G.dust.pulse = performance.now() / 1000; },
-    turn() { if (!calm.matches) G.dust.turns++; G.beat(); },
+    kick() { if (!calm.matches) G.dust.tv += 4.5; G.beat(); },
     implode() { G.dust.pulling = true; wake(); },
     scatter() { G.dust.pulling = G.dust.going = false; wake(); },
     closer(d) { G.zoomTo = Math.max(1, Math.min(4, G.zoomTo * (d < 0 ? 1.35 : 1 / 1.35))); if (G.zoomTo < 1.05) G.zoomTo = 1; wake(); },

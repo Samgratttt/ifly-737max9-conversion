@@ -143,7 +143,7 @@ function flip(id) { const on = !chosen.has(id); on ? chosen.add(id) : chosen.del
 $('pick').onclick = () => { const it = Gallery.items[Gallery.index]; if (it && !working) { flip(it.id); pickState(true); } };
 
 /* ---------- views ---------- */
-const UI = { row: ['title', 'meta'], open: ['title', 'meta'], grid: ['count'], ring: ['title', 'meta'], run: ['pct-odo', 'meta'], bad: ['title', 'checks'] };
+const UI = { row: ['title', 'meta'], open: ['title', 'meta'], grid: ['count'], ring: ['title', 'meta'], run: ['title', 'meta'], plain: ['pct-odo', 'meta'], bad: ['title', 'checks'] };
 function parts(name) { for (const id of ['title', 'meta', 'count', 'pct-odo', 'checks']) $(id).hidden = !UI[name].includes(id); $('pick').hidden = name !== 'row'; }
 function enter(m, opt = {}) {
   const from = mode; mode = m;
@@ -241,7 +241,7 @@ const PHASE = { download: 'Downloading', check: 'Checking files for', build: 'Bu
 const say = t => { retext($('sub'), t); $('live').textContent = t; };
 function tick() {
   drawn = calm.matches ? target : drawn + (target - drawn) * .08;
-  Gallery.dust.p = drawn; pctOdo.to(Math.floor(drawn * 100 + .2)); $('track').firstElementChild.style.transform = `scaleX(${drawn})`; $('pct').textContent = Math.floor(drawn * 100 + .2) + '%';
+  Gallery.dust.p = drawn; Gallery.count(Math.floor(drawn * 100 + .2)); pctOdo.to(Math.floor(drawn * 100 + .2)); $('track').firstElementChild.style.transform = `scaleX(${drawn})`; $('pct').textContent = Math.floor(drawn * 100 + .2) + '%';
   raf = requestAnimationFrame(tick);
 }
 function onProgress(p) {
@@ -250,7 +250,8 @@ function onProgress(p) {
   if (p.component === part && p.phase === phase) return;
   part = p.component; phase = p.phase;
   const i = data.items.find(x => x.id === p.component), k = Gallery.items.findIndex(x => x.id === p.component);
-  if (k >= 0) Gallery.go(k, true); if (p.component && p.component !== last) { if (last) Gallery.turn(); last = p.component; }
+  if (k >= 0) Gallery.go(k, true); if (p.component && p.component !== last) { if (last) Gallery.kick(); last = p.component; }
+  roll($('title'), p.phase === 'place' || p.phase === 'done' ? 'Finishing' : p.phase === 'remove' ? 'Removing' : i && i.kind !== 'aircraft' ? shortName(i) : 'MAX 9');
   say(p.phase === 'place' ? 'Moving into place' : p.phase === 'done' ? 'Finishing' : `${PHASE[p.phase] || 'Working on'} ${i ? i.title : 'the MAX 9'}`);
   if (p.phase === 'place' || p.phase === 'done') { $('cancel').hidden = true; if ($('ask').open) $('ask-no').click(); }
 }
@@ -270,18 +271,18 @@ async function work(job, done, stoppable) {
   working = true; const began = performance.now(); target = drawn = 0; part = phase = last = ''; const go = $('go');
   $('remove').hidden = $('repair').hidden = true; $('sum').innerHTML = ''; pctOdo.put(0); go.disabled = true;
   if (mode !== 'row') enter('row');
-  parts('run'); body.add('dark'); go.classList.add('busy'); $('cancel').hidden = !stoppable; cursorTo(cx, cy, 0); stage.style.cursor = 'default'; say('Getting ready');
+  const plain = calm.matches || !Gallery.rise(); parts(plain ? 'plain' : 'run'); $('title').replaceChildren(); $('title').dataset.text = ''; $('title').style.fontVariationSettings = ''; roll($('title'), 'Starting'); Gallery.set('core'); body.add('dark'); go.classList.add('busy'); $('cancel').hidden = !stoppable; cursorTo(cx, cy, 0); stage.style.cursor = 'default'; say('Getting ready');
   flood(true); move($('pct-odo'), [{ transform: 'translateY(60%)', opacity: 0 }, { transform: 'none', opacity: 1 }], S.soft, { delay: 260 });
-  raf = requestAnimationFrame(tick); if (stoppable) { Flow.start(); Gallery.rise(); Gallery.set('core'); move($('flow'), [{ opacity: 0, transform: 'translateY(60px)' }, { opacity: 1, transform: 'none' }], S.soft, { delay: 420 }); }
+  raf = requestAnimationFrame(tick); if (stoppable) { Flow.start(); move($('flow'), [{ opacity: 0, transform: 'translateY(60px)' }, { opacity: 1, transform: 'none' }], S.soft, { delay: 420 }); }
   let error = null, result;
   try { result = await job(); } catch (e) { error = String(e?.message || e); }
-  if (!error) { target = 1; await wait(1000); if (stoppable) { Gallery.beat(); await wait(650); } }
+  if (!error) { target = 1; for (let i = 0; i < 25 && !plain && Gallery.dust.text !== '100%'; i++) await wait(100); await wait(650); Gallery.nine(); await wait(780); Gallery.beat(); await wait(480); }
   if (!error && typeof done === 'function') done = done(result);
-  const burst = !error && stoppable; if (burst) { Gallery.implode(); await wait(720); }
+  const burst = !error; if (burst) { Gallery.implode(); await wait(500); }
   Gallery.scatter();
   const took = Math.round((performance.now() - began) / 1000);
   cancelAnimationFrame(raf); $('cancel').hidden = true; Flow.stop();
-  if (stoppable) Gallery.set('row');
+  Gallery.set('row');
   $('go-label').textContent = ''; body.remove('dark');
   await (burst ? flash() : flood(false));
   go.classList.remove('busy'); if (!error) go.classList.add('done'); stage.style.cursor = ''; working = false;
@@ -476,24 +477,19 @@ api.on('progress', onProgress);
 api.on('close-asked', async () => { if ($('ask').open || $('cancel').hidden) return; if (await ask({ title: 'Stop installing?', body: 'Nothing in the simulator has changed yet. Finished downloads are kept for next time.', yes: 'Stop', no: 'Keep going' })) api.cancel(); });
 addEventListener('contextmenu', e => { if (e.target.tagName !== 'INPUT') e.preventDefault(); });
 
-/* ---------- opening: the 8 becomes a 9, and the camera goes through the hole in it ---------- */
+/* ---------- opening: an 8 falls together out of the dark, turns into the 9, and the way in is through its hole ---------- */
 async function boot(reveal) {
-  const svg = $('boot'), g = svg.firstElementChild, plate = g.firstElementChild, mark = $('boot-mark'), cx0 = innerWidth / 2, cy0 = innerHeight / 2, size = Math.min(3.6, innerHeight / 230);
   drawMark($('mark'), 1);
-  const cut = k => { const r = 9 + 2.5 * k, y = 27 + 7 * k; drawMark(mark, k); plate.setAttribute('d', `M-9999 -9999H9999V9999H-9999ZM${50 - r} ${y}a${r} ${r} 0 1 0 ${2 * r} 0a${r} ${r} 0 1 0 ${-2 * r} 0Z`); };
-  const look = (s, f, rot = 0) => g.setAttribute('transform', `translate(${cx0} ${cy0}) rotate(${rot}) scale(${s}) translate(-50 ${-(52 + (34 - 52) * f)})`);
-  cut(0); look(size, 0);
-  const run = (ms, f) => new Promise(done => { const t0 = performance.now(), s = now => { const t = Math.min(1, (now - t0) / ms); f(t); t < 1 && !skip ? requestAnimationFrame(s) : done(); }; requestAnimationFrame(s); });
-  let skip = calm.matches; const hurry = () => { skip = true; }; addEventListener('keydown', hurry, { once: true }); svg.addEventListener('pointerdown', hurry, { once: true });
-  if (!skip) {
-    const [top, low] = mark.children;
-    move(top, [{ transform: 'translateY(-130px)' }, { transform: 'none' }], S.snappy); move(low, [{ transform: 'translateY(130px)' }, { transform: 'none' }], S.snappy, { delay: 60 });
-    await run(820, () => {}); await run(S.bouncy.end * 700, t => cut(S.bouncy.at(t * S.bouncy.end * .7))); cut(1);
-    let told = false;
-    await run(1250, t => { const e = t < .5 ? 8 * t ** 4 : 1 - (-2 * t + 2) ** 4 / 2, f = Math.min(1, t * 2.2); look(size * Math.exp(e * Math.log(innerWidth * .85 / 11.5 / size)), f * f * (3 - 2 * f), -14 * Math.sin(Math.PI * e)); if (t > .5 && !told) { told = true; reveal(); } });
-    if (!told) reveal();
-  } else reveal();
-  removeEventListener('keydown', hurry); svg.remove();
+  const f = $('flash'), end = () => { $('flood').style.clipPath = f.style.clipPath = ''; };
+  if (calm.matches || !Gallery.rise('boot')) return reveal();
+  let hurry; const skipped = new Promise(r => { hurry = r; }), until = ms => Promise.race([wait(ms), skipped]);
+  for (const n of ['keydown', 'pointerdown']) addEventListener(n, hurry, { once: true });
+  $('flood').style.clipPath = 'none';
+  await until(1120); Gallery.beat(); await until(160); Gallery.nine(); await until(800); Gallery.beat(); await until(330);
+  let shown = false;
+  await new Promise(done => Gallery.dive((r, y, k) => { f.style.clipPath = `circle(${r}px at 50% ${y}px)`; if (k > .9 && !shown) { shown = true; reveal(); } if (k >= 1) done(); }));
+  for (const n of ['keydown', 'pointerdown']) removeEventListener(n, hurry);
+  end();
 }
 function chrome() {
   body.remove('booting');

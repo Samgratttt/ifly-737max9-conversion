@@ -43,15 +43,3 @@ function drawMark(svg, k) {
   leg.setAttribute('d', `M78 49.3 ${78 - 27.5 * L} ${49.3 + 48.7 * L}H${(78 - 27.5 * L - 25 * Math.min(1, L * 2)).toFixed(2)}L53 46.5Z`);
   leg.style.opacity = L > .02 ? 1 : 0;
 }
-function morphMark(svg, s = S.bouncy) {
-  if (calm.matches) return drawMark(svg, 1);
-  return new Promise(done => {
-    const t0 = performance.now();
-    const step = now => {
-      const t = (now - t0) / 1000;
-      drawMark(svg, s.at(t));
-      t < s.end ? requestAnimationFrame(step) : done();
-    };
-    requestAnimationFrame(step);
-  });
-}
