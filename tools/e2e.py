@@ -1,0 +1,327 @@
+"""End-to-end tests of the installer engine in a throwaway folder. The real simulator folders are never written.
+  python e2e.py mini                       every rule and failure case, on a tiny made-up aircraft
+  python e2e.py full <Community> <release> the real release, compared byte for byte with the finished packages"""
+import hashlib
+import http.server
+import json
+import os
+import random
+import re
+import shutil
+import subprocess
+import sys
+import tempfile
+import threading
+import time
+from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
+
+REPO = Path(__file__).resolve().parent.parent
+CLI, PACK = REPO / "target/release/max9cli.exe", REPO / "target/release/max9pack.exe"
+BASE, M8 = "ifly-mod-737max9-stretch", "ifly-aircraft-737max8"
+fails = []
+
+
+def check(name, ok, info=""):
+    print(("pass  " if ok else "FAIL  ") + name + ("" if ok else f"   {info}"))
+    if not ok:
+        fails.append(name)
+
+
+def link(at, to):
+    subprocess.run(["cmd", "/c", "mklink", "/J", str(at), str(to)], check=True, capture_output=True)
+
+
+def is_link(p):
+    return os.path.isjunction(p)
+
+
+def drop(root):
+    """Delete a test tree; links are unlinked first so nothing behind them is touched."""
+    for d, subs, _ in os.walk(root):
+        for s in list(subs):
+            p = os.path.join(d, s)
+            if os.path.isjunction(p):
+                os.rmdir(p)
+                subs.remove(s)
+    shutil.rmtree(root)
+
+
+def put(p, data):
+    p.parent.mkdir(parents=True, exist_ok=True)
+    p.write_bytes(data if isinstance(data, bytes) else data.encode())
+
+
+def snap(root):
+    """Every file and folder link below root, with contents."""
+    out = {}
+    for d, subs, files in os.walk(root):
+        for s in list(subs):
+            p = os.path.join(d, s)
+            if os.path.isjunction(p):
+                out[os.path.relpath(p, root)] = "link"
+                subs.remove(s)
+        for f in files:
+            p = os.path.join(d, f)
+            out[os.path.relpath(p, root)] = hashlib.md5(Path(p).read_bytes()).hexdigest()
+    return out
+
+
+def run(root, src, *args, **env):
+    r = subprocess.run([str(CLI), *args], capture_output=True, text=True, encoding="utf-8",
+                       env={**os.environ, "MAX9_SANDBOX": str(root), "MAX9_SOURCE": str(src), **env})
+    return r.returncode, r.stdout + r.stderr
+
+
+def layout_ok(pkg):
+    want = {str(p.relative_to(pkg)).replace("\\", "/"): p.stat().st_size for p in pkg.rglob("*") if p.is_file()}
+    want = {k: v for k, v in want.items() if k not in ("layout.json", "manifest.json") and not k.startswith("Data/Tool/EFB/data/")}
+    c = json.loads((pkg / "layout.json").read_text(encoding="utf-8"))["content"]
+    return {e["path"]: e["size"] for e in c} == want and all(e["date"] > 1.3e17 for e in c)
+
+
+class Web(http.server.BaseHTTPRequestHandler):
+    """A file server with ranges that can drop connections or damage data."""
+    root, cut, damage, hits = None, 0, 0, []
+
+    def log_message(self, *a):
+        pass
+
+    def do_GET(self):
+        p = self.root / self.path.strip("/")
+        if not p.is_file():
+            return self.send_error(404)
+        d = p.read_bytes()
+        rng = re.match(r"bytes=(\d+)-", self.headers.get("Range", ""))
+        at = int(rng[1]) if rng else 0
+        Web.hits.append((p.name, at))
+        self.send_response(206 if rng else 200)
+        self.send_header("Content-Length", str(len(d) - at))
+        self.end_headers()
+        body = d[at:]
+        if p.suffix == ".m9" and Web.damage:
+            Web.damage -= 1
+            body = bytes([body[0] ^ 255]) + body[1:]
+        if p.suffix == ".m9" and Web.cut:
+            Web.cut -= 1
+            body = body[:len(body) // 2]
+        self.wfile.write(body)
+        self.close_connection = True
+
+
+def mini():
+    T = Path(tempfile.mkdtemp(prefix="max9-mini-"))
+    rnd = random.Random(4)
+    made = T / "made"
+    m8 = made / M8
+    put(m8 / "manifest.json", '{"package_version": "1.1.0.3"}')
+    put(m8 / "layout.json", "{}")
+    model = rnd.randbytes(900_000)
+    put(m8 / "SimObjects/Airplanes/iFly 737-MAX8/model/iFly737Max.gltf", model)
+    put(m8 / "Data/Tool/EFB/iFly-EFB.exe", b"tablet" * 9000)
+    put(m8 / "Data/same.bin", rnd.randbytes(50_000))
+    b = made / BASE
+    put(b / "manifest.json", '{"title": "max9"}')
+    put(b / "SimObjects/Airplanes/iFly 737-MAX9/model/iFly737Max.gltf", model[:400_000] + b"plug" * 500 + model[400_000:])
+    put(b / "Data/Tool/EFB/iFly-EFB.exe", b"tablet" * 8999 + b"TABLET")
+    put(b / "Data/same.bin", (m8 / "Data/same.bin").read_bytes())
+    put(b / "Data/empty.txt", b"")
+    put(b / "Data/new.bin", rnd.randbytes(300_000))
+    put(b / "Data/Tool/EFB/data/navigraph_tokens.json", "SECRET-LOGIN")
+    put(b / "Data/Tool/EFB/config.ini", "PackageFolder=SECRET-PATH")
+    put(b / "Data/Tool/settings.ini", "SECRET-SETTING")
+    put(b / "layout.json", '{"content": "SECRET-LAYOUT"}')
+    LV = ["ifly-mod-737max9-livery-a", "ifly-mod-737max9-livery-b"]
+    common = rnd.randbytes(200_000)
+    for n in LV:
+        put(made / n / "manifest.json", "{}")
+        put(made / n / "tex/common.dds", common)
+        put(made / n / f"tex/{n}.dds", rnd.randbytes(400_000))
+    parts = [dict(id="aircraft", kind="aircraft", title="737 MAX 9", packages=[BASE], group="aircraft"),
+             dict(id="a", kind="livery", title="A", packages=[LV[0]], group="a", profile=dict(name="Livery A", text="[Options]\n")),
+             dict(id="b", kind="livery", title="B", packages=[LV[1]], group="b")]
+    plan = dict(version="1.0.0", community=str(made), max8=str(m8), level=3, components=parts)
+    rel = T / "rel1"
+
+    def pack(out):
+        put(T / "plan.json", json.dumps(plan))
+        r = subprocess.run([str(PACK), str(T / "plan.json"), str(out)], capture_output=True, text=True)
+        assert r.returncode == 0, r.stderr
+    pack(rel)
+    blob = b"".join(p.read_bytes() for p in rel.iterdir())
+    check("release holds no private files", b"SECRET" not in blob and "tokens" not in (rel / "index.json").read_text())
+    check("release patches are small", sum(p.stat().st_size for p in rel.glob("*aircraft*")) < 330_000)
+
+    XML = ('<?xml version="1.0" encoding="windows-1252"?>\r\n<SimBase.Document Type="SimConnect" version="1,0">\r\n  <Launch.Addon>\r\n'
+           '    <Name>Other</Name>\r\n  </Launch.Addon>\r\n</SimBase.Document>\r\n').encode()
+
+    def world(name, max8=True):
+        w = T / name
+        c = w / "Packages/Community"
+        put(c / "someone-elses-addon/manifest.json", "{}")
+        if max8:
+            shutil.copytree(m8, c / M8)
+        put(w / "LocalCache/exe.xml", XML)
+        put(w / "WASM/MSFS2020" / M8 / "work/nav.db", "nav")
+        return w, c
+
+    # install, look, change, update, remove
+    w, c = world("w1")
+    before = snap(w)
+    code, out = run(w, rel, "install", "all")
+    check("installs", code == 0, out)
+    for n in [BASE, *LV]:
+        got = {k: v for k, v in snap(c / n).items() if "config.ini" not in k and k != "layout.json"}
+        want = {k: v for k, v in snap(made / n).items() if not re.search(r"EFB\\data|config\.ini|settings\.ini|layout\.json", k)}
+        check(f"{n}: files identical", got == want, set(got.items()) ^ set(want.items()))
+        check(f"{n}: layout.json matches", layout_ok(c / n))
+    wasm = w / "WASM/MSFS2020"
+    check("work folders linked", all(is_link(wasm / n / "work") and (wasm / n / "work/nav.db").read_text() == "nav" for n in [BASE, "ifly-aircraft-737max9"]))
+    xml = (w / "LocalCache/exe.xml").read_text()
+    check("startup entry added, others kept", f"{BASE}\\Data\\Tool\\EFB\\iFly-EFB.exe" in xml and "<Name>Other</Name>" in xml)
+    cfg = (c / BASE / "Data/Tool/EFB/config.ini").read_text()
+    check("tablet config written", str(c / BASE) in cfg and str(wasm / BASE / "work") in cfg, cfg)
+    check("painter options written", (wasm / M8 / "work/Livery A.ini").read_text() == "[Options]\n")
+    check("no leftovers", sorted(p.name for p in (w / "Packages").iterdir()) == ["Community"])
+    check("status is current", run(w, rel, "status")[1].count("current") == 3)
+    t = (c / BASE / "Data/new.bin").stat().st_mtime_ns
+    put(wasm / M8 / "work/Livery A.ini", "mine")
+    code, out = run(w, rel, "install", "b")
+    check("removing one livery", code == 0 and not (c / LV[0]).exists() and (c / LV[1]).exists(), out)
+    check("untouched parts aren't rebuilt", (c / BASE / "Data/new.bin").stat().st_mtime_ns == t)
+    code, out = run(w, rel, "install", "a", "b")
+    check("adding it back keeps the pilot's options", code == 0 and (wasm / M8 / "work/Livery A.ini").read_text() == "mine", out)
+    put(c / BASE / "Data/Tool/EFB/data/navigraph_tokens.json", "MY LOGIN")
+    put(b / "Data/new.bin", rnd.randbytes(310_000))
+    plan["version"] = "1.0.1"
+    rel2 = T / "rel2"
+    pack(rel2)
+    check("update is noticed", "outdated  aircraft" in run(w, rel2, "status")[1])
+    code, out = run(w, rel2, "install", "all")
+    check("update keeps the tablet login", code == 0 and (c / BASE / "Data/Tool/EFB/data/navigraph_tokens.json").read_text() == "MY LOGIN", out)
+    check("update installed", (c / BASE / "Data/new.bin").stat().st_size == 310_000 and layout_ok(c / BASE))
+    put(wasm / BASE / "module.dll", "compiled")
+    code, out = run(w, rel2, "uninstall")
+    after = snap(w)
+    extra = {k for k in after if after[k] != before.get(k)} | {k for k in before if k not in after}
+    check("uninstall leaves everything else as it was", code == 0 and extra <= {r"WASM\MSFS2020\%s\work\Livery A.ini" % M8, r"LocalCache\exe.xml.before-max9"}, f"{out} {extra}")
+    check("uninstalling twice is harmless", run(w, rel2, "uninstall")[0] == 0)
+
+    run(w, rel2, "install", "all")
+    shutil.rmtree(w / "state")
+    code, out = run(w, rel2, "uninstall")
+    check("uninstall also takes a copy installed by hand", code == 0 and sorted(p.name for p in c.iterdir()) == [M8, "someone-elses-addon"], out)
+
+    # refusals leave the disk alone
+    def refuses(name, words, source=rel, max8=True, prepare=lambda w, c: None, args=("install", "all"), **env):
+        w, c = world("r" + str(len(list(T.iterdir()))), max8)
+        prepare(w, c)
+        s = snap(w)
+        code, out = run(w, source, *args, **env)
+        e = snap(w)
+        gone = {k: v for k, v in e.items() if not k.startswith(r"Packages\_max9-downloads")}
+        check(f"refuses: {name}", code != 0 and words in out and gone == s, f"{code} {out} {set(gone) ^ set(s)}")
+        return w, c
+    refuses("no MAX 8", "wasn't found", max8=False)
+    refuses("other iFly version", "version 1.1.0.3", prepare=lambda w, c: put(c / M8 / "manifest.json", '{"package_version": "1.2"}'))
+    refuses("changed MAX 8 file", "changed file: Data/same.bin", prepare=lambda w, c: put(c / M8 / "Data/same.bin", "x"))
+    refuses("simulator running", "running", prepare=lambda w, c: put(w / "state/pretend-running", ""))
+    refuses("simulator running, uninstall", "running", prepare=lambda w, c: put(w / "state/pretend-running", ""), args=("uninstall",))
+    bad = T / "bad"
+    shutil.copytree(rel, bad)
+    p = next(bad.glob("*aircraft*"))
+    d = bytearray(p.read_bytes())
+    d[len(d) // 2] ^= 1
+    p.write_bytes(d)
+    refuses("damaged release", "damaged", source=bad)
+    for name, words, edit in [("release writing outside its folders", "unexpected", lambda i: i["components"][0]["files"][0].update(path=BASE + "/../evil")),
+                              ("release naming someone's package", "unexpected", lambda i: i["components"][0].update(packages=["someone-elses-addon"])),
+                              ("not enough space", "Not enough space", lambda i: i["components"][0]["files"][0].update(size=10 ** 14))]:
+        e = T / ("edit" + str(len(list(T.iterdir()))))
+        shutil.copytree(rel, e)
+        ix = json.loads((e / "index.json").read_text())
+        edit(ix)
+        (e / "index.json").write_text(json.dumps(ix))
+        refuses(name, words, source=e)
+    refuses("cancel during build", "Cancelled", MAX9_STOP_AT="0.5")
+
+    # a file held open during an update: everything goes back
+    w, c = world("w2")
+    run(w, rel, "install", "all")
+    s = snap(w)
+    with open(c / LV[1] / "tex/common.dds", "rb"):
+        code, out = run(w, rel2, "install", "a")
+        check("folder in use: undone", code != 0 and "in use" in out and snap(w) == s, f"{code} {out}")
+        code, out = run(w, rel2, "uninstall")
+        check("folder in use: uninstall undone", code != 0 and "in use" in out and snap(w) == s, f"{code} {out}")
+    check("then works once it's free", run(w, rel2, "install", "a")[0] == 0 and not (c / LV[1]).exists())
+
+    # work folder that already has something in it
+    w, c = world("w3")
+    put(wasm3 := w / "WASM/MSFS2020" / BASE / "work/old.txt", "old")
+    code, out = run(w, rel, "install", "a")
+    check("existing work folder is set aside", code == 0 and (wasm3.parent.parent / "work.before-max9/old.txt").read_text() == "old", out)
+    (w / "LocalCache/exe.xml").unlink()
+    run(w, rel, "uninstall")
+
+    # download: drops, damage, resume, offline
+    Web.root = rel
+    srv = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Web)
+    threading.Thread(target=srv.serve_forever, daemon=True).start()
+    url = f"http://127.0.0.1:{srv.server_port}"
+    w, c = world("w4")
+    Web.cut, Web.damage = 3, 1
+    code, out = run(w, url, "install", "all")
+    check("download survives drops and damage", code == 0 and layout_ok(c / BASE), out)
+    check("download resumed midway", any(at > 0 for _, at in Web.hits))
+    check("download folder removed", sorted(p.name for p in (w / "Packages").iterdir()) == ["Community"])
+    w, c = refuses("cancel keeps finished downloads", "Cancelled", source=url, MAX9_STOP_AT="0.7")
+    Web.hits.clear()
+    code, out = run(w, url, "install", "all")
+    check("second try downloads nothing again", code == 0 and [h[0] for h in Web.hits] == ["index.json"], Web.hits)
+    Web.damage = 99
+    refuses("download always damaged", "damaged twice", source=url)
+    Web.damage = 0
+    srv.shutdown()
+    srv.server_close()
+    refuses("offline", "Couldn't reach GitHub", source=url)
+    drop(T)
+
+
+def md5(p):
+    with open(p, "rb") as f:
+        return hashlib.file_digest(f, "md5").hexdigest()
+
+
+def full(community, release):
+    """Installs the whole real release beside a read-only link to the real MAX 8, then compares."""
+    real = Path(community)
+    root = Path(tempfile.mkdtemp(prefix="max9-full-", dir=real.anchor))
+    c = root / "Packages/Community"
+    c.mkdir(parents=True)
+    (root / "WASM/MSFS2020").mkdir(parents=True)
+    link(c / M8, real / M8)
+    t = time.time()
+    code, out = run(root, release, "install", "all")
+    check(f"real release installs ({time.time() - t:.0f} s)", code == 0, out)
+    ix = json.loads((Path(release) / "index.json").read_text(encoding="utf-8"))
+    skip = re.compile(r"^(Data/Tool/EFB/(data/.*|config\.ini)|Data/Tool/settings\.ini|layout\.json|CHANGES\.md|\.built_by.*|.*/\.built_by.*|.*\.log)$", re.I)
+    with ThreadPoolExecutor(6) as ex:
+        for n in [p for k in ix["components"] for p in k["packages"]]:
+            a = {str(p.relative_to(real / n)).replace("\\", "/") for p in (real / n).rglob("*") if p.is_file()}
+            b = {str(p.relative_to(c / n)).replace("\\", "/") for p in (c / n).rglob("*") if p.is_file()}
+            left, new = {x for x in a - b if not skip.match(x)}, b - a
+            diff = [f for f, same in zip(sorted(a & b), ex.map(lambda f: md5(real / n / f) == md5(c / n / f), sorted(a & b))) if not same and not skip.match(f)]
+            check(f"{n}: {len(a & b)} files", not left and not new and not diff and layout_ok(c / n), f"missing {left} new {new} different {diff[:5]}")
+            if a - b:
+                print("      left out on purpose:", sorted(a - b))
+    code, out = run(root, release, "uninstall")
+    check("real release uninstalls", code == 0 and [p.name for p in c.iterdir()] == [M8], out)
+    check("real MAX 8 still there", (real / M8 / "manifest.json").is_file())
+    drop(root)
+
+
+if __name__ == "__main__":
+    mini() if sys.argv[1] == "mini" else full(*sys.argv[2:4])
+    print("\nALL PASSED" if not fails else f"\n{len(fails)} FAILED: {fails}")
+    sys.exit(bool(fails))

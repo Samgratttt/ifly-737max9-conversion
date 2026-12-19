@@ -1,0 +1,491 @@
+//! Installing, updating and removing. New packages are built and checked in a staging folder on the same drive, then
+//! swapped in; if anything fails before that, Community is exactly as it was, and a failed swap is undone.
+use crate::bundle::*;
+use crate::env::Env;
+use crate::fetch::Origin;
+use crate::*;
+use anyhow::{anyhow, bail, Context, Result};
+use rayon::prelude::*;
+use serde::{Deserialize, Serialize};
+use std::collections::BTreeMap;
+use std::fs::{self, File};
+use std::os::windows::fs::FileExt;
+use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicBool, AtomicI64, Ordering};
+use std::sync::Mutex;
+use std::time::{Instant, UNIX_EPOCH};
+
+#[derive(Serialize, Clone, Debug)]
+pub struct Progress {
+    /// "download", "check", "build", "place", "remove", "done"
+    pub phase: &'static str,
+    pub fraction: f64,
+    pub label: String,
+    pub component: String,
+}
+
+#[derive(Serialize, Deserialize, Default, Clone, Debug)]
+pub struct Receipt {
+    pub version: String,
+    /// component id -> what was installed
+    pub components: BTreeMap<String, Installed>,
+    /// work-folder links of the MAX 9
+    pub links: Vec<PathBuf>,
+}
+
+#[derive(Serialize, Deserialize, Clone, Debug)]
+pub struct Installed {
+    pub fingerprint: String,
+    pub packages: Vec<String>,
+}
+
+#[derive(Serialize, Clone, Debug)]
+pub struct Status {
+    pub id: String,
+    /// "absent", "current", "outdated" (an older release, or a copy this installer didn't make)
+    pub state: &'static str,
+}
+
+pub const CANCELLED: &str = "Cancelled";
+
+pub fn check_stop(s: &AtomicBool) -> Result<()> {
+    if s.load(Ordering::Relaxed) {
+        bail!(CANCELLED)
+    }
+    Ok(())
+}
+
+fn receipt_path(e: &Env) -> PathBuf {
+    e.state.join("installed.json")
+}
+
+pub fn receipt(e: &Env) -> Receipt {
+    fs::read_to_string(receipt_path(e)).ok().and_then(|t| serde_json::from_str(&t).ok()).unwrap_or_default()
+}
+
+fn save_receipt(e: &Env, r: &Receipt) -> Result<()> {
+    fs::create_dir_all(&e.state)?;
+    let t = receipt_path(e).with_extension("tmp");
+    fs::write(&t, serde_json::to_string_pretty(r)?)?;
+    Ok(fs::rename(t, receipt_path(e))?)
+}
+
+pub fn fingerprint(c: &Component) -> String {
+    let files: Vec<_> = c.files.iter().map(|f| (&f.path, &f.hash)).collect();
+    hash(serde_json::to_string(&(&c.packages, files)).unwrap().as_bytes())
+}
+
+pub fn status(e: &Env, ix: &Index) -> Vec<Status> {
+    let r = receipt(e);
+    ix.components
+        .iter()
+        .map(|c| {
+            let present = c.packages.iter().all(|p| e.community.join(p).join("layout.json").is_file());
+            let state = match (present, r.components.get(&c.id)) {
+                (false, _) => "absent",
+                (true, Some(i)) if i.fingerprint == fingerprint(c) => "current",
+                _ => "outdated",
+            };
+            Status { id: c.id.clone(), state }
+        })
+        .collect()
+}
+
+fn staging(e: &Env) -> PathBuf {
+    e.packages.join("_max9-staging")
+}
+fn cache(e: &Env) -> PathBuf {
+    e.packages.join("_max9-downloads")
+}
+
+/// Bytes a selection downloads and takes on disk.
+pub fn sizes(ix: &Index, ids: &[String], o: &Origin) -> (u64, u64) {
+    let dl = match o {
+        Origin::Folder(_) => 0,
+        Origin::Web(_) => ix.assets_for(ids).iter().map(|&a| ix.assets[a].size).sum(),
+    };
+    let disk = ix.components.iter().filter(|c| ids.contains(&c.id)).flat_map(|c| &c.files).map(|f| f.size).sum();
+    (dl, disk)
+}
+
+struct Meter<'a> {
+    on: &'a (dyn Fn(Progress) + Sync),
+    last: Mutex<Instant>,
+    done: AtomicI64,
+    total: f64,
+    phase: &'static str,
+    from: f64,
+    span: f64,
+}
+
+impl Meter<'_> {
+    fn add(&self, n: i64, label: &str, component: &str) {
+        let d = self.done.fetch_add(n, Ordering::Relaxed) + n;
+        let mut l = self.last.lock().unwrap();
+        if l.elapsed().as_millis() > 60 || d as f64 >= self.total {
+            *l = Instant::now();
+            let f = (d as f64 / self.total.max(1.0)).clamp(0.0, 1.0);
+            (self.on)(Progress { phase: self.phase, fraction: self.from + self.span * f, label: label.into(), component: component.into() });
+        }
+    }
+}
+
+fn read_blob(files: &[Option<File>], ix: &Index, id: &str) -> Result<Vec<u8>> {
+    let b = &ix.blobs[id];
+    let f = files[b.asset].as_ref().ok_or_else(|| anyhow!("The release data is incomplete."))?;
+    let mut v = vec![0; b.len as usize];
+    let mut at = 0;
+    while at < v.len() {
+        let n = f.seek_read(&mut v[at..], b.off + at as u64)?;
+        if n == 0 {
+            bail!("The release data ended early. Download it again.")
+        }
+        at += n;
+    }
+    Ok(v)
+}
+
+/// One finished file, checked against the release.
+fn make(e: &Env, ix: &Index, files: &[Option<File>], f: &FileEntry) -> Result<Vec<u8>> {
+    let old = match &f.src {
+        Some(s) => {
+            let d = fs::read(e.max8.join(&s.path)).with_context(|| format!("Couldn't read {} from your iFly MAX 8", s.path))?;
+            if d.len() as u64 != s.size || hash(&d) != s.hash {
+                bail!("Your iFly MAX 8 has a changed file: {}. Repair or reinstall the iFly 737 MAX 8, then try again.", s.path);
+            }
+            Some(d)
+        }
+        None => None,
+    };
+    let out = match (&f.blob, old) {
+        (None, Some(o)) => o,
+        (Some(b), o) => expand(&read_blob(files, ix, b)?, o.as_deref(), f.size).with_context(|| format!("Couldn't build {}", f.path))?,
+        (None, None) if f.size == 0 => vec![],
+        (None, None) => bail!("The release has no data for {}", f.path),
+    };
+    if out.len() as u64 != f.size || hash(&out) != f.hash {
+        bail!("{} didn't come out right. Nothing was installed.", f.path);
+    }
+    Ok(out)
+}
+
+fn filetime(p: &Path) -> Result<u64> {
+    let d = fs::metadata(p)?.modified()?.duration_since(UNIX_EPOCH)?;
+    Ok(d.as_nanos() as u64 / 100 + 116_444_736_000_000_000)
+}
+
+pub fn write_layout(pkg: &Path) -> Result<()> {
+    let mut v = vec![];
+    for f in walkdir::WalkDir::new(pkg).sort_by_file_name() {
+        let f = f?;
+        if !f.file_type().is_file() {
+            continue;
+        }
+        let rel = f.path().strip_prefix(pkg)?.to_string_lossy().replace('\\', "/");
+        if rel == "layout.json" || rel == "manifest.json" || rel.starts_with("Data/Tool/EFB/data/") {
+            continue;
+        }
+        v.push(serde_json::json!({"path": rel, "size": f.metadata()?.len(), "date": filetime(f.path())?}));
+    }
+    Ok(fs::write(pkg.join("layout.json"), serde_json::to_string_pretty(&serde_json::json!({ "content": v }))?)?)
+}
+
+/// Removes a folder of ours; a link is only unlinked, never followed.
+fn remove_tree(p: &Path) -> Result<()> {
+    let Ok(m) = fs::symlink_metadata(p) else { return Ok(()) };
+    if m.file_type().is_symlink() || junction::exists(p).unwrap_or(false) {
+        return fs::remove_dir(p).with_context(|| format!("Couldn't remove the link {}", p.display()));
+    }
+    fs::remove_dir_all(p).with_context(|| format!("Couldn't remove {}", p.display()))
+}
+
+fn copy_dir(a: &Path, b: &Path) -> Result<()> {
+    for f in walkdir::WalkDir::new(a) {
+        let f = f?;
+        let to = b.join(f.path().strip_prefix(a)?);
+        if f.file_type().is_dir() {
+            fs::create_dir_all(to)?
+        } else {
+            fs::copy(f.path(), to)?;
+        }
+    }
+    Ok(())
+}
+
+/// Brings Community to exactly this selection: installs or updates `want`, removes other installed components.
+pub fn apply(e: &Env, ix: &Index, o: &Origin, want: &[String], stop: &AtomicBool, on: &(dyn Fn(Progress) + Sync)) -> Result<Receipt> {
+    e.require_safe()?;
+    if !e.max8_ok() {
+        bail!("The iFly 737 MAX 8 wasn't found. This conversion is built from your own copy of it.");
+    }
+    if e.max8_version().as_deref() != Some(ix.ifly_version.as_str()) {
+        bail!("This release is made for iFly 737 MAX 8 version {}.", ix.ifly_version);
+    }
+    let mut want: Vec<String> = want.to_vec();
+    for c in ix.components.iter().filter(|c| c.kind == "aircraft") {
+        if !want.contains(&c.id) {
+            want.push(c.id.clone())
+        }
+    }
+    if let Some(x) = want.iter().find(|w| ix.component(w).is_none()) {
+        bail!("Unknown component: {x}")
+    }
+    let st = status(e, ix);
+    let state = |c: &Component| st.iter().find(|s| s.id == c.id).map_or("absent", |s| s.state);
+    let todo: Vec<&Component> = ix.components.iter().filter(|c| want.contains(&c.id) && state(c) != "current").collect();
+    let gone: Vec<&Component> = ix.components.iter().filter(|c| !want.contains(&c.id) && state(c) != "absent").collect();
+    let ids: Vec<String> = todo.iter().map(|c| c.id.clone()).collect();
+    let (dl, disk) = sizes(ix, &ids, o);
+    let need = dl + disk + (1 << 30);
+    if !todo.is_empty() && e.free_bytes() < need {
+        bail!("Not enough space on this drive: {:.1} GB needed, {:.1} GB free.", need as f64 / 1e9, e.free_bytes() as f64 / 1e9);
+    }
+    let stage = staging(e);
+    remove_tree(&stage)?;
+    let r = run(e, ix, o, &todo, &gone, &ids, disk, &stage, stop, on);
+    let _ = remove_tree(&stage);
+    if r.is_ok() {
+        let _ = remove_tree(&cache(e));
+        on(Progress { phase: "done", fraction: 1.0, label: String::new(), component: String::new() });
+    }
+    r
+}
+
+#[allow(clippy::too_many_arguments)]
+fn run(e: &Env, ix: &Index, o: &Origin, todo: &[&Component], gone: &[&Component], ids: &[String], disk: u64, stage: &Path, stop: &AtomicBool, on: &(dyn Fn(Progress) + Sync)) -> Result<Receipt> {
+    // 1. data
+    let need = ix.assets_for(ids);
+    let bytes: u64 = need.iter().map(|&a| ix.assets[a].size).sum();
+    let web = matches!(o, Origin::Web(_));
+    let split = match (todo.is_empty(), web) {
+        (true, _) => 0.0,
+        (_, true) => 0.5,
+        _ => 0.08,
+    };
+    let m = Meter { on, last: Mutex::new(Instant::now()), done: AtomicI64::new(0), total: bytes as f64, phase: if web { "download" } else { "check" }, from: 0.0, span: split };
+    let mut files: Vec<Option<File>> = (0..ix.assets.len()).map(|_| None).collect();
+    for &a in &need {
+        let uses = |c: &&&Component| c.files.iter().any(|f| f.blob.as_ref().is_some_and(|b| ix.blobs[b].asset == a));
+        let who = todo.iter().find(uses).unwrap();
+        let p = o.asset(&ix.assets[a], &cache(e), stop, &|n| m.add(n, &who.title, &who.id))?;
+        files[a] = Some(File::open(p)?);
+    }
+
+    // 2. build: big files one at a time (memory), the rest side by side
+    let m = Meter { on, last: Mutex::new(Instant::now()), done: AtomicI64::new(0), total: disk as f64, phase: "build", from: split, span: 0.95 - split };
+    fs::create_dir_all(stage.join("new"))?;
+    let one = |c: &Component, f: &FileEntry| -> Result<()> {
+        check_stop(stop)?;
+        let d = make(e, ix, &files, f)?;
+        let to = stage.join("new").join(&f.path);
+        fs::create_dir_all(to.parent().unwrap())?;
+        fs::write(&to, &d).with_context(|| format!("Couldn't write {}", f.path))?;
+        m.add(d.len() as i64, &c.title, &c.id);
+        Ok(())
+    };
+    let threads = std::thread::available_parallelism().map_or(4, |n| n.get()).clamp(2, 6);
+    let pool = rayon::ThreadPoolBuilder::new().num_threads(threads).build()?;
+    for c in todo {
+        let (big, small): (Vec<&FileEntry>, Vec<&FileEntry>) = c.files.iter().partition(|f| f.size > (96 << 20));
+        pool.install(|| small.par_iter().try_for_each(|f| one(c, f)))?;
+        for f in big {
+            one(c, f)?
+        }
+    }
+
+    // 3. finish the new packages
+    for p in todo.iter().flat_map(|c| &c.packages) {
+        let np = stage.join("new").join(p);
+        if p == BASE_PKG {
+            let efb = np.join(EFB_DIR);
+            let old = e.community.join(p).join(EFB_DIR).join("data");
+            if old.is_dir() {
+                copy_dir(&old, &efb.join("data"))? // keep the pilot's tablet settings and logins
+            }
+            let cfg = format!(
+                "[Setting]\nPackageFolder={}\nWorkFolder={}\nAutoConnect=1\nDelayTime=3\nReadDefaultAirport=1\nReadAddonAirport=1\n",
+                win(&e.community.join(p)),
+                win(&e.wasm.join(BASE_PKG).join("work"))
+            );
+            fs::write(efb.join("config.ini"), cfg)?;
+        }
+        write_layout(&np)?;
+    }
+    check_stop(stop)?;
+    e.require_safe()?;
+    on(Progress { phase: "place", fraction: 0.96, label: "Moving into place".into(), component: String::new() });
+
+    // 4. swap: all or nothing
+    stop_tablet(e);
+    let out = stage.join("old");
+    fs::create_dir_all(&out)?;
+    let mut undo: Vec<(PathBuf, PathBuf)> = vec![];
+    let mut swap = || -> Result<()> {
+        for p in todo.iter().chain(gone).flat_map(|c| &c.packages) {
+            if !is_our_package(p) {
+                bail!("Unexpected package {p}")
+            }
+            let live = e.community.join(p);
+            if fs::symlink_metadata(&live).is_ok() {
+                fs::rename(&live, out.join(p)).with_context(|| format!("{p} is in use. Close the simulator and any folder windows showing it, then try again."))?;
+                undo.push((out.join(p), live.clone()));
+            }
+            let n = stage.join("new").join(p);
+            if n.is_dir() {
+                fs::rename(&n, &live).with_context(|| format!("Couldn't place {p}"))?;
+                undo.push((live, n));
+            }
+        }
+        Ok(())
+    };
+    if let Err(x) = swap() {
+        for (from, to) in undo.iter().rev() {
+            let _ = fs::rename(from, to);
+        }
+        return Err(x);
+    }
+
+    // 5. links, startup entry, options
+    let mut r = receipt(e);
+    r.version = ix.version.clone();
+    for c in todo {
+        r.components.insert(c.id.clone(), Installed { fingerprint: fingerprint(c), packages: c.packages.clone() });
+    }
+    for c in gone {
+        r.components.remove(&c.id);
+    }
+    let post = finish(e, todo, &mut r);
+    save_receipt(e, &r)?;
+    post.context("The aircraft is in place, but the last step failed. Run the install again")?;
+    Ok(r)
+}
+
+fn finish(e: &Env, todo: &[&Component], r: &mut Receipt) -> Result<()> {
+    link_work(e, r)?;
+    startup::add(&e.exe_xml, &win(&e.community.join(BASE_PKG).join(EFB_DIR).join("iFly-EFB.exe")))?;
+    let work = e.wasm.join(MAX8_PKG).join("work");
+    for p in todo.iter().filter_map(|c| c.profile.as_ref()) {
+        let f = work.join(format!("{}.ini", p.name));
+        if safe_rel(&p.name) && !p.name.contains('/') && !f.exists() {
+            fs::write(f, &p.text)?
+        }
+    }
+    Ok(())
+}
+
+fn win(p: &Path) -> String {
+    p.to_string_lossy().replace('/', "\\")
+}
+
+/// The MAX 9 shares the MAX 8's work folder (navigation data, flight plans) through two folder links.
+fn link_work(e: &Env, r: &mut Receipt) -> Result<()> {
+    let target = e.wasm.join(MAX8_PKG).join("work");
+    fs::create_dir_all(&target)?;
+    for n in [BASE_PKG, "ifly-aircraft-737max9"] {
+        let l = e.wasm.join(n).join("work");
+        if junction::exists(&l).unwrap_or(false) {
+            if !r.links.contains(&l) {
+                r.links.push(l)
+            }
+            continue;
+        }
+        if l.is_dir() {
+            if fs::read_dir(&l)?.next().is_some() {
+                let mut b = l.with_file_name("work.before-max9");
+                let mut i = 2;
+                while b.exists() {
+                    b = l.with_file_name(format!("work.before-max9-{i}"));
+                    i += 1
+                }
+                fs::rename(&l, b)?;
+            } else {
+                fs::remove_dir(&l)?
+            }
+        }
+        fs::create_dir_all(l.parent().unwrap())?;
+        junction::create(&target, &l).with_context(|| format!("Couldn't link {}", l.display()))?;
+        r.links.push(l);
+    }
+    Ok(())
+}
+
+/// Ends only the MAX 9 tablet program, if it outlived the simulator.
+fn stop_tablet(e: &Env) {
+    use sysinfo::{ProcessRefreshKind, ProcessesToUpdate, System, UpdateKind};
+    let exe = win(&e.community.join(BASE_PKG).join(EFB_DIR).join("iFly-EFB.exe")).to_lowercase();
+    let mut s = System::new();
+    s.refresh_processes_specifics(ProcessesToUpdate::All, true, ProcessRefreshKind::nothing().with_exe(UpdateKind::Always));
+    let mut any = false;
+    for p in s.processes().values() {
+        if p.exe().is_some_and(|x| x.to_string_lossy().to_lowercase() == exe) {
+            p.kill();
+            any = true
+        }
+    }
+    if any {
+        std::thread::sleep(std::time::Duration::from_millis(800))
+    }
+}
+
+/// Takes the conversion off this PC. The MAX 8, its work folder and other add-ons stay as they are.
+/// `ix` adds the release's own packages to what the notes of earlier installs list.
+pub fn uninstall(e: &Env, ix: Option<&Index>, on: &(dyn Fn(Progress) + Sync)) -> Result<()> {
+    e.require_safe()?;
+    stop_tablet(e);
+    let r = receipt(e);
+    let mut names: Vec<String> = r.components.values().flat_map(|c| c.packages.clone()).collect();
+    names.push(BASE_PKG.into());
+    names.extend(ix.iter().flat_map(|i| &i.components).flat_map(|c| c.packages.clone()));
+    names.sort();
+    names.dedup();
+    names.retain(|n| is_our_package(n) && fs::symlink_metadata(e.community.join(n)).is_ok());
+
+    // out of Community first (quick, and undone if one is in use), deleted afterwards
+    let bin = e.packages.join("_max9-removed");
+    remove_tree(&bin)?;
+    fs::create_dir_all(&bin)?;
+    let mut moved: Vec<&String> = vec![];
+    for n in &names {
+        if let Err(x) = fs::rename(e.community.join(n), bin.join(n)) {
+            for m in &moved {
+                let _ = fs::rename(bin.join(m), e.community.join(m));
+            }
+            let _ = fs::remove_dir(&bin);
+            return Err(anyhow!(x).context(format!("{n} is in use. Close the simulator and any folder windows showing it, then try again.")));
+        }
+        moved.push(n);
+    }
+    startup::remove(&e.exe_xml)?;
+    let target = e.wasm.join(MAX8_PKG).join("work");
+    for n in [BASE_PKG, "ifly-aircraft-737max9"] {
+        let d = e.wasm.join(n);
+        let l = d.join("work");
+        if junction::exists(&l).unwrap_or(false) && junction::get_target(&l).is_ok_and(|t| same(&t, &target)) {
+            fs::remove_dir(&l).with_context(|| format!("Couldn't remove the link {}", l.display()))?;
+        }
+        if n == BASE_PKG && d.is_dir() && !l.exists() {
+            for f in fs::read_dir(&d)?.flatten() {
+                // the simulator's compiled copies of the MAX 9's module
+                let x = f.path().extension().map(|x| x.to_string_lossy().to_lowercase()).unwrap_or_default();
+                if ["cache", "dll", "lib", "obj"].contains(&x.as_str()) {
+                    let _ = fs::remove_file(f.path());
+                }
+            }
+        }
+        let _ = fs::remove_dir(&d); // only when empty
+    }
+    for (i, n) in names.iter().enumerate() {
+        on(Progress { phase: "remove", fraction: i as f64 / names.len() as f64, label: n.clone(), component: String::new() });
+        remove_tree(&bin.join(n))?;
+    }
+    let _ = remove_tree(&bin);
+    let _ = remove_tree(&cache(e));
+    let _ = fs::remove_file(receipt_path(e));
+    on(Progress { phase: "done", fraction: 1.0, label: String::new(), component: String::new() });
+    Ok(())
+}
+
+fn same(a: &Path, b: &Path) -> bool {
+    let n = |p: &Path| win(p).trim_start_matches(r"\\?\").trim_start_matches(r"\??\").trim_end_matches('\\').to_lowercase();
+    n(a) == n(b)
+}

@@ -1,0 +1,18 @@
+[package]
+name = "max9core"
+version = "1.0.0"
+edition = "2021"
+description = "Builds a 737 MAX 9 from the user's own iFly 737 MAX 8"
+
+[dependencies]
+anyhow = "1"
+blake3 = "1"
+junction = "1"
+rayon = "1"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+sysinfo = { version = "0.33", default-features = false, features = ["system", "disk"] }
+ureq = "2"
+walkdir = "2"
+zstd = { version = "0.13", features = ["zstdmt"] }
+

@@ -1,0 +1,187 @@
+#![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
+//! The installer window. All work is done by max9core; this file only connects it to the interface.
+use max9core::{bundle::Index, env::Env, fetch::Origin, install, is_our_package};
+use serde::Serialize;
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::Mutex;
+use tauri::{AppHandle, Emitter, Manager, State};
+
+#[derive(Default)]
+struct App {
+    index: Mutex<Option<Index>>,
+    stop: AtomicBool,
+    busy: AtomicBool,
+}
+
+#[derive(Serialize)]
+struct Item {
+    id: String,
+    kind: String,
+    title: String,
+    airline: String,
+    reg: String,
+    credit: String,
+    state: String,
+}
+
+#[derive(Serialize, Default)]
+struct Scan {
+    checks: Vec<max9core::env::Check>,
+    free: u64,
+    version: String,
+    items: Vec<Item>,
+    /// the aircraft is in Community, whoever put it there
+    installed: bool,
+    /// why the release list couldn't be read
+    release_error: Option<String>,
+}
+
+#[derive(Serialize)]
+struct Size {
+    download: u64,
+    disk: u64,
+}
+
+fn text(e: anyhow::Error) -> String {
+    let parts: Vec<String> = e.chain().map(|c| c.to_string()).collect();
+    match parts.len() {
+        1 => parts[0].clone(),
+        _ => format!("{}\n{}", parts[0], parts[1..].join(": ")),
+    }
+}
+
+async fn off_thread<T: Send + 'static>(f: impl FnOnce() -> Result<T, String> + Send + 'static) -> Result<T, String> {
+    tauri::async_runtime::spawn_blocking(f).await.map_err(|_| "The installer hit an unexpected problem. Start it again.".to_string())?
+}
+
+#[tauri::command]
+async fn scan(app: AppHandle) -> Result<Scan, String> {
+    off_thread(move || {
+        let env = Env::detect();
+        let ix = Origin::detect().index();
+        let mut s = Scan::default();
+        match &env {
+            Ok(e) => {
+                s.checks = e.checks(ix.as_ref().ok().map(|i| i.ifly_version.as_str()));
+                s.free = e.free_bytes();
+                s.installed = e.community.join(max9core::BASE_PKG).is_dir();
+            }
+            Err(e) => s.checks = vec![max9core::env::Check { id: "sim".into(), ok: false, blocking: true, title: "Flight Simulator 2024".into(), detail: e.to_string() }],
+        }
+        match ix {
+            Ok(ix) => {
+                let st = env.as_ref().map(|e| install::status(e, &ix)).unwrap_or_default();
+                s.version = ix.version.clone();
+                s.items = ix
+                    .components
+                    .iter()
+                    .map(|c| Item {
+                        id: c.id.clone(),
+                        kind: c.kind.clone(),
+                        title: c.title.clone(),
+                        airline: c.airline.clone(),
+                        reg: c.reg.clone(),
+                        credit: c.credit.clone(),
+                        state: st.iter().find(|x| x.id == c.id).map_or("absent", |x| x.state).into(),
+                    })
+                    .collect();
+                *app.state::<App>().index.lock().unwrap() = Some(ix);
+            }
+            Err(e) => s.release_error = Some(text(e)),
+        }
+        Ok(s)
+    })
+    .await
+}
+
+#[tauri::command]
+fn measure(ids: Vec<String>, app: State<App>) -> Option<Size> {
+    let g = app.index.lock().unwrap();
+    let (download, disk) = install::sizes(g.as_ref()?, &ids, &Origin::detect());
+    Some(Size { download, disk })
+}
+
+struct Busy(AppHandle);
+impl Busy {
+    fn take(app: &AppHandle) -> Result<Busy, String> {
+        let a = app.state::<App>();
+        if a.busy.swap(true, Ordering::SeqCst) {
+            return Err("The installer is already working.".into());
+        }
+        a.stop.store(false, Ordering::SeqCst);
+        Ok(Busy(app.clone()))
+    }
+}
+impl Drop for Busy {
+    fn drop(&mut self) {
+        self.0.state::<App>().busy.store(false, Ordering::SeqCst)
+    }
+}
+
+#[tauri::command]
+async fn apply(ids: Vec<String>, app: AppHandle) -> Result<(), String> {
+    let busy = Busy::take(&app)?;
+    off_thread(move || {
+        let _busy = busy;
+        let a = app.state::<App>();
+        let ix = a.index.lock().unwrap().clone().ok_or("The release list isn't loaded yet.")?;
+        let e = Env::detect().map_err(text)?;
+        let h = app.clone();
+        install::apply(&e, &ix, &Origin::detect(), &ids, &a.stop, &move |p| {
+            let _ = h.emit("progress", p);
+        })
+        .map(|_| ())
+        .map_err(text)
+    })
+    .await
+}
+
+#[tauri::command]
+fn cancel(app: State<App>) {
+    app.stop.store(true, Ordering::SeqCst)
+}
+
+#[tauri::command]
+async fn remove(app: AppHandle) -> Result<(), String> {
+    let busy = Busy::take(&app)?;
+    off_thread(move || {
+        let _busy = busy;
+        let e = Env::detect().map_err(text)?;
+        let h = app.clone();
+        let ix = app.state::<App>().index.lock().unwrap().clone();
+        install::uninstall(&e, ix.as_ref(), &move |p| {
+            let _ = h.emit("progress", p);
+        })
+        .map_err(text)
+    })
+    .await
+}
+
+#[tauri::command]
+fn open_community() -> Result<(), String> {
+    let e = Env::detect().map_err(text)?;
+    debug_assert!(is_our_package(max9core::BASE_PKG));
+    std::process::Command::new("explorer.exe").arg(e.community.as_os_str()).spawn().map(|_| ()).map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+fn open_project() {
+    let _ = std::process::Command::new("explorer.exe").arg("https://github.com/Samgratttt/ifly-737max9-conversion").spawn();
+}
+
+fn main() {
+    tauri::Builder::default()
+        .manage(App::default())
+        .invoke_handler(tauri::generate_handler![scan, measure, apply, cancel, remove, open_community, open_project])
+        .on_window_event(|w, ev| {
+            // closing in the middle of an install stops it cleanly first
+            if let tauri::WindowEvent::CloseRequested { api, .. } = ev {
+                if w.state::<App>().busy.load(Ordering::SeqCst) {
+                    api.prevent_close();
+                    let _ = w.emit("close-asked", ());
+                }
+            }
+        })
+        .run(tauri::generate_context!())
+        .expect("couldn't open the installer window");
+}

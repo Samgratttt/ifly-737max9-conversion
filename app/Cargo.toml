@@ -1,0 +1,18 @@
+[package]
+name = "max9-installer"
+version = "1.0.0"
+edition = "2021"
+description = "737 MAX 9 conversion installer"
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+anyhow = "1"
+max9core = { path = "../core" }
+serde = { version = "1", features = ["derive"] }
+tauri = { version = "2", features = [] }
+
+[features]
+default = ["custom-protocol"]
+custom-protocol = ["tauri/custom-protocol"]

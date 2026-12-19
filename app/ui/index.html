@@ -1,0 +1,133 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>737 MAX 9 Installer</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body class="booting">
+
+<svg width="0" height="0" aria-hidden="true" style="position:absolute">
+  <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4.5 4.5"/></symbol>
+  <symbol id="i-x" viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18"/></symbol>
+  <symbol id="i-min" viewBox="0 0 24 24"><path d="M6 12h12"/></symbol>
+  <symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 3v2M12 19v2M3 12h2M19 12h2M5.6 5.6 7 7M17 17l1.4 1.4M18.4 5.6 17 7M7 17l-1.4 1.4"/></symbol>
+  <symbol id="i-moon" viewBox="0 0 24 24"><path d="M19.5 14.2A8 8 0 0 1 9.8 4.5a8 8 0 1 0 9.7 9.7Z"/></symbol>
+  <symbol id="i-play" viewBox="0 0 24 24"><path d="M8 5.5v13l10.5-6.5Z"/></symbol>
+  <symbol id="i-pause" viewBox="0 0 24 24"><path d="M8.5 6v12M15.5 6v12"/></symbol>
+  <symbol id="i-check" viewBox="0 0 24 24"><path d="m5 12.5 4.7 4.7L19 7.5"/></symbol>
+  <symbol id="i-warn" viewBox="0 0 24 24"><path d="M12 7v6.5M12 17v.2"/></symbol>
+  <symbol id="i-redo" viewBox="0 0 24 24"><path d="M19 12a7 7 0 1 1-2.1-5M19 4v4h-4"/></symbol>
+  <symbol id="i-lock" viewBox="0 0 24 24"><rect x="6" y="11" width="12" height="8.5" rx="2.2"/><path d="M8.7 11V8.5a3.3 3.3 0 0 1 6.6 0V11"/></symbol>
+</svg>
+
+<header class="bar" data-tauri-drag-region>
+  <div class="brand" data-tauri-drag-region>
+    <svg class="mark" id="mark" viewBox="0 0 100 100" aria-hidden="true"></svg>
+    <span class="word" data-tauri-drag-region>737 MAX 9</span>
+  </div>
+  <nav class="tools">
+    <button class="tool" id="tour-open" type="button">What's new</button>
+    <button class="icon swap" id="theme" type="button" aria-label="Switch to dark theme">
+      <svg class="a"><use href="#i-moon"/></svg><svg class="b"><use href="#i-sun"/></svg>
+    </button>
+    <span class="split"></span>
+    <button class="icon" id="win-min" type="button" aria-label="Minimise"><svg><use href="#i-min"/></svg></button>
+    <button class="icon close" id="win-close" type="button" aria-label="Close"><svg><use href="#i-x"/></svg></button>
+  </nav>
+</header>
+
+<main id="main" inert>
+  <section class="stage" id="stage" aria-label="Preview">
+    <div class="photo" id="photo"></div>
+    <div class="caption">
+      <h1 id="cap-title">737 MAX 9</h1>
+      <p id="cap-sub">Built on this PC from your iFly 737 MAX 8</p>
+    </div>
+  </section>
+
+  <aside class="side" id="side">
+    <section class="checks" id="checks" aria-label="Before you install" aria-busy="true"></section>
+
+    <section class="choice">
+      <div class="segment" id="segment" role="radiogroup" aria-label="What to install">
+        <span class="thumb" aria-hidden="true"></span>
+        <button type="button" role="radio" data-mode="all" aria-checked="true">Everything</button>
+        <button type="button" role="radio" data-mode="pick" aria-checked="false" tabindex="-1">Choose</button>
+      </div>
+    </section>
+
+    <section class="panel" id="panel">
+      <div class="all" id="view-all">
+        <div class="fan" id="fan" aria-hidden="true"></div>
+        <p id="all-text">The aircraft, its lighting and every livery.</p>
+      </div>
+      <div class="pick" id="view-pick" hidden>
+        <div class="pick-head" id="pick-head">
+          <h2 id="pick-count">Liveries</h2>
+          <button class="text" id="pick-toggle" type="button">Clear all</button>
+          <div class="search" id="search">
+            <button class="icon swap" id="search-open" type="button" aria-label="Search liveries" aria-expanded="false">
+              <svg class="a"><use href="#i-search"/></svg><svg class="b"><use href="#i-x"/></svg>
+            </button>
+            <input id="search-in" type="text" placeholder="Airline or registration" aria-label="Search liveries" tabindex="-1" spellcheck="false" autocomplete="off">
+          </div>
+        </div>
+        <ul class="list" id="list"></ul>
+      </div>
+    </section>
+  </aside>
+
+  <footer class="dock" id="dock">
+    <div class="sum" id="sum" aria-live="polite"></div>
+    <button class="text quiet" id="remove" type="button" hidden>Remove</button>
+    <div class="go-slot" id="go-slot">
+      <button class="go" id="go" type="button" disabled>
+        <span class="fill" aria-hidden="true"></span>
+        <span class="cabin" id="cabin" aria-hidden="true"></span>
+        <span class="go-label" id="go-label">Checking</span>
+        <svg class="tick" viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12.5 4.7 4.7L19 7.5"/></svg>
+      </button>
+      <button class="text quiet" id="cancel" type="button" hidden>Cancel</button>
+    </div>
+    <div class="sr" id="live" role="status" aria-live="polite"></div>
+  </footer>
+</main>
+
+<section class="tour" id="tour" hidden aria-label="What's new in the MAX 9">
+  <div class="tour-art" id="tour-art" aria-hidden="true"></div>
+  <div class="tour-text">
+    <h2 id="tour-title" tabindex="-1"></h2>
+    <p id="tour-body"></p>
+  </div>
+  <div class="tour-nav">
+    <button class="icon swap" id="tour-play" type="button" aria-label="Pause"><svg class="a"><use href="#i-pause"/></svg><svg class="b"><use href="#i-play"/></svg></button>
+    <div class="dots" id="dots"></div>
+    <button class="text" id="tour-skip" type="button">Skip</button>
+    <button class="go small" id="tour-next" type="button"><span class="go-label">Next</span></button>
+  </div>
+</section>
+
+<dialog id="ask">
+  <h2 id="ask-title"></h2>
+  <p id="ask-body"></p>
+  <div class="ask-nav">
+    <button class="text" id="ask-no" type="button"></button>
+    <button class="go small" id="ask-yes" type="button"><span class="go-label"></span></button>
+  </div>
+</dialog>
+
+<div class="boot" id="boot" aria-hidden="true">
+  <div class="boot-in">
+    <svg class="mark" id="boot-mark" viewBox="0 0 100 100"></svg>
+    <div class="boot-word" id="boot-word">737 MAX <span id="boot-num">8</span></div>
+    <div class="boot-line" id="boot-line"></div>
+  </div>
+</div>
+
+<script src="motion.js"></script>
+<script src="backend.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
