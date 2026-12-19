@@ -41,8 +41,39 @@ function drawMark(svg, k) {
   top.setAttribute('d', ring(50, 27 + 7 * k, 25 + 7 * k, 9 + 2.5 * k));
   low.setAttribute('d', r > .3 ? ring(50 + 12 * q, 69 - 22 * q, r, r * .37) : '');
   leg.setAttribute('d', `M78 49.3 ${78 - 27.5 * L} ${49.3 + 48.7 * L}H${(78 - 27.5 * L - 25 * Math.min(1, L * 2)).toFixed(2)}L53 46.5Z`);
-  leg.style.opacity = L > .02 ? 1 : 0;
+  leg.style.opacity = L > .12 ? 1 : 0;
 }
-function morphMark(svg, s) {
-  return new Promise(done => { const t0 = performance.now(), step = now => { const t = (now - t0) / 1000; drawMark(svg, s.at(t)); t < s.end ? requestAnimationFrame(step) : done(); }; requestAnimationFrame(step); });
+function morphMark(svg, s, each) {
+  return new Promise(done => { const t0 = performance.now(), step = now => { const t = (now - t0) / 1000; drawMark(svg, s.at(t)); each?.(Math.abs(s.at(t + .008) - s.at(t)) / .008); t < s.end ? requestAnimationFrame(step) : done(); }; requestAnimationFrame(step); });
 }
+
+/* Motion blur: a smear along one direction, as strong as the thing is fast. */
+function smear(el) {
+  const ns = 'http://www.w3.org/2000/svg', f = document.createElementNS(ns, 'filter'), g = document.createElementNS(ns, 'feGaussianBlur'), id = 'smear' + document.getElementById('smears').childElementCount; let on = false;
+  f.id = id; for (const [k, v] of [['x', '-20%'], ['y', '-30%'], ['width', '140%'], ['height', '160%'], ['color-interpolation-filters', 'sRGB']]) f.setAttribute(k, v);
+  f.append(g); document.getElementById('smears').append(f);
+  return (x, y) => { const want = x > .4 || y > .4; if (want) g.setAttribute('stdDeviation', `${x.toFixed(1)} ${y.toFixed(1)}`); if (want !== on) { on = want; el.style.filter = on ? `url(#${id})` : ''; } };
+}
+/** Pull something into focus (or out of it). */
+const focus = (el, from, to, ms, ease = 'cubic-bezier(.2,.7,.1,1)', opt = {}) => calm.matches ? Promise.resolve() : el.animate([{ filter: `blur(${from[0]}px)`, transform: `scale(${from[1]})`, opacity: from[2] ?? 1 }, { filter: `blur(${to[0]}px)`, transform: `scale(${to[1]})`, opacity: to[2] ?? 1 }], { duration: ms, easing: ease, fill: 'backwards', ...opt }).finished.catch(() => {});
+
+/* Editing moves: fast in, hard stop. `carry` takes a thing between two spots and smears it by its real speed. */
+const EASE = { out: t => t >= 1 ? 1 : 1 - 2 ** (-10 * t), in: t => t <= 0 ? 0 : 2 ** (10 * (t - 1)) };
+function carry(el, from, to, ms, ease = EASE.out, delay = 0) {
+  const blur = el.smear ??= smear(el), size = el.offsetWidth, run = el.run = (el.run || 0) + 1, at = (k, n, d) => (from[n] ?? d) + ((to[n] ?? d) - (from[n] ?? d)) * k;
+  const put = k => { el.style.transform = `translate(${at(k, 'x', 0).toFixed(1)}px, ${at(k, 'y', 0).toFixed(1)}px) scale(${at(k, 's', 1).toFixed(4)})`; };
+  put(0); if (from.o !== undefined) el.style.opacity = from.o;
+  return new Promise(done => {
+    const t0 = performance.now() + delay; let last = 0, then = t0;
+    const step = now => {
+      if (el.run !== run || !el.isConnected) return done(); if (now < t0) return requestAnimationFrame(step);
+      const t = Math.min(1, (now - t0) / ms), k = ease(t), v = Math.abs(k - last) / Math.max(4, now - then) * 7; last = k; then = now;
+      const grow = Math.abs((to.s ?? 1) - (from.s ?? 1)) * size * .09, s = Math.max(.3, at(k, 's', 1));
+      put(k); if (from.o !== undefined) el.style.opacity = Math.min(1, t * 5);
+      blur(Math.min(70, v * (Math.abs((to.x ?? 0) - (from.x ?? 0)) * .62 + grow) / s), Math.min(70, v * (Math.abs((to.y ?? 0) - (from.y ?? 0)) * .62 + grow) / s));
+      if (t < 1) requestAnimationFrame(step); else { blur(0, 0); done(); }
+    };
+    requestAnimationFrame(step);
+  });
+}
+const punch = (el, s = 1.08, ms = 420) => calm.matches || el.animate([{ scale: 1, easing: 'cubic-bezier(.1,.9,.2,1)' }, { scale: s, offset: .2, easing: 'cubic-bezier(.3,0,.1,1)' }, { scale: 1 }], { duration: ms });

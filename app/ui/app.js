@@ -24,10 +24,10 @@ function roll(el, text, dir = 1) {
   if (calm.matches) return old.forEach(o => o.remove());
   old.forEach(o => {
     const l = o.querySelectorAll('i');
-    l.forEach((c, i) => c.animate([{}, { transform: `translateY(${-110 * dir}%) rotate(${-7 * dir}deg)` }], { duration: 300, delay: i * 12, easing: 'cubic-bezier(.6,0,.9,.5)', fill: 'both' }));
+    l.forEach((c, i) => c.animate([{ filter: 'blur(0px)' }, { transform: `translateY(${-105 * dir}%)`, filter: 'blur(14px)' }], { duration: 300, delay: i * 12, easing: 'cubic-bezier(.6,0,.9,.5)', fill: 'both' }));
     setTimeout(() => o.remove(), 320 + l.length * 12);
   });
-  line.querySelectorAll('i').forEach((c, i) => c.animate([{ transform: `translateY(${115 * dir}%) rotate(${9 * dir}deg)` }, { transform: 'none' }], { duration: S.soft.duration * 1.1, delay: (old.length ? 130 : 0) + i * 26, easing: S.soft.easing, fill: 'backwards' }));
+  line.querySelectorAll('i').forEach((c, i) => c.animate([{ transform: `translateY(${110 * dir}%) scaleY(1.35)`, filter: 'blur(18px)' }, { filter: 'blur(0px)', offset: .42 }, { transform: 'none', filter: 'blur(0px)' }], { duration: S.soft.duration * 1.1, delay: (old.length ? 130 : 0) + i * 26, easing: S.soft.easing, fill: 'backwards' }));
 }
 /* letters under the pointer go light */
 function react(el) {
@@ -37,7 +37,7 @@ function react(el) {
 react($('title')); react($('tour-title'));
 
 /* ---------- odometer ---------- */
-function odometer(el, unit = '', rate = .16) {
+function odometer(el, unit = '') {
   const reel = '<span class="col"><span class="reel">' + [...'01234567890'].map(d => `<b>${d}</b>`).join('') + '</span></span>';
   el.innerHTML = reel.repeat(3) + (unit ? `<span>${unit}</span>` : '');
   const cols = [...el.querySelectorAll('.col')]; let now = 0, goal = 0, raf = 0;
@@ -49,11 +49,25 @@ function odometer(el, unit = '', rate = .16) {
       cols[2 - k].style.width = k === 0 || v >= p - (k ? 1 : 0) * .4 ? W + 'em' : '0em';
     }
   }
-  const step = () => { now += (goal - now) * rate; if (Math.abs(goal - now) < .004) now = goal; paint(now); raf = now === goal ? 0 : requestAnimationFrame(step); };
+  const step = () => { now += (goal - now) * .16; if (Math.abs(goal - now) < .004) now = goal; paint(now); raf = now === goal ? 0 : requestAnimationFrame(step); };
   paint(0);
   return { to(v) { goal = v; if (calm.matches) { now = v; paint(v); } else raf ||= requestAnimationFrame(step); }, put(v) { now = goal = v; paint(v); } };
 }
-const pctOdo = odometer($('pct-odo'), '%', .3), countOdo = odometer($('count-odo'));
+/* The big percentage: every digit is a wheel of its own. It smears while it spins and lands sharp. */
+function wheels(el) {
+  el.innerHTML = ('<span class="col"><span class="reel">' + [...'01234567890'].map(d => `<b>${d}</b>`).join('') + '</span></span>').repeat(3) + '<span>%</span>';
+  const w = [...el.querySelectorAll('.col')].map((col, i) => ({ col, reel: col.firstElementChild, p: 10 ** (2 - i), at: 0, to: 0, v: 0, blur: smear(col) })); let raf = 0, last = 0, size = 0;
+  const paint = () => { for (const c of w) { c.reel.style.transform = `translateY(${-(((c.at % 10) + 10) % 10) / 11 * 100}%)`; c.blur(0, calm.matches ? 0 : Math.min(size * .075, Math.abs(c.v) * size * .0052)); c.col.style.width = c.p === 1 || c.to > 0 ? '.62em' : '0em'; } };
+  const step = now => {
+    const dt = Math.min(.033, (now - last) / 1000); last = now; let busy = false;
+    for (const c of w) { for (let n = 0; n < 3; n++) { c.v += ((c.to - c.at) * 300 - c.v * 27) * dt / 3; c.at += c.v * dt / 3; } if (Math.abs(c.to - c.at) < .002 && Math.abs(c.v) < .02) { c.at = c.to; c.v = 0; } else busy = true; }
+    paint(); raf = busy ? requestAnimationFrame(step) : 0;
+  };
+  const set = v => { for (const c of w) c.to = Math.floor(v / c.p); };
+  paint();
+  return { to(v) { set(v); if (calm.matches) return this.put(v); if (!raf && w.some(c => c.to !== c.at)) { last = performance.now(); raf = requestAnimationFrame(step); } }, put(v) { set(v); size = parseFloat(getComputedStyle(el).fontSize); for (const c of w) { c.at = c.to; c.v = 0; } paint(); } };
+}
+const pctOdo = wheels($('pct-odo')), countOdo = odometer($('count-odo'));
 
 /* ---------- magnetic round buttons ---------- */
 for (const b of document.querySelectorAll('.go')) {
@@ -113,8 +127,10 @@ addEventListener('keydown', e => {
   if (e.key === 'Enter' && e.target === stage && !blocked) enter(mode === 'row' ? 'open' : 'row');
   if (e.key === ' ' && e.target === stage && mode === 'row') { e.preventDefault(); $('pick').click(); }
 });
-Gallery.onIndex = (i, d) => { if ((mode === 'row' || mode === 'open') && !working && !blocked) tell(i, d); };
+Gallery.onIndex = (i, d) => { if ((mode === 'row' || mode === 'open') && !working && !blocked && !panning) tell(i, d); };
+let panning = false; const whip = smear($('gl'));
 Gallery.onFrame = g => {
+  whip(calm.matches || mode !== 'row' ? 0 : Math.min(34, Math.max(0, Math.abs(g.speed) - 1.6) * g.box.W * .0042), 0);
   [...$('ruler').children].forEach((b, i) => b.firstElementChild.style.setProperty('--k', Math.max(0, 1 - Math.abs(i - g.pos) / 1.6).toFixed(3)));
   if (mode === 'row' && !calm.matches) $('title').style.fontVariationSettings = Math.abs(g.speed) > .06 ? `"wght" ${Math.round(700 - Math.min(420, Math.abs(g.speed) * 75))}` : '';
 };
@@ -143,8 +159,8 @@ function flip(id) { const on = !chosen.has(id); on ? chosen.add(id) : chosen.del
 $('pick').onclick = () => { const it = Gallery.items[Gallery.index]; if (it && !working) { flip(it.id); pickState(true); } };
 
 /* ---------- views ---------- */
-const UI = { row: ['title', 'meta'], open: ['title', 'meta'], grid: ['count'], ring: ['title', 'meta'], run: ['pct-odo', 'meta'], bad: ['title', 'checks'] };
-function parts(name) { for (const id of ['title', 'meta', 'count', 'pct-odo', 'checks']) $(id).hidden = !UI[name].includes(id); $('pick').hidden = name !== 'row'; }
+const UI = { row: ['title', 'meta'], open: ['title', 'meta'], grid: ['count'], ring: ['title', 'meta'], run: ['pct-odo', 'now', 'meta'], bad: ['title', 'checks'] };
+function parts(name) { for (const id of ['title', 'meta', 'count', 'pct-odo', 'now', 'checks']) $(id).hidden = !UI[name].includes(id); $('pick').hidden = name !== 'row'; }
 function enter(m, opt = {}) {
   const from = mode; mode = m;
   for (const c of ['row', 'grid', 'ring', 'open']) body.toggle(c, c === m);
@@ -153,6 +169,7 @@ function enter(m, opt = {}) {
   if (m !== 'row') { if (m === 'grid') cursorTo(cx, cy, 0); $('title').style.fontVariationSettings = ''; }
   if (m !== 'grid') { $('cells').hidden = true; if ($('search').classList.contains('open')) search(false, true); }
   Gallery.set(m, { show: m === 'grid' ? matches() : null, ...opt });
+  if (from !== m && !calm.matches && !body.contains('booting')) $('gl').animate([{ filter: 'blur(0px)' }, { filter: 'blur(16px)', offset: .3 }, { filter: 'blur(0px)' }], { duration: 520, easing: 'ease-out' });
   if (working) return;
   parts(blocked ? 'bad' : m);
   if (m === 'row' && !blocked) { $('title').dataset.text = ''; $('title').replaceChildren(); tell(Gallery.index, 1); }
@@ -251,8 +268,23 @@ function onProgress(p) {
   part = p.component; phase = p.phase;
   const i = data.items.find(x => x.id === p.component), k = Gallery.items.findIndex(x => x.id === p.component);
   if (k >= 0) Gallery.go(k, true);
+  cut(p.phase === 'place' || p.phase === 'done' ? 'Finishing' : i && i.kind !== 'aircraft' ? shortName(i) : 'MAX 9');
   say(p.phase === 'place' ? 'Moving into place' : p.phase === 'done' ? 'Finishing' : `${PHASE[p.phase] || 'Working on'} ${i ? i.title : 'the MAX 9'}`);
   if (p.phase === 'place' || p.phase === 'done') { $('cancel').hidden = true; if ($('ask').open) $('ask-no').click(); }
+}
+/* every new part is a cut: its name whips in, a slanted slab crosses the room, and whatever it crosses flips colour */
+let cutAt = 0, cutNext = 0, cutName = '';
+function cut(name, quiet) {
+  if (name === cutName) return; clearTimeout(cutNext); const box = $('now'), rest = 950 - (performance.now() - cutAt);
+  if (rest > 0 && !quiet) { cutNext = setTimeout(() => working && cut(name), rest); return; }
+  cutAt = performance.now(); cutName = name; const old = [...box.children], el = document.createElement('span'); el.textContent = name; box.append(el);
+  if (calm.matches) { old.forEach(o => o.remove()); el.style.transform = 'none'; return; }
+  old.forEach(o => carry(o, {}, { x: -innerWidth * 1.1 }, 260, EASE.in).then(() => o.remove())); carry(el, { x: innerWidth * 1.05 }, {}, 620, EASE.out, quiet ? 420 : 170);
+  if (!quiet) { $('band').animate([{ transform: 'translateX(135%) skewX(-16deg)' }, { transform: 'translateX(-135%) skewX(-16deg)' }], { duration: 680, easing: 'cubic-bezier(.6,0,.3,1)' }); setTimeout(() => punch($('pct-odo'), 1.045), 260); }
+}
+function echo(el, n = 4) {
+  if (calm.matches) return;
+  for (let i = 0; i < n; i++) { const c = el.cloneNode(true); c.removeAttribute('id'); c.classList.add('echo'); c.querySelectorAll('.col').forEach(x => { x.style.filter = ''; x.style.maskImage = 'none'; }); c.style.transformOrigin = '42% 60%'; el.before(c); c.animate([{ scale: 1, opacity: .9 }, { scale: 1.22 + i * .2, opacity: 0 }], { duration: 620, delay: i * 70, easing: 'cubic-bezier(.1,.7,.2,1)', fill: 'both' }).finished.then(() => c.remove()); }
 }
 function flood(on) {
   const r = $('go').getBoundingClientRect(), x = r.left + r.width / 2, y = r.top + r.height / 2, small = `circle(${r.width / 2}px at ${x}px ${y}px)`, big = `circle(${Math.hypot(Math.max(x, innerWidth - x), Math.max(y, innerHeight - y)) + 20}px at ${x}px ${y}px)`;
@@ -260,23 +292,41 @@ function flood(on) {
   f.style.clipPath = on ? big : 'circle(0 at 50% 50%)';
   return calm.matches ? Promise.resolve() : f.animate([{ clipPath: on ? small : big }, { clipPath: on ? big : small }], { duration: on ? 950 : 850, easing: on ? 'cubic-bezier(.6,0,.15,1)' : OUT }).finished;
 }
+/* the finish: the bar itself rises and wipes the room white, the number turns black as it passes, and the pictures come into focus */
+async function rise() {
+  const f = $('flood'), n = $('pct-odo'), out = 'inset(0 0 100% 0)'; $('go-label').textContent = ''; retext($('sub'), ''); f.getAnimations().forEach(a => a.cancel());
+  if (!calm.matches) {
+    f.style.clipPath = out; setTimeout(() => body.remove('dark'), 430);
+    f.animate([{ clipPath: 'inset(0 0 12px 0)' }, { clipPath: out }], { duration: 820, easing: 'cubic-bezier(.7,0,.15,1)' }); await wait(660);
+    const parts = [...n.children].filter(c => c.offsetWidth > 4); parts.forEach((c, i) => c.animate([{ filter: 'blur(0px)', opacity: 1 }, { transform: 'translateY(-26%)', filter: 'blur(28px)', opacity: 0 }], { duration: 300, delay: i * 45, easing: 'cubic-bezier(.5,0,.9,.6)', fill: 'forwards' }));
+    await wait(40 + parts.length * 45);
+  }
+  body.remove('dark'); n.hidden = $('now').hidden = true; n.getAnimations({ subtree: true }).forEach(a => a.cancel()); f.style.clipPath = ''; Gallery.set('row');
+  if (!calm.matches) {                                     // a whip-pan through all of them, landing on one
+    const end = Gallery.goal, last = Gallery.items.length - 1; panning = true; setTimeout(() => { panning = false; }, 1500);
+    Gallery.pos = end > last / 2 ? Math.max(0, end - 8) : Math.min(last, end + 8); Gallery.go(end); $('gl').animate([{ scale: 1.16 }, { scale: 1 }], { duration: 1000, easing: 'cubic-bezier(.2,.8,.1,1)' });
+  }
+  const g = $('go'); if (!calm.matches) g.animate([{ scale: 0 }, { scale: 1 }], { duration: S.bouncy.duration, easing: S.bouncy.easing, delay: 160, fill: 'backwards' }); await wait(160);
+}
 async function work(job, done, stoppable) {
   working = true; const began = performance.now(); target = drawn = 0; part = phase = ''; const go = $('go');
   $('remove').hidden = $('repair').hidden = true; $('sum').innerHTML = ''; pctOdo.put(0); go.disabled = true;
   if (mode !== 'row') enter('row');
-  parts('run'); Gallery.set('core'); body.add('dark'); go.classList.add('busy'); $('cancel').hidden = !stoppable; cursorTo(cx, cy, 0); stage.style.cursor = 'default'; say('Getting ready');
-  flood(true); move($('pct-odo'), [{ transform: 'translateY(60%)', opacity: 0 }, { transform: 'none', opacity: 1 }], S.soft, { delay: 260 });
+  parts('run'); Gallery.set('core'); body.add('dark'); go.classList.add('busy'); $('cancel').hidden = !stoppable; cursorTo(cx, cy, 0); stage.style.cursor = 'default'; say('Getting ready'); $('now').replaceChildren(); cutName = ''; cut('Starting', true);
+  pctOdo.put(0); flood(true); focus($('gl'), [0, 1], [34, 1.08], 420, 'cubic-bezier(.4,0,.8,.6)');
+  move($('pct-odo'), [{ transform: 'scale(2.1)', filter: 'blur(40px)', opacity: 0 }, { filter: 'blur(0px)', opacity: 1, offset: .45 }, { transform: 'none', filter: 'blur(0px)', opacity: 1 }], S.soft, { delay: 170 });
   raf = requestAnimationFrame(tick); if (stoppable) { Flow.start(); move($('flow'), [{ opacity: 0, transform: 'translateY(60px)' }, { opacity: 1, transform: 'none' }], S.soft, { delay: 420 }); }
   let error = null, result;
   try { result = await job(); } catch (e) { error = String(e?.message || e); }
-  if (!error) { target = 1; await wait(1100); }
+  if (!error) { target = 1; await wait(720); punch($('pct-odo'), 1.12, 520); echo($('pct-odo')); await wait(430); }
   if (!error && typeof done === 'function') done = done(result);
   const took = Math.round((performance.now() - began) / 1000);
   cancelAnimationFrame(raf); $('cancel').hidden = true; Flow.stop();
-  if (!calm.matches) await $('pct-odo').animate([{ transform: 'none', opacity: 1 }, { transform: 'translateY(-14%)', opacity: 0 }], { duration: 260, easing: 'ease-in' }).finished;
-  $('pct-odo').hidden = true; $('sub').textContent = ''; Gallery.set('row');
-  $('go-label').textContent = ''; body.remove('dark');
-  await flood(false);
+  clearTimeout(cutNext); for (const o of $('now').children) carry(o, {}, { x: -innerWidth * 1.1 }, 300, EASE.in);
+  if (!error) await rise(); else {
+    if (!calm.matches) await $('pct-odo').animate([{ filter: 'blur(0px)', opacity: 1 }, { filter: 'blur(30px)', opacity: 0 }], { duration: 240, easing: 'ease-in' }).finished;
+    $('pct-odo').hidden = $('now').hidden = true; $('sub').textContent = ''; Gallery.set('row'); focus($('gl'), [30, 1.06, 0], [0, 1], 800); $('go-label').textContent = ''; body.remove('dark'); await flood(false);
+  }
   go.classList.remove('busy'); if (!error) go.classList.add('done'); stage.style.cursor = ''; working = false;
   if (!error) {
     parts('ring'); $('title').replaceChildren(); $('title').dataset.text = ''; roll($('title'), done.title); $('sub').textContent = ''; retext($('sub'), done.text + (done.ring ? ` Done in ${took < 60 ? took + ' seconds' : Math.floor(took / 60) + ' min ' + took % 60 + ' s'}.` : '')); $('live').textContent = done.title;
@@ -331,7 +381,7 @@ function ask({ title, body: text, yes, no }) {
   [...d.children].forEach((c, i) => move(c, [{ transform: 'translateY(60px)', opacity: 0 }, { transform: 'none', opacity: 1 }], S.soft, { delay: 110 + i * 60 }));
   return new Promise(done => {
     let over = false;
-    const end = async v => { if (over) return; over = true; if (!calm.matches) await d.animate([{}, { transform: 'translateY(100%)' }], { duration: 300, easing: 'cubic-bezier(.6,0,.9,.4)' }).finished; d.close(); done(v); };
+    const end = async v => { if (over) return; over = true; d.classList.add('out'); if (!calm.matches) await d.animate([{}, { transform: 'translateY(100%)' }], { duration: 300, easing: 'cubic-bezier(.6,0,.9,.4)' }).finished; d.close(); d.classList.remove('out'); done(v); };
     $('ask-yes').onclick = () => end(true); $('ask-no').onclick = () => end(false); d.oncancel = e => { e.preventDefault(); end(!no); };
   });
 }
@@ -469,21 +519,36 @@ api.on('progress', onProgress);
 api.on('close-asked', async () => { if ($('ask').open || $('cancel').hidden) return; if (await ask({ title: 'Stop installing?', body: 'Nothing in the simulator has changed yet. Finished downloads are kept for next time.', yes: 'Stop', no: 'Keep going' })) api.cancel(); });
 addEventListener('contextmenu', e => { if (e.target.tagName !== 'INPUT') e.preventDefault(); });
 
-/* ---------- opening: the 8 becomes the 9, and the 9 goes to its place in the corner ---------- */
+/* ---------- opening, cut like an edit: 737 slams in, MAX whips across, a giant 8 snaps into the 9, and the 9 streaks to its place ---------- */
 async function boot(reveal) {
-  const svg = $('boot'), mark = $('mark'); drawMark(mark, 1);
-  if (calm.matches) { svg.remove(); return reveal(); }
-  let hurry; const skipped = new Promise(r => { hurry = r; }), until = p => Promise.race([p, skipped]);
+  const box = $('boot'), [s0, s1, s2, s3] = box.querySelectorAll('.slab'), [w1, w2] = box.querySelectorAll('b'), m = box.querySelector('.b-mark'), svg = m.firstElementChild, mark = $('mark'), W = innerWidth, H = innerHeight; drawMark(mark, 1);
+  if (calm.matches) { box.remove(); return reveal(); }
+  let skip = false, hurry; const skipped = new Promise(r => { hurry = () => { skip = true; r(); }; }), beat = ms => Promise.race([wait(ms), skipped]);
   for (const n of ['keydown', 'pointerdown']) addEventListener(n, hurry, { once: true });
-  drawMark(svg, 0); move(svg, [{ opacity: 0, transform: 'scale(.92)' }, { opacity: 1, transform: 'none' }], S.snappy);
-  await until(wait(320)); await until(morphMark(svg, S.soft)); await until(wait(90));
-  const a = svg.getBoundingClientRect(), b = mark.getBoundingClientRect(); mark.style.opacity = 0; reveal();
-  await svg.animate([{ transform: 'none' }, { transform: `translate(${b.left + b.width / 2 - a.left - a.width / 2}px, ${b.top + b.height / 2 - a.top - a.height / 2}px) scale(${b.width / a.width})` }], { duration: 650, easing: 'cubic-bezier(.6,0,.1,1)', fill: 'forwards' }).finished;
-  mark.style.opacity = ''; svg.remove(); for (const n of ['keydown', 'pointerdown']) removeEventListener(n, hurry);
+  const wipe = (el, from, ms = 300) => el.animate([{ clipPath: from }, { clipPath: from.startsWith('circle') ? `circle(${Math.hypot(W, H) / 2 + 10}px at 50% 50%)` : 'inset(0 0 0 0)' }], { duration: ms, easing: 'cubic-bezier(.3,0,.1,1)', fill: 'both' });
+  drawMark(svg, 0); await beat(40);
+  if (!skip) { carry(w1, { s: 3.4, o: 0 }, {}, 380); await beat(400); }
+  if (!skip) { wipe(s1, 'inset(0 0 0 100%)'); carry(w1, {}, { x: -W * 1.15 }, 230, EASE.in); carry(w2, { x: W * 1.15, o: 0 }, {}, 420, EASE.out, 90); await beat(470); }
+  if (!skip) { wipe(s2, 'inset(100% 0 0 0)'); carry(w2, {}, { y: -H * 1.15 }, 230, EASE.in); carry(m, { y: H * 1.1, o: 0 }, {}, 420, EASE.out, 90); await beat(430); }
+  if (!skip) {
+    const blur = smear(svg), high = m.offsetHeight; morphMark(svg, S.snappy, v => blur(0, Math.min(high * .04, v * high * .0034))).then(() => blur(0, 0)); punch(m, 1.14, 460); wipe(s3, 'circle(0px at 50% 50%)', 460);
+    setTimeout(() => { for (let i = 0; i < 4; i++) { const c = svg.cloneNode(true); c.style.filter = ''; drawMark(c, 1); m.prepend(c); c.animate([{ scale: 1, opacity: .34 }, { scale: 1.3 + i * .28, opacity: 0 }], { duration: 480, delay: i * 45, easing: 'cubic-bezier(.1,.7,.2,1)', fill: 'both' }).finished.then(() => c.remove()); } }, 90);
+    await beat(520);
+  }
+  m.run = (m.run || 0) + 1; m.style.cssText = 'opacity:1'; for (const x of [s0, s1, s2, s3, w1, w2]) x.remove(); while (m.children.length > 1) m.firstElementChild.remove(); svg.style.filter = ''; drawMark(svg, 1); m.classList.add('ink');
+  const a = m.getBoundingClientRect(), b = mark.getBoundingClientRect(), dx = b.left + b.width / 2 - a.left - a.width / 2, dy = b.top + b.height / 2 - a.top - a.height / 2, end = b.width / a.width;
+  // the way there is an arc; copies a few milliseconds apart make the streak
+  const e = (t, p) => t < .5 ? (2 * t) ** p / 2 : 1 - (2 - 2 * t) ** p / 2, way = Array.from({ length: 41 }, (_, i) => { const t = i / 40; return { transform: `translate(${(dx * e(t, 3.4)).toFixed(1)}px, ${(dy * e(t, 2.2)).toFixed(1)}px) scale(${(1 + (end - 1) * e(t, 2.6)).toFixed(4)})` }; }), go = (el, d) => el.animate(way, { duration: 600, delay: d, fill: 'both' }).finished;
+  const trail = document.createElement('div'); trail.style.cssText = 'position:absolute;inset:0;filter:blur(3px)'; m.prepend(trail);
+  for (let i = 1; i <= 26; i++) { const c = svg.cloneNode(true); c.style.opacity = .1 * (1 - i / 27); trail.append(c); go(c, i * 2.6); }
+  mark.style.opacity = 0; reveal();
+  $('brand').animate([{ transform: 'translateX(-46px)', filter: 'blur(9px)', opacity: 0 }, { transform: 'none', filter: 'blur(0px)', opacity: 1 }], { duration: S.soft.duration, easing: S.soft.easing, delay: 480, fill: 'backwards' });
+  await go(svg, 0); mark.style.opacity = ''; box.remove(); for (const n of ['keydown', 'pointerdown']) removeEventListener(n, hurry);
 }
 function chrome() {
   body.remove('booting');
-  move(document.querySelector('.bar'), [{ transform: 'translateY(-100%)' }, { transform: 'none' }], S.soft, { delay: 200 });
+  focus($('gl'), [40, 1.14], [0, 1], 1000);
+  for (const x of [document.querySelector('.ruler'), document.querySelector('.tools')]) x.animate([{ translate: '0 -60px', filter: 'blur(8px)' }, { translate: '0 0', filter: 'blur(0px)' }], { duration: S.soft.duration, easing: S.soft.easing, delay: 240, fill: 'backwards' });
   for (const b of document.querySelectorAll('.go')) if (b.offsetParent) b.animate([{ scale: 0 }, { scale: 1 }], { duration: S.bouncy.duration, easing: S.bouncy.easing, delay: 330, fill: 'backwards' });
 }
 

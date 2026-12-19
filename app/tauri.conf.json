@@ -17,7 +17,7 @@
         "center": true,
         "decorations": false,
         "shadow": true,
-        "backgroundColor": "#FFFFFF"
+        "backgroundColor": "#000000"
       }
     ],
     "security": {

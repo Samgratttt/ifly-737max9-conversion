@@ -17,6 +17,7 @@
 </svg>
 
 <div class="flood" id="flood" aria-hidden="true"></div>
+<div class="band" id="band" aria-hidden="true"></div>
 <canvas id="gl" aria-hidden="true"></canvas>
 
 <header class="bar" data-tauri-drag-region>
@@ -36,7 +37,6 @@
 
   <section class="low" id="low">
     <h1 class="big" id="title" aria-live="polite"></h1>
-    <div class="big odo" id="pct-odo" aria-hidden="true" hidden></div>
     <div class="meta" id="meta">
       <button class="pick" id="pick" type="button" role="switch" aria-checked="true"><span class="sw"><i></i></span><span id="pick-label">Included</span></button>
       <p id="sub"></p>
@@ -61,6 +61,9 @@
   <div class="sr" id="live" role="status" aria-live="polite"></div>
 </main>
 
+<div class="now" id="now" aria-hidden="true" hidden></div>
+<div class="big odo" id="pct-odo" aria-hidden="true" hidden></div>
+
 <section class="tour" id="tour" hidden aria-label="What's new in the MAX 9">
   <div class="t-stage" id="tour-art" aria-hidden="true"></div>
   <div class="low"><h2 class="big" id="tour-title" tabindex="-1"></h2><p class="t-body" id="tour-body"></p></div>
@@ -72,7 +75,8 @@
 
 <div class="cursor" id="cursor" aria-hidden="true"><span id="cursor-text">Open</span></div>
 
-<svg class="boot" id="boot" viewBox="0 0 100 100" aria-hidden="true"></svg>
+<div class="boot" id="boot" aria-hidden="true"><i class="slab"></i><i class="slab white"></i><i class="slab"></i><i class="slab white"></i><b>737</b><b>MAX</b><div class="b-mark"><svg viewBox="0 0 100 100"></svg></div></div>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs id="smears"></defs></svg>
 <script src="motion.js"></script>
 <script src="backend.js"></script>
 <script src="gallery.js"></script>
