@@ -20,6 +20,9 @@ pub struct Progress {
     /// "download", "check", "build", "place", "remove", "done"
     pub phase: &'static str,
     pub fraction: f64,
+    /// bytes handled so far and in all, within this phase; 0 when the phase isn't measured in bytes
+    pub bytes: u64,
+    pub total: u64,
     pub label: String,
     pub component: String,
 }
@@ -125,7 +128,7 @@ impl Meter<'_> {
         if l.elapsed().as_millis() > 60 || d as f64 >= self.total {
             *l = Instant::now();
             let f = (d as f64 / self.total.max(1.0)).clamp(0.0, 1.0);
-            (self.on)(Progress { phase: self.phase, fraction: self.from + self.span * f, label: label.into(), component: component.into() });
+            (self.on)(Progress { phase: self.phase, fraction: self.from + self.span * f, bytes: d.max(0) as u64, total: self.total as u64, label: label.into(), component: component.into() });
         }
     }
 }
@@ -246,7 +249,7 @@ pub fn apply(e: &Env, ix: &Index, o: &Origin, want: &[String], stop: &AtomicBool
     let _ = remove_tree(&stage);
     if r.is_ok() {
         let _ = remove_tree(&cache(e));
-        on(Progress { phase: "done", fraction: 1.0, label: String::new(), component: String::new() });
+        on(Progress { phase: "done", fraction: 1.0, bytes: 0, total: 0, label: String::new(), component: String::new() });
     }
     r
 }
@@ -313,7 +316,7 @@ fn run(e: &Env, ix: &Index, o: &Origin, todo: &[&Component], gone: &[&Component]
     }
     check_stop(stop)?;
     e.require_safe()?;
-    on(Progress { phase: "place", fraction: 0.96, label: "Moving into place".into(), component: String::new() });
+    on(Progress { phase: "place", fraction: 0.96, bytes: 0, total: 0, label: "Moving into place".into(), component: String::new() });
 
     // 4. swap: all or nothing
     stop_tablet(e);
@@ -475,13 +478,13 @@ pub fn uninstall(e: &Env, ix: Option<&Index>, on: &(dyn Fn(Progress) + Sync)) ->
         let _ = fs::remove_dir(&d); // only when empty
     }
     for (i, n) in names.iter().enumerate() {
-        on(Progress { phase: "remove", fraction: i as f64 / names.len() as f64, label: n.clone(), component: String::new() });
+        on(Progress { phase: "remove", fraction: i as f64 / names.len() as f64, bytes: 0, total: 0, label: n.clone(), component: String::new() });
         remove_tree(&bin.join(n))?;
     }
     let _ = remove_tree(&bin);
     let _ = remove_tree(&cache(e));
     let _ = fs::remove_file(receipt_path(e));
-    on(Progress { phase: "done", fraction: 1.0, label: String::new(), component: String::new() });
+    on(Progress { phase: "done", fraction: 1.0, bytes: 0, total: 0, label: String::new(), component: String::new() });
     Ok(())
 }
 

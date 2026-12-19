@@ -20,7 +20,7 @@
 <canvas id="gl" aria-hidden="true"></canvas>
 
 <header class="bar" data-tauri-drag-region>
-  <div class="brand" data-tauri-drag-region><svg class="mark" id="mark" viewBox="0 0 100 100" aria-hidden="true"></svg><span data-tauri-drag-region>737 MAX 9</span></div>
+  <div class="brand" data-tauri-drag-region><svg class="mark" id="mark" viewBox="0 0 100 100" aria-hidden="true"></svg><span id="brand" data-tauri-drag-region>737 MAX 9</span></div>
   <div class="ruler" id="ruler" role="group" aria-label="Go to a livery"></div>
   <nav class="tools">
     <button class="tool" id="tour-open" type="button">What's new</button>
@@ -50,6 +50,8 @@
     </div>
   </section>
 
+  <div class="flow" id="flow" hidden><b id="rate"></b><span id="left"></span></div>
+
   <section class="act">
     <div class="act-text"><div class="sum" id="sum"></div><button class="link" id="remove" type="button" hidden>Remove</button><button class="link" id="cancel" type="button" hidden>Cancel</button></div>
     <button class="go" id="go" type="button" disabled><span class="ink"></span><span class="go-label" id="go-label">Checking</span><svg class="tick" viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12.5 4.7 4.7L19 7.5"/></svg></button>
@@ -68,12 +70,13 @@
 
 <dialog id="ask"><h2 id="ask-title"></h2><p id="ask-body"></p><div class="ask-nav"><button id="ask-no" type="button"></button><button id="ask-yes" type="button"><span></span></button></div></dialog>
 
-<div class="cursor" id="cursor" aria-hidden="true"><span>Drag</span></div>
+<div class="cursor" id="cursor" aria-hidden="true"><span id="cursor-text">Open</span></div>
 <svg class="boot" id="boot" aria-hidden="true"><g><path class="plate" fill-rule="evenodd"/><g class="mark" id="boot-mark"></g></g></svg>
 
 <script src="motion.js"></script>
 <script src="backend.js"></script>
 <script src="gallery.js"></script>
+<script src="flow.js"></script>
 <script src="app.js"></script>
 </body>
 </html>

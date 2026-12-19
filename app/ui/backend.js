@@ -27,7 +27,7 @@ const api = window.__TAURI__ ? (() => {
       for (let i = 0; i <= 100; i++) {
         if (stop) throw 'Cancelled';
         if (q.has('fail') && i > 40) throw 'The download kept stopping. Check your connection, then start again: it continues where it left off.';
-        on.progress?.({ phase: i < 50 ? 'download' : i < 96 ? 'build' : 'place', fraction: i / 100, component: ids[Math.floor(i / 101 * ids.length)], label: '' });
+        on.progress?.({ phase: i < 50 ? 'download' : i < 96 ? 'build' : 'place', fraction: i / 100, component: ids[Math.floor(i / 101 * ids.length)], label: '', bytes: (i < 50 ? i : i - 50) * 96e6 * (1 + .12 * Math.sin(i / 3)), total: i < 96 ? 4.8e9 : 0 });
         await pause(+q.get('step') || 60);
       }
       state = 'current';

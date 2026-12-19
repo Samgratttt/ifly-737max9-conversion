@@ -80,30 +80,40 @@ function cursor() {
   curRaf = Math.abs(vx) + Math.abs(vy) > .1 || Math.abs(kt - ks) > .004 ? requestAnimationFrame(cursor) : 0;
 }
 const cursorTo = (x, y, size) => { if (kt === 0 && ks < .05) { kx = x; ky = y; } cx = x; cy = y; if (size !== undefined) kt = calm.matches ? 0 : size; curRaf ||= requestAnimationFrame(cursor); };
+const hint = e => { const t = Gallery.dragging ? 'Drag' : mode === 'ring' ? 'Spin' : mode === 'open' ? 'Close' : onPhoto(e) ? 'Open' : e.clientX > innerWidth / 2 ? 'Next' : 'Back'; if ($('cursor-text').textContent !== t) $('cursor-text').textContent = t; };
 const onPhoto = e => { const b = Gallery.box; return e.clientX > b.x && e.clientX < b.x + b.W && e.clientY > b.y && e.clientY < b.y + b.H; };
 stage.addEventListener('pointermove', e => {
-  if (mode === 'row' && !blocked && !working) cursorTo(e.clientX, e.clientY, Gallery.dragging ? .62 : 1);
+  if (mode !== 'grid' && !blocked && !working) { hint(e); cursorTo(e.clientX, e.clientY, Gallery.dragging ? .62 : 1); }
   if (Gallery.dragging) Gallery.pull(e.clientX);
   Gallery.pointer(e.clientX, e.clientY, mode === 'row' && onPhoto(e));
 });
 stage.addEventListener('pointerleave', e => { cursorTo(e.clientX, e.clientY, 0); Gallery.pointer(e.clientX, e.clientY, false); });
 stage.addEventListener('pointerdown', e => {
   if (working || blocked) return;
-  if (mode === 'ring') return enter('row');
-  if (mode !== 'row') return;
+  if (mode === 'grid' || Gallery.zoomTo > 1) return;
   stage.setPointerCapture(e.pointerId); Gallery.grab(e.clientX); cursorTo(e.clientX, e.clientY, .62);
 });
-const drop = e => { if (!Gallery.dragging) return; if (!Gallery.release() && !onPhoto(e)) Gallery.go(Gallery.index + (e.clientX > innerWidth / 2 ? 1 : -1)); cursorTo(e.clientX, e.clientY, 1); };
+const drop = e => {
+  if (!Gallery.dragging) { if (mode === 'open' && Gallery.zoomTo > 1 && e.type === 'pointerup') enter('row'); return; }
+  if (!Gallery.release() && e.type === 'pointerup') {
+    if (mode === 'ring' || mode === 'open') enter('row');
+    else if (onPhoto(e)) enter('open');
+    else Gallery.go(Gallery.index + (e.clientX > innerWidth / 2 ? 1 : -1));
+  }
+  hint(e); cursorTo(e.clientX, e.clientY, 1);
+};
 stage.addEventListener('pointerup', drop); stage.addEventListener('pointercancel', drop);
 let wheelAt = 0;
-addEventListener('wheel', e => { if (mode !== 'row' || working || !$('tour').hidden || $('ask').open) return; const d = Math.abs(e.deltaX) > Math.abs(e.deltaY) ? e.deltaX : e.deltaY; if (Math.abs(d) < 8 || performance.now() - wheelAt < 150) return; wheelAt = performance.now(); Gallery.go(Gallery.goal + Math.sign(d)); }, { passive: true });
+addEventListener('wheel', e => { if ((mode !== 'row' && mode !== 'open') || blocked || working || !$('tour').hidden || $('ask').open) return; const d = Math.abs(e.deltaX) > Math.abs(e.deltaY) ? e.deltaX : e.deltaY; if (Math.abs(d) < 8 || performance.now() - wheelAt < 150) return; wheelAt = performance.now(); if (mode === 'open') return Gallery.closer(d); Gallery.go(Gallery.goal + Math.sign(d)); }, { passive: true });
 addEventListener('keydown', e => {
   if (working || !$('tour').hidden || $('ask').open || !data || e.target.tagName === 'INPUT') return;
   if (mode === 'grid') { if (e.key === 'Escape') enter('row'); return; }
   if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') { if (mode === 'ring') enter('row'); Gallery.go(Gallery.goal + (e.key === 'ArrowRight' ? 1 : -1)); }
-  if (e.key === ' ' && e.target === stage) { e.preventDefault(); $('pick').click(); }
+  if (mode === 'open' && e.key === 'Escape') return enter('row');
+  if (e.key === 'Enter' && e.target === stage && !blocked) enter(mode === 'row' ? 'open' : 'row');
+  if (e.key === ' ' && e.target === stage && mode === 'row') { e.preventDefault(); $('pick').click(); }
 });
-Gallery.onIndex = (i, d) => { if (mode === 'row' && !working && !blocked) tell(i, d); };
+Gallery.onIndex = (i, d) => { if ((mode === 'row' || mode === 'open') && !working && !blocked) tell(i, d); };
 Gallery.onFrame = g => {
   [...$('ruler').children].forEach((b, i) => b.firstElementChild.style.setProperty('--k', Math.max(0, 1 - Math.abs(i - g.pos) / 1.6).toFixed(3)));
   if (mode === 'row' && !calm.matches) $('title').style.fontVariationSettings = Math.abs(g.speed) > .06 ? `"wght" ${Math.round(700 - Math.min(420, Math.abs(g.speed) * 75))}` : '';
@@ -112,8 +122,11 @@ Gallery.chosen = id => chosen.has(id);
 function tell(i, d = 1) {
   const it = Gallery.items[i]; if (!it) return;
   if ($('pick').hidden && mode === 'row') parts('row');
-  roll($('title'), shortName(it), d); retext($('sub'), it.kind === 'lights' ? `By ${it.credit}` : `${it.reg}, painted by ${it.credit}`); pickState(false);
+  roll($('title'), shortName(it), d); retext($('sub'), it.kind === 'lights' ? `By ${it.credit}` : `${it.reg}, painted by ${it.credit}${fact(it)}`); pickState(false);
+  if (mode === 'open') retext($('brand'), it.title);
 }
+/* what each livery costs in space, or that it's already there */
+const fact = it => it.state === 'current' ? ', installed' : it.state === 'outdated' ? ', update ready' : it.disk ? ', ' + gb(it.disk) : '';
 function pickState(anim) {
   const it = Gallery.items[Gallery.index]; if (!it) return;
   const on = chosen.has(it.id), was = $('pick').getAttribute('aria-checked') === 'true';
@@ -130,21 +143,22 @@ function flip(id) { const on = !chosen.has(id); on ? chosen.add(id) : chosen.del
 $('pick').onclick = () => { const it = Gallery.items[Gallery.index]; if (it && !working) { flip(it.id); pickState(true); } };
 
 /* ---------- views ---------- */
-const UI = { row: ['title', 'meta'], grid: ['count'], ring: ['title', 'meta'], run: ['pct-odo', 'meta'], bad: ['title', 'checks'] };
+const UI = { row: ['title', 'meta'], open: ['title', 'meta'], grid: ['count'], ring: ['title', 'meta'], run: ['pct-odo', 'meta'], bad: ['title', 'checks'] };
 function parts(name) { for (const id of ['title', 'meta', 'count', 'pct-odo', 'checks']) $(id).hidden = !UI[name].includes(id); $('pick').hidden = name !== 'row'; }
 function enter(m, opt = {}) {
   const from = mode; mode = m;
-  for (const c of ['row', 'grid', 'ring']) body.toggle(c, c === m);
-  $('view').classList.toggle('on', m === 'grid'); $('view').setAttribute('aria-pressed', m === 'grid'); retext($('view-label'), m === 'grid' ? 'Close' : 'All liveries');
-  if (m !== 'row') { cursorTo(cx, cy, 0); $('title').style.fontVariationSettings = ''; }
+  for (const c of ['row', 'grid', 'ring', 'open']) body.toggle(c, c === m);
+  const shut = m === 'grid' || m === 'open', at = Gallery.items[Gallery.index]; retext($('brand'), m === 'open' ? at.title : '737 MAX 9');
+  $('view').classList.toggle('on', shut); $('view').setAttribute('aria-pressed', shut); retext($('view-label'), shut ? 'Close' : 'All liveries');
+  if (m !== 'row') { if (m === 'grid') cursorTo(cx, cy, 0); $('title').style.fontVariationSettings = ''; }
   if (m !== 'grid') { $('cells').hidden = true; if ($('search').classList.contains('open')) search(false, true); }
   Gallery.set(m, { show: m === 'grid' ? matches() : null, ...opt });
   if (working) return;
   parts(blocked ? 'bad' : m);
-  if (m === 'row' && !blocked) { if (from !== 'row') $('title').dataset.text = ''; $('title').replaceChildren(); tell(Gallery.index, 1); }
+  if (m === 'row' && !blocked) { $('title').dataset.text = ''; $('title').replaceChildren(); tell(Gallery.index, 1); }
   if (m === 'grid') { cells(true); count(); move($('count'), [{ opacity: 0, transform: 'translateY(40px)' }, { opacity: 1, transform: 'none' }], S.soft, { delay: 120 }); }
 }
-$('view').onclick = () => { if (!working && data?.items.length) enter(mode === 'grid' ? 'row' : 'grid'); };
+$('view').onclick = () => { if (!working && data?.items.length) enter(mode === 'grid' || mode === 'open' ? 'row' : 'grid'); };
 const matches = () => { const q = query.trim().toLowerCase(); return Gallery.items.filter(i => !q || (i.title + ' ' + i.credit).toLowerCase().includes(q)).map(i => i.id); };
 function cells(enterNow) {
   const box = $('cells'), ids = Gallery.show, pos = Gallery.cells; box.hidden = false;
@@ -156,7 +170,7 @@ function cells(enterNow) {
     const it = Gallery.items.find(i => i.id === id), p = pos[k]; let c = had.get(id); const isNew = !c;
     if (isNew) {
       c = document.createElement('button'); c.type = 'button'; c.className = 'cell row'; c.dataset.id = id; c.setAttribute('role', 'switch');
-      c.innerHTML = `<span class="cap"><span><b>${esc(shortName(it))}</b><small>${esc(it.reg || 'All aircraft')}</small></span><span class="sw"><i></i></span></span>`;
+      c.innerHTML = `<span class="cap"><span><b>${esc(shortName(it))}</b><small>${esc((it.reg || 'All aircraft') + fact(it))}</small></span><span class="sw"><i></i></span></span>`;
     }
     box.append(c);
     c.setAttribute('aria-checked', chosen.has(id)); c.setAttribute('aria-label', it.title);
@@ -223,16 +237,16 @@ const PHASE = { download: 'Downloading', check: 'Checking files for', build: 'Bu
 const say = t => { retext($('sub'), t); $('live').textContent = t; };
 function tick() {
   drawn = calm.matches ? target : drawn + (target - drawn) * .08;
-  pctOdo.to(Math.floor(drawn * 100 + .2)); $('track').firstElementChild.style.transform = `scaleX(${drawn})`; $('pct').textContent = Math.floor(drawn * 100 + .2) + '%';
+  Gallery.dust.p = drawn; pctOdo.to(Math.floor(drawn * 100 + .2)); $('track').firstElementChild.style.transform = `scaleX(${drawn})`; $('pct').textContent = Math.floor(drawn * 100 + .2) + '%';
   raf = requestAnimationFrame(tick);
 }
 function onProgress(p) {
   if (!working) return;
-  target = p.fraction;
+  target = p.fraction; Flow.feed(p);
   if (p.component === part && p.phase === phase) return;
   part = p.component; phase = p.phase;
   const i = data.items.find(x => x.id === p.component), k = Gallery.items.findIndex(x => x.id === p.component);
-  if (k >= 0) Gallery.go(k);
+  Gallery.front = k; if (k >= 0) { Gallery.go(k); Gallery.beat(); }
   say(p.phase === 'place' ? 'Moving into place' : p.phase === 'done' ? 'Finishing' : `${PHASE[p.phase] || 'Working on'} ${i ? i.title : 'the MAX 9'}`);
   if (p.phase === 'place' || p.phase === 'done') { $('cancel').hidden = true; if ($('ask').open) $('ask-no').click(); }
 }
@@ -243,22 +257,25 @@ function flood(on) {
   return calm.matches ? Promise.resolve() : f.animate([{ clipPath: on ? small : big }, { clipPath: on ? big : small }], { duration: on ? 950 : 850, easing: on ? 'cubic-bezier(.6,0,.15,1)' : OUT }).finished;
 }
 async function work(job, done, stoppable) {
-  working = true; target = drawn = 0; part = phase = ''; const go = $('go');
+  working = true; const began = performance.now(); target = drawn = 0; part = phase = ''; const go = $('go');
   $('remove').hidden = true; $('sum').innerHTML = ''; pctOdo.put(0); go.disabled = true;
   if (mode !== 'row') enter('row');
   parts('run'); body.add('dark'); go.classList.add('busy'); $('cancel').hidden = !stoppable; cursorTo(cx, cy, 0); stage.style.cursor = 'default'; say('Getting ready');
   flood(true); move($('pct-odo'), [{ transform: 'translateY(60%)', opacity: 0 }, { transform: 'none', opacity: 1 }], S.soft, { delay: 260 });
-  raf = requestAnimationFrame(tick);
+  raf = requestAnimationFrame(tick); if (stoppable) { Flow.start(); Gallery.rise(); Gallery.set('orbit', { ring: Gallery.items.filter(i => chosen.has(i.id)).map(i => i.id), delay: .15 }); move($('flow'), [{ opacity: 0, transform: 'translateY(60px)' }, { opacity: 1, transform: 'none' }], S.soft, { delay: 420 }); }
   let error = null;
   try { await job(); } catch (e) { error = String(e?.message || e); }
-  if (!error) { target = 1; await wait(1000); }
-  cancelAnimationFrame(raf); $('cancel').hidden = true;
+  if (!error) { target = 1; await wait(1000); if (stoppable) { Gallery.beat(); await wait(650); } }
+  Gallery.scatter();
+  const took = Math.round((performance.now() - began) / 1000);
+  cancelAnimationFrame(raf); $('cancel').hidden = true; Flow.stop();
   if (!error && done.ring && chosen.size > 3) { mode = 'ring'; body.remove('row'); body.add('ring'); Gallery.set('ring', { ring: Gallery.items.filter(i => chosen.has(i.id)).map(i => i.id) }); await wait(350); }
+  else if (stoppable) Gallery.set('row');
   $('go-label').textContent = ''; body.remove('dark');
   await flood(false);
   go.classList.remove('busy'); if (!error) go.classList.add('done'); stage.style.cursor = ''; working = false;
   if (!error) {
-    parts('ring'); $('title').replaceChildren(); $('title').dataset.text = ''; roll($('title'), done.title); $('sub').textContent = ''; retext($('sub'), done.text); $('live').textContent = done.title;
+    parts('ring'); $('title').replaceChildren(); $('title').dataset.text = ''; roll($('title'), done.title); $('sub').textContent = ''; retext($('sub'), done.text + (done.ring ? ` Done in ${took < 60 ? took + ' seconds' : Math.floor(took / 60) + ' min ' + took % 60 + ' s'}.` : '')); $('live').textContent = done.title;
     go.querySelector('.tick').animate([{ opacity: 1, strokeDashoffset: 22 }, { opacity: 1, strokeDashoffset: 0, offset: .3 }, { opacity: 1, strokeDashoffset: 0, offset: .88 }, { opacity: 0, strokeDashoffset: 0 }], { duration: calm.matches ? 500 : 1500, easing: 'ease-out' });
     await wait(1450);
   }
@@ -313,8 +330,39 @@ function pieces() {
   return d;
 }
 const wall = () => { const d = document.createElement('div'); d.className = 'wall'; ['N17401', 'PH-CDP', 'TF-ICD', 'N913AK', 'TC-LYA', 'HP-9901CMP', 'N115AM', 'TF-ICB', 'PH-CDQ', 'N17423', 'TC-LYB'].forEach((r, i) => { const m = photo(r)(); d.append(m); move(m, [{ transform: 'translateY(120px) rotate(6deg) scale(.6)', opacity: 0 }, { transform: 'none', opacity: 1 }], S.soft, { delay: 260 + i * 45 }); }); return d; };
+// MAX 8 against MAX 9, from the two flight models and the two bodies. One slab at a time, drawn from zero to true scale.
+const VERSUS = [['Length', 39.5, 42.2, 'm'], ['Maximum takeoff weight', 82.2, 88.3, 't'], ['Empty weight, estimated', 45.1, 48.3, 't']];
+const versus = () => {
+  const d = document.createElement('div'); d.className = 'versus';
+  if (calm.matches) { d.classList.add('still'); d.innerHTML = VERSUS.map(([n, a, b, u]) => `<p><b>${n}</b>MAX 8 ${a.toFixed(1)} ${u}, MAX 9 ${b.toFixed(1)} ${u}</p>`).join(''); return d; }
+  d.innerHTML = '<div class="v-head"><b class="v-what"></b><b class="v-more"></b></div><div class="v-slab"><i class="v-a"></i><i class="v-b"></i><div class="v-text"><b></b><span></span></div></div>';
+  const [what, more, slab, A, B, num, who] = ['.v-what', '.v-more', '.v-slab', '.v-a', '.v-b', '.v-text b', '.v-text span'].map(s => d.querySelector(s));
+  const pause = ms => new Promise(r => setTimeout(r, ms));
+  const countTo = (a, b, u, ms) => { const t0 = performance.now(), f = now => { const t = clamp((now - t0) / ms, 0, 1); num.textContent = (a + (b - a) * (1 - (1 - t) ** 4)).toFixed(1) + ' ' + u; if (t < 1 && d.isConnected) requestAnimationFrame(f); }; requestAnimationFrame(f); };
+  (async () => {
+    await pause(560);
+    for (let k = 0; d.isConnected; k = (k + 1) % VERSUS.length) {
+      const [n, a, b, u] = VERSUS[k], cutAt = a / b * 100;
+      slab.getAnimations().forEach(x => x.cancel()); B.getAnimations().forEach(x => x.cancel()); B.style.opacity = 0; more.textContent = ''; who.textContent = 'MAX 8'; what.textContent = n; num.textContent = '0.0 ' + u;
+      A.style.width = cutAt + '%'; B.style.left = `calc(${cutAt}% + 5px)`;
+      move(what, [{ transform: 'translateY(115%)' }, { transform: 'none' }], S.soft);
+      A.animate([{ transform: 'scaleX(0)' }, { transform: 'none' }], { duration: 950, easing: 'cubic-bezier(.7,0,.08,1)', fill: 'backwards' }); move(num.parentElement, [{ transform: 'translateY(60%)', opacity: 0 }, { transform: 'none', opacity: 1 }], S.soft, { delay: 180 });
+      countTo(0, a, u, 1150); await pause(1500);
+      // the difference comes in hard from the right, and the whole slab takes the hit
+      B.style.opacity = 1; B.animate([{ transform: `translateX(${d.clientWidth * .5}px)` }, { transform: 'none' }], { duration: 260, easing: 'cubic-bezier(.7,0,1,.6)' });
+      await pause(250); if (!d.isConnected) return;
+      slab.animate([{ transform: 'none' }, { transform: 'translateX(-14px) scaleX(.985)', offset: .18 }, { transform: 'translateX(5px)', offset: .5 }, { transform: 'none' }], { duration: 420, easing: 'ease-out' });
+      countTo(a, b, u, 600); retext(who, 'MAX 9'); more.textContent = `+${(b - a).toFixed(1)} ${u}`; move(more, [{ transform: 'translateY(115%) rotate(12deg)' }, { transform: 'none' }], S.bouncy);
+      await pause(1250); if (!d.isConnected) return;
+      for (const h of [what, more]) h.animate([{}, { transform: 'translateY(-115%)' }], { duration: 300, easing: 'cubic-bezier(.6,0,.9,.4)', fill: 'forwards' }).finished.then(x => setTimeout(() => x.cancel(), 60));
+      await slab.animate([{ clipPath: 'inset(0 0 0 0)' }, { clipPath: 'inset(0 0 0 100%)' }], { duration: 340, easing: 'cubic-bezier(.7,0,.3,1)', fill: 'forwards' }).finished;
+    }
+  })();
+  return d;
+};
 const TOUR = [
   ['2.7 m longer', 'One new section ahead of the wing and one behind it, outside and in.', pieces],
+  ['MAX 8 vs 9', 'It’s 2.7 m longer and can take off 6.1 tonnes heavier than the MAX 8.', versus, 10400],
   ['178 seats', 'The extra rows, windows and bins line up with the rest of the cabin, and the cabin lights run its full length.', pair('cabin', 'cabin-blue')],
   ['Engine sway', 'They sway on their mounts with bumps and touchdowns. You can see it from outside and from a window seat.', photo('wobble')],
   ['New lights', 'Wing and landing lights are placed for the longer body, and the engine fin casts a shadow.', pair('lights', 'shadow')],
@@ -334,11 +382,11 @@ function slide(n) {
     el.firstElementChild.animate([{ scale: 1.28 }, { scale: 1 }], { duration: 1300, easing: 'cubic-bezier(.3,0,.05,1)' });
   } else old.forEach(o => o.remove());
   roll($('tour-title'), title, dir); retext($('tour-body'), text); $('tour-n').textContent = `${n + 1} / ${TOUR.length}`; retext($('tour-next').querySelector('.go-label'), n === TOUR.length - 1 ? 'Start' : 'Next');
-  timer = document.querySelector('.ringbar circle').animate([{ strokeDashoffset: 100 }, { strokeDashoffset: 0 }], { duration: 7500, fill: 'forwards' }); timer.onfinish = () => { if (step < TOUR.length - 1) slide(step + 1); }; if (!playing) timer.pause();
+  timer = document.querySelector('.ringbar circle').animate([{ strokeDashoffset: 100 }, { strokeDashoffset: 0 }], { duration: TOUR[n][3] || 7500, fill: 'forwards' }); timer.onfinish = () => { if (step < TOUR.length - 1) slide(step + 1); }; if (!playing) timer.pause();
 }
 function play(on) { playing = on; $('tour-play').classList.toggle('on', !on); $('tour-play').setAttribute('aria-label', on ? 'Pause' : 'Play'); if (timer && timer.playState !== 'finished') on ? timer.play() : timer.pause(); }
 function openTour(hold) {
-  $('tour').hidden = false; $('main').inert = true; $('low').style.visibility = document.querySelector('.act').style.visibility = 'hidden'; $('cells').hidden = true; body.add('touring'); body.remove('row', 'grid', 'ring');
+  $('tour').hidden = false; $('main').inert = true; $('low').style.visibility = document.querySelector('.act').style.visibility = 'hidden'; $('cells').hidden = true; body.add('touring'); body.remove('row', 'grid', 'ring', 'open');
   Gallery.set('stack'); frameTour(); step = -1; $('tour-title').replaceChildren(); $('tour-title').dataset.text = ''; $('tour-art').replaceChildren(); play(!calm.matches);
   if (hold !== true) { slide(0); move($('tour-art').firstElementChild, [{ transform: 'translateY(70%) translateZ(-500px) rotateX(-50deg)', opacity: 0 }, { transform: 'none', opacity: 1 }], S.soft); (keys ? $('tour-next') : $('tour-title')).focus(); }
   return new Promise(r => { tourDone = r; });
@@ -390,7 +438,7 @@ function chrome() {
 function problem() {
   const bad = data.checks.filter(c => !c.ok); if (data.release_error) bad.push({ id: 'net', title: 'The livery list didn’t load', detail: data.release_error });
   const first = bad.find(b => b.blocking) || bad[0], say1 = { max8: /version/i.test(first.detail) && !/not found/i.test(first.detail) ? 'Wrong version' : 'No MAX 8', closed: 'Sim is open', sim: 'No simulator', net: 'No connection' }[first.id] || 'Not ready';
-  for (const c of ['grid', 'ring']) body.remove(c);
+  for (const c of ['grid', 'ring', 'open']) body.remove(c);
   mode = 'row'; Gallery.set('row', { show: null }); parts('bad'); $('title').replaceChildren(); $('title').dataset.text = ''; roll($('title'), say1);
   $('checks').innerHTML = bad.map(c => `<div class="check">${bad.length > 1 ? `<b>${esc(c.title)}.</b> ` : ''}${esc(c.detail)}</div>`).join('');
 }
@@ -400,7 +448,8 @@ async function scan(again, after) {
   try { data = await api.scan(); } catch (e) { data = { checks: [{ ok: false, blocking: true, title: 'Installer', detail: String(e) }], items: [], free: 0, version: '', installed: false }; }
   blocked = data.checks.some(c => c.blocking && !c.ok) || !data.items.length; body.toggle('blocked', blocked);
   if (data.items.length && (first || !chosen.size || after)) { const have = data.items.filter(i => i.state !== 'absent'); if (!after) chosen = new Set((have.length ? have : data.items).map(i => i.id)); }
-  for (const g of Gallery.items) { const d = data.items.find(i => i.id === g.id); if (d) Object.assign(g, { credit: d.credit, title: d.title, airline: d.airline, reg: d.reg || '' }); }
+  for (const g of Gallery.items) { const d = data.items.find(i => i.id === g.id); if (d && !g.disk) api.measure([g.id]).then(m => { g.disk = m?.disk || 0; if (mode === 'row' && !working && !blocked && !$('pick').hidden && !body.contains('booting') && g === Gallery.items[Gallery.index]) tell(Gallery.index); }).catch(() => {});
+    if (d) Object.assign(g, { state: d.state, credit: d.credit, title: d.title, airline: d.airline, reg: d.reg || '' }); }
   if (!$('tour').hidden || document.body.classList.contains('booting')) { /* shown when the opening or the tour ends */ }
   else if (blocked) problem(); else if (was) enter('row'); else if (after) { /* the result stays on screen */ } else if (working === false && $('title').dataset.text !== undefined && !$('pct-odo').hidden) enter('row');
   await summary();

@@ -101,6 +101,18 @@ fn measure(ids: Vec<String>, app: State<App>) -> Option<Size> {
     Some(Size { download, disk })
 }
 
+/// Progress on the taskbar button, so it can be followed with the window minimised.
+fn taskbar(app: &AppHandle, fraction: Option<f64>) {
+    use tauri::window::{ProgressBarState, ProgressBarStatus};
+    if let Some(w) = app.get_webview_window("main") {
+        let status = if fraction.is_some() { ProgressBarStatus::Normal } else { ProgressBarStatus::None };
+        let _ = w.set_progress_bar(ProgressBarState { status: Some(status), progress: Some((fraction.unwrap_or(0.0) * 100.0) as u64) });
+        if fraction.is_none() && !w.is_focused().unwrap_or(true) {
+            let _ = w.request_user_attention(Some(tauri::UserAttentionType::Informational));
+        }
+    }
+}
+
 struct Busy(AppHandle);
 impl Busy {
     fn take(app: &AppHandle) -> Result<Busy, String> {
@@ -114,7 +126,8 @@ impl Busy {
 }
 impl Drop for Busy {
     fn drop(&mut self) {
-        self.0.state::<App>().busy.store(false, Ordering::SeqCst)
+        self.0.state::<App>().busy.store(false, Ordering::SeqCst);
+        taskbar(&self.0, None);
     }
 }
 
@@ -128,6 +141,7 @@ async fn apply(ids: Vec<String>, app: AppHandle) -> Result<(), String> {
         let e = Env::detect().map_err(text)?;
         let h = app.clone();
         install::apply(&e, &ix, &Origin::detect(), &ids, &a.stop, &move |p| {
+            taskbar(&h, Some(p.fraction));
             let _ = h.emit("progress", p);
         })
         .map(|_| ())
@@ -150,6 +164,7 @@ async fn remove(app: AppHandle) -> Result<(), String> {
         let h = app.clone();
         let ix = app.state::<App>().index.lock().unwrap().clone();
         install::uninstall(&e, ix.as_ref(), &move |p| {
+            taskbar(&h, Some(p.fraction));
             let _ = h.emit("progress", p);
         })
         .map_err(text)
