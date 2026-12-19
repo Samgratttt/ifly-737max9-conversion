@@ -7,84 +7,73 @@
 <link rel="stylesheet" href="style.css">
 </head>
 <body class="booting">
-
 <svg width="0" height="0" aria-hidden="true" style="position:absolute">
   <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4.5 4.5"/></symbol>
   <symbol id="i-x" viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18"/></symbol>
   <symbol id="i-min" viewBox="0 0 24 24"><path d="M6 12h12"/></symbol>
-  <symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 3v2M12 19v2M3 12h2M19 12h2M5.6 5.6 7 7M17 17l1.4 1.4M18.4 5.6 17 7M7 17l-1.4 1.4"/></symbol>
-  <symbol id="i-moon" viewBox="0 0 24 24"><path d="M19.5 14.2A8 8 0 0 1 9.8 4.5a8 8 0 1 0 9.7 9.7Z"/></symbol>
+  <symbol id="i-grid" viewBox="0 0 24 24"><path d="M4.5 5h6v5h-6zM13.5 5h6v5h-6zM4.5 14h6v5h-6zM13.5 14h6v5h-6z"/></symbol>
   <symbol id="i-play" viewBox="0 0 24 24"><path d="M8 5.5v13l10.5-6.5Z"/></symbol>
   <symbol id="i-pause" viewBox="0 0 24 24"><path d="M8.5 6v12M15.5 6v12"/></symbol>
 </svg>
 
+<div class="flood" id="flood" aria-hidden="true"></div>
+<canvas id="gl" aria-hidden="true"></canvas>
+
 <header class="bar" data-tauri-drag-region>
-  <svg class="mark" id="mark" viewBox="0 0 100 100" role="img" aria-label="737 MAX 9 Installer"></svg>
+  <div class="brand" data-tauri-drag-region><svg class="mark" id="mark" viewBox="0 0 100 100" aria-hidden="true"></svg><span data-tauri-drag-region>737 MAX 9</span></div>
+  <div class="ruler" id="ruler" role="group" aria-label="Go to a livery"></div>
   <nav class="tools">
     <button class="tool" id="tour-open" type="button">What's new</button>
-    <button class="icon swap" id="theme" type="button" aria-label="Switch to black"><svg class="a"><use href="#i-moon"/></svg><svg class="b"><use href="#i-sun"/></svg></button>
+    <button class="tool view" id="view" type="button" aria-pressed="false"><span id="view-label">All liveries</span><span class="swap"><svg class="a"><use href="#i-grid"/></svg><svg class="b"><use href="#i-x"/></svg></span></button>
     <button class="icon" id="win-min" type="button" aria-label="Minimise"><svg><use href="#i-min"/></svg></button>
-    <button class="icon close" id="win-close" type="button" aria-label="Close"><svg><use href="#i-x"/></svg></button>
+    <button class="icon" id="win-close" type="button" aria-label="Close"><svg><use href="#i-x"/></svg></button>
   </nav>
 </header>
 
-<main class="page" id="main" inert>
-  <section class="stage" aria-label="Preview">
-    <div class="photo" id="photo"></div>
-    <div class="caption"><h1 id="cap-title">737 MAX 9</h1><p id="cap-sub"></p></div>
+<main id="main" inert>
+  <section class="stage" id="stage" tabindex="0" aria-label="Liveries. Use the left and right arrow keys."></section>
+  <div class="cells" id="cells" hidden></div>
+
+  <section class="low" id="low">
+    <h1 class="big" id="title" aria-live="polite"></h1>
+    <div class="big odo" id="pct-odo" aria-hidden="true" hidden></div>
+    <div class="meta" id="meta">
+      <button class="pick" id="pick" type="button" role="switch" aria-checked="true"><span class="sw"><i></i></span><span id="pick-label">Included</span></button>
+      <p id="sub"></p>
+    </div>
+    <div class="checks" id="checks" hidden></div>
+    <div class="count" id="count" hidden>
+      <div class="big odo" id="count-odo" aria-hidden="true"></div>
+      <div class="count-side"><p id="pick-count"></p>
+        <div class="count-tools"><button class="link" id="pick-toggle" type="button">Clear all</button>
+          <div class="search" id="search"><button class="icon swap" id="search-open" type="button" aria-label="Search liveries" aria-expanded="false"><svg class="a"><use href="#i-search"/></svg><svg class="b"><use href="#i-x"/></svg></button><input id="search-in" type="text" placeholder="Airline or registration" aria-label="Search liveries" tabindex="-1" spellcheck="false" autocomplete="off"></div></div></div>
+    </div>
   </section>
 
-  <aside class="side" id="side">
-    <section class="checks" id="checks" aria-label="Before you install" aria-busy="true"></section>
-    <div class="head" id="pick-head">
-      <h2 id="pick-count">Liveries</h2>
-      <button class="text" id="pick-toggle" type="button">Clear all</button>
-      <div class="search" id="search">
-        <button class="icon swap" id="search-open" type="button" aria-label="Search liveries" aria-expanded="false"><svg class="a"><use href="#i-search"/></svg><svg class="b"><use href="#i-x"/></svg></button>
-        <input id="search-in" type="text" placeholder="Airline or registration" aria-label="Search liveries" tabindex="-1" spellcheck="false" autocomplete="off">
-      </div>
-    </div>
-    <ul class="list" id="list"></ul>
-  </aside>
-
-  <footer class="dock" id="dock">
-    <div class="sum" id="sum" aria-live="polite"></div>
-    <button class="text" id="remove" type="button" hidden>Remove</button>
-    <button class="text" id="cancel" type="button" hidden>Cancel</button>
-    <button class="go" id="go" type="button" disabled>
-      <span class="go-label" id="go-label">Checking</span>
-      <svg class="tick" viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12.5 4.7 4.7L19 7.5"/></svg>
-      <span class="run" aria-hidden="true"><span data-line></span><b id="pct">0%</b></span>
-      <span class="run fill" aria-hidden="true"><span data-line></span><b data-pct>0%</b></span>
-    </button>
-    <div class="sr" id="live" role="status" aria-live="polite"></div>
-  </footer>
+  <section class="act">
+    <div class="act-text"><div class="sum" id="sum"></div><button class="link" id="remove" type="button" hidden>Remove</button><button class="link" id="cancel" type="button" hidden>Cancel</button></div>
+    <button class="go" id="go" type="button" disabled><span class="ink"></span><span class="go-label" id="go-label">Checking</span><svg class="tick" viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12.5 4.7 4.7L19 7.5"/></svg></button>
+  </section>
+  <div class="track" id="track" aria-hidden="true"><i></i></div>
+  <span id="pct" class="sr" aria-hidden="true">0%</span>
+  <div class="sr" id="live" role="status" aria-live="polite"></div>
 </main>
 
-<section class="page tour" id="tour" hidden aria-label="What's new in the MAX 9">
-  <div class="stage"><div class="photo" id="tour-art" aria-hidden="true"></div></div>
-  <div class="tour-text"><h2 id="tour-title" tabindex="-1"></h2><p id="tour-body"></p></div>
-  <footer class="dock">
-    <button class="icon swap" id="tour-play" type="button" aria-label="Pause"><svg class="a"><use href="#i-pause"/></svg><svg class="b"><use href="#i-play"/></svg></button>
-    <div class="dots" id="dots"></div>
-    <button class="text" id="tour-skip" type="button">Skip</button>
-    <button class="go" id="tour-next" type="button"><span class="go-label">Next</span></button>
-  </footer>
+<section class="tour" id="tour" hidden aria-label="What's new in the MAX 9">
+  <div class="t-stage" id="tour-art" aria-hidden="true"></div>
+  <div class="low"><h2 class="big" id="tour-title" tabindex="-1"></h2><p class="t-body" id="tour-body"></p></div>
+  <div class="t-nav"><button class="icon swap" id="tour-play" type="button" aria-label="Pause"><svg class="a"><use href="#i-pause"/></svg><svg class="b"><use href="#i-play"/></svg></button><span id="tour-n"></span><button class="link" id="tour-skip" type="button">Skip</button></div>
+  <button class="go" id="tour-next" type="button"><span class="ink"></span><svg class="ringbar" viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="47" pathLength="100"/></svg><span class="go-label">Next</span></button>
 </section>
 
-<dialog id="ask">
-  <h2 id="ask-title"></h2>
-  <p id="ask-body"></p>
-  <div class="ask-nav"><button id="ask-no" type="button"></button><button id="ask-yes" type="button"><span></span></button></div>
-</dialog>
+<dialog id="ask"><h2 id="ask-title"></h2><p id="ask-body"></p><div class="ask-nav"><button id="ask-no" type="button"></button><button id="ask-yes" type="button"><span></span></button></div></dialog>
 
-<div class="boot" id="boot" aria-hidden="true">
-  <div class="boot-bg" id="boot-bg"></div>
-  <svg class="mark" id="boot-mark" viewBox="0 0 100 100"></svg>
-</div>
+<div class="cursor" id="cursor" aria-hidden="true"><span>Drag</span></div>
+<svg class="boot" id="boot" aria-hidden="true"><g><path class="plate" fill-rule="evenodd"/><g class="mark" id="boot-mark"></g></g></svg>
 
 <script src="motion.js"></script>
 <script src="backend.js"></script>
+<script src="gallery.js"></script>
 <script src="app.js"></script>
 </body>
 </html>

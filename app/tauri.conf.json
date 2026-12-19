@@ -10,14 +10,14 @@
       {
         "label": "main",
         "title": "737 MAX 9 Installer",
-        "width": 1240,
-        "height": 790,
-        "minWidth": 820,
-        "minHeight": 620,
+        "width": 1280,
+        "height": 800,
+        "minWidth": 900,
+        "minHeight": 640,
         "center": true,
         "decorations": false,
         "shadow": true,
-        "backgroundColor": "#000000"
+        "backgroundColor": "#FFFFFF"
       }
     ],
     "security": {
