@@ -25,7 +25,7 @@ const Gallery = (() => {
     float a = alpha * (1. - smoothstep(-.8, .8, e)); c = vec4(col * a, a);
   }`;
   const cv = document.getElementById('gl'), gl = cv.getContext('webgl2', { alpha: true, antialias: true, premultipliedAlpha: true });
-  const G = { items: [], mode: 'stack', pos: 2, goal: 2, speed: 0, dust: { on: false, p: 0, ph: 0, energy: 0, show: 0, burst: 0, going: false, pulse: -9, lx: 0, ly: 0, fit: 'num', S: 300, zoom: 1, dive: 0, eye: 0, roll: 0 }, front: -1, box: null, onIndex: null, show: null, spin: 0, spinV: .35, zoom: 1, zoomTo: 1, panX: 0, panY: 0, chosen: () => true };
+  const G = { items: [], mode: 'stack', pos: 2, goal: 2, speed: 0, front: -1, box: null, onIndex: null, show: null, spin: 0, spinV: .35, zoom: 1, zoomTo: 1, panX: 0, panY: 0, chosen: () => true };
   let upload = Promise.resolve(), prog, U = {}, count = 0, raf = 0, last = 0, dirty = true, changed = 0, still = 0, ptr = { x: 0, y: 0, on: 0, want: 0 }, drag = null, index = 2;
   const KEYS = ['x', 'y', 'z', 'w', 'ry', 'bend', 'a'];
 
@@ -40,17 +40,6 @@ const Gallery = (() => {
     gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer()); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(v), gl.STATIC_DRAW);
     gl.enableVertexAttribArray(0); gl.bindAttribLocation(prog, 0, 'p'); const loc = gl.getAttribLocation(prog, 'p'); gl.enableVertexAttribArray(loc); gl.vertexAttribPointer(loc, 2, gl.FLOAT, false, 0, 0);
     gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
-  }
-  let cloud = null;
-  const orbitR = () => Math.min(G.box.vw * .42, G.box.W * .78);
-  // how large the cloud's shape stands, in pixels, and where
-  const fit = { num: () => [Math.min(G.box.vw * .255, (G.box.vh - 60 - G.box.low) * .84), 0], mark: () => [(G.box.vh - 60 - G.box.low) * .88, 0], boot: () => [G.box.vh * .52, G.box.vh / 2 - G.box.cy] };
-  function drawDust(t) {
-    const { vw, vh, W, H, cy } = G.box, d = G.dust, sway = calm.matches ? 0 : 1, [, y] = fit[d.fit](), up = -d.eye * d.S * d.dive;
-    cloud.draw({
-      res: [vw, vh], mouse: [ptr.x - vw / 2, ptr.y - cy], off: [0, y + up, 0], eye: [0, d.eye, 0], persp: W * 2.1, oy: 1 - cy / vh * 2, dpr: cv.width / vw, S: d.S, R: H * 1.45, time: sway * t,
-      rot: [d.ly * -.22 * sway * (1 - d.dive), (Math.sin(t * .6) * (d.fit === 'num' ? .26 : .42) * sway + d.lx * .35 + d.turn) * (1 - d.dive), d.roll * (1 - d.dive)], join: d.fit === 'num' ? .34 + .66 * d.p : 1, ph: d.ph, burst: d.burst, pull: d.pull, show: d.show, pulse: Math.min(5, t - d.pulse), hover: d.hover * sway, zoom: d.zoom,
-    }, t); gl.useProgram(prog);
   }
   function texture(it) {
     const im = new Image(); im.src = `img/${it.pic}.webp`;
@@ -76,7 +65,9 @@ const Gallery = (() => {
     const { w, c, r } = best, h = w * 9 / 16, tall = r * (h + cap) + (r - 1) * 8, top = 72 + Math.max(0, (ah - tall) / 2);
     return Array.from({ length: n }, (_, i) => { const row = Math.floor(i / c); return { x: L + (i % c) * (w + g), y: top + row * (h + cap + 8), w, h, cap }; });
   }
-  function place(it, i) {                                     // where picture i belongs now, relative to the centre of the wall
+  // while it installs the pictures keep their places, unseen
+  function place(it, i) {
+    if (G.mode === 'core') { G.mode = 'row'; const v = place(it, i); G.mode = 'core'; v.a = 0; return v; }                                     // where picture i belongs now, relative to the centre of the wall
     const { W, vw, cy } = G.box;
     if (G.mode === 'row') {
       const R = W * 1.9, th = (i - G.pos) * (W * 1.055) / R;
@@ -94,7 +85,6 @@ const Gallery = (() => {
       const r = Math.min(vw * .4, W * .74), th = k / n * Math.PI * 2 + G.spin, w = Math.min(W * .5, n > 2 ? Math.PI * 2 * r / n * .92 : W * .5);
       return { x: r * Math.sin(th), y: Math.cos(th) * W * .085, z: r * Math.cos(th) - r * .45, w, ry: -th, bend: -1 / r, a: 1 };
     }
-    if (G.mode === 'core') return { x: 0, y: 0, z: -orbitR() * .45, w: 26, ry: i * 1.3 + 5, bend: 0, a: 0 };   // all of it pulled into the 9
     if (G.mode === 'open') {                                  // one picture fills the window, whole; the wheel goes closer
       const { vh } = G.box, w = openWidth(), off = i - G.pos, here = i === index, z = here ? G.zoom : 1;
       return { x: off * (w + 40) - (here ? G.panX : 0), y: 60 + (vh - 76) / 2 - cy - (here ? G.panY : 0), z: 0, w: w * z, ry: 0, bend: 0, a: Math.abs(off) < 1.7 && (here || G.zoom < 1.02) ? 1 : 0 };
@@ -113,23 +103,10 @@ const Gallery = (() => {
     const near = Math.max(0, Math.min(G.items.length - 1, Math.round(G.pos)));
     if (near !== index) { const d = Math.sign(near - index); index = near; G.onIndex?.(near, d); }
     if (G.mode === 'ring' && !drag) { G.spinV += ((calm.matches ? 0 : .35) - G.spinV) * Math.min(1, dt * 1.3); G.spin += dt * G.spinV; }
-    const d = G.dust;
-    if (d.on) {
-      d.ph += dt * (.16 + d.energy * 1.5); d.show += ((d.going ? 1 : d.show) - d.show) * Math.min(1, dt * 2.6);
-      d.lx += ((ptr.x / G.box.vw - .5) * 2 - d.lx) * Math.min(1, dt * 4); d.ly += ((ptr.y / G.box.vh - .5) * 2 - d.ly) * Math.min(1, dt * 4);
-      // a finished part knocks the shape, and the opening turns it once around
-      const tv = (d.turns * Math.PI * 2 - d.turn) * 30 - d.tv * 7.5; d.tv += tv * dt; d.turn += d.tv * dt; d.S += (fit[d.fit]()[0] - d.S) * Math.min(1, dt * 7);
-      if (d.diving) {                                          // through the hole of the 9, into the light
-        d.dive = Math.min(1, d.dive + dt / .86); const f = d.dive, far = Math.hypot(G.box.vw, G.box.vh) / 2 * 1.08, hole = .112 * d.S;
-        d.zoom = Math.exp(Math.pow(f, 2.3) * Math.log(far / hole)); const s = Math.min(1, f * 3), y = G.box.vh / 2 + d.eye * d.S * (1 - f); d.onDive(hole * d.zoom * s * s * (3 - 2 * s), y, f); if (f >= 1) { d.on = d.going = d.diving = false; dirty = true; }
-      }
-      d.hover += (((ptr.x || ptr.y) && d.going ? 1 : 0) - d.hover) * Math.min(1, dt * 4); d.pull = d.pulling ? Math.min(1, d.pull + dt * (.5 + d.pull * 5.5)) : d.pull * Math.exp(-dt * 9);
-      if (!d.going) { d.burst = Math.min(1, d.burst + dt * 1.5); if (d.burst >= 1) { d.on = false; dirty = true; } }
-    }
     const k = Math.min(1, dt * 9); G.zoom += (G.zoomTo - G.zoom) * k; G.panX += ((ptr.x - G.box.vw / 2) * (G.zoomTo - 1) - G.panX) * k; G.panY += ((ptr.y - G.box.vh / 2) * (G.zoomTo - 1) - G.panY) * k;
     ptr.on += (ptr.want - ptr.on) * Math.min(1, dt * 8);
     G.onFrame?.(G);
-    let busy = !!drag || G.pos !== G.goal || Math.abs(G.speed) > .01 || G.mode === 'ring' || G.mode === 'core' || d.on || Math.abs(G.zoomTo - G.zoom) > .001 || (G.mode === 'open' && G.zoom > 1.001) || Math.abs(ptr.want - ptr.on) > .01 || ptr.moved; ptr.moved = false;
+    let busy = !!drag || G.pos !== G.goal || Math.abs(G.speed) > .01 || G.mode === 'ring' || Math.abs(G.zoomTo - G.zoom) > .001 || (G.mode === 'open' && G.zoom > 1.001) || Math.abs(ptr.want - ptr.on) > .01 || ptr.moved; ptr.moved = false;
     const list = [];
     G.items.forEach((it, i) => {
       const want = G.chosen(it.id) ? 1 : 0; it.sv += ((want - it.sel) * 420 - it.sv * 24) * dt; it.sel += it.sv * dt; if (Math.abs(want - it.sel) > .002 || Math.abs(it.sv) > .02) busy = true; else { it.sel = want; it.sv = 0; }
@@ -147,16 +124,13 @@ const Gallery = (() => {
     const { vw, vh, W, cy } = G.box, dark = document.body.classList.contains('dark') ? 1 : 0;
     gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT); gl.useProgram(prog);
     gl.uniform2f(U.res, vw, vh); gl.uniform1f(U.persp, W * 2.1); gl.uniform1f(U.oy, 1 - cy / vh * 2); gl.uniform1f(U.time, t); gl.uniform1f(U.dark, dark);
-    let dusted = !G.dust.on;
     for (const it of list) {
       const v = it.v, h = v.w * 9 / 16;
-      if (!dusted && v.z > -orbitR() * .45) { dusted = true; drawDust(t); gl.bindVertexArray(null); }
       gl.uniform2f(U.size, v.w, h); gl.uniform3f(U.pos, v.x, v.y, v.z); gl.uniform1f(U.ry, v.ry); gl.uniform1f(U.bend, v.bend);
       gl.uniform1f(U.flip, Math.cos(v.ry) < 0 ? 1 : 0); gl.uniform1f(U.alpha, v.a); gl.uniform1f(U.ready, it.ready * it.ready * (3 - 2 * it.ready)); gl.uniform1f(U.round_, Math.min(10, v.w * .025));
       if (it.tex) gl.bindTexture(gl.TEXTURE_2D, it.tex);
       gl.drawArrays(gl.TRIANGLES, 0, count);
     }
-    if (!dusted) drawDust(t);
   }
   function wake() { dirty = true; still = 0; if (!raf && G.box && G.items.length) { last = performance.now(); raf = requestAnimationFrame(frame); } }
 
@@ -171,20 +145,6 @@ const Gallery = (() => {
     },
     go(i, jump) { G.goal = Math.max(0, Math.min(G.items.length - 1, i)); if (jump || calm.matches) { G.pos = G.goal; G.v = 0; } wake(); },
     pointer(x, y, on) { ptr.x = x; ptr.y = y; ptr.want = on && !calm.matches ? 1 : 0; ptr.moved = true; wake(); },
-    /** The particles come up with a number ('num') or, for the opening, out of nowhere into the 8 ('boot'). */
-    rise(how = 'num') {
-      if (!gl) return false; if (!cloud) { cloud = Cloud(gl); cloud.prepare(); gl.useProgram(prog); }
-      const t = performance.now() / 1000, d = Object.assign(G.dust, { on: true, going: true, diving: false, pull: 0, pulling: false, turn: 0, turns: 0, tv: 0, hover: 0, p: 0, show: how === 'boot' ? 1 : 0, burst: 0, energy: 0, pulse: -9, fit: how, zoom: 1, dive: 0, eye: 0, roll: 0, at: t }); d.S = fit[how]()[0]; d.text = how === 'boot' ? '8' : '0%';
-      cloud.from(d.text, t, how === 'boot' ? { md: .8, mw: .45, wild: .35 } : { md: 1, mw: .4, wild: .2 }); wake(); return true;
-    },
-    /** The number follows the progress, a few times a second so that it always has time to form. */
-    count(n) { const t = performance.now() / 1000, d = G.dust, s = n + '%'; if (!cloud || !d.going || d.fit !== 'num' || s === d.text || t - d.at < (d.text === '0%' ? 1 : .52)) return; cloud.to(s, t, { md: .24, mw: .1, wild: s.length === d.text.length ? .05 : .2 }); d.text = s; d.at = t; },
-    nine() { if (!cloud) return; G.dust.fit = G.dust.fit === 'boot' ? 'boot' : 'mark'; cloud.to('9 ', performance.now() / 1000, { md: .5, mw: .3, wild: .28 }); if (G.dust.fit === 'boot') G.dust.turns++; },
-    dive(f) { Object.assign(G.dust, { diving: true, eye: -.155, onDive: f }); },
-    beat() { G.dust.pulse = performance.now() / 1000; },
-    kick() { if (!calm.matches) G.dust.tv += 4.5; G.beat(); },
-    implode() { G.dust.pulling = true; wake(); },
-    scatter() { G.dust.pulling = G.dust.going = false; wake(); },
     closer(d) { G.zoomTo = Math.max(1, Math.min(4, G.zoomTo * (d < 0 ? 1.35 : 1 / 1.35))); if (G.zoomTo < 1.05) G.zoomTo = 1; wake(); },
     grab(x) { drag = { x, pos: G.pos, at: performance.now(), v: 0, moved: 0 }; wake(); },
     pull(x) { if (!drag) return; const now = performance.now(); if (G.mode === 'ring') { const d = (x - (drag.last ?? drag.x)) / (G.box.W * .9); drag.last = x; G.spin += d; G.spinV = .6 * G.spinV + .4 * d / Math.max(.004, (now - drag.at) / 1000); drag.at = now; drag.moved = Math.max(drag.moved, Math.abs(x - drag.x)); return wake(); } const n = G.items.length - 1, step = G.mode === 'open' ? openWidth() + 40 : G.box.W * 1.02; let p = drag.pos - (x - drag.x) / step; if (p < 0) p *= .3; if (p > n) p = n + (p - n) * .3; drag.v = .6 * drag.v + .4 * (p - G.pos) / Math.max(.004, (now - drag.at) / 1000); drag.at = now; drag.moved = Math.max(drag.moved, Math.abs(x - drag.x)); G.pos = p; wake(); },
