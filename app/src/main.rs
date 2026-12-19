@@ -1,6 +1,6 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 //! The installer window. All work is done by max9core; this file only connects it to the interface.
-use max9core::{bundle::Index, env::Env, fetch::Origin, install, is_our_package};
+use max9core::{bundle::Index, env::Env, fetch::Origin, install, is_our_package, renew};
 use serde::Serialize;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Mutex;
@@ -11,6 +11,7 @@ struct App {
     index: Mutex<Option<Index>>,
     stop: AtomicBool,
     busy: AtomicBool,
+    newer: Mutex<Option<renew::Newest>>,
 }
 
 #[derive(Serialize)]
@@ -90,6 +91,37 @@ async fn scan(app: AppHandle) -> Result<Scan, String> {
             Err(e) => s.release_error = Some(text(e)),
         }
         Ok(s)
+    })
+    .await
+}
+
+/// Started by the update itself: one update per start, so a wrongly numbered release can't make it restart forever.
+const UPDATED: &str = "--updated";
+
+/// The size of a newer installer, if the release has one.
+#[tauri::command]
+async fn newer(app: AppHandle) -> Option<u64> {
+    if std::env::args().any(|a| a == UPDATED) {
+        return None;
+    }
+    let n = tauri::async_runtime::spawn_blocking(|| renew::check(&Origin::detect(), env!("CARGO_PKG_VERSION"))).await.ok()??;
+    let size = n.asset.size;
+    *app.state::<App>().newer.lock().unwrap() = Some(n);
+    Some(size)
+}
+
+/// Replaces this installer with the newer one and starts it.
+#[tauri::command]
+async fn renew_self(app: AppHandle) -> Result<(), String> {
+    let busy = Busy::take(&app)?;
+    off_thread(move || {
+        let _busy = busy;
+        let n = app.state::<App>().newer.lock().unwrap().clone().ok_or("There is no newer installer.")?;
+        let exe = std::env::current_exe().map_err(|e| e.to_string())?;
+        let start = renew::install(&Origin::detect(), &n, &exe, &Env::state_dir().join("installer")).map_err(text)?;
+        std::process::Command::new(start).arg(UPDATED).spawn().map_err(|e| e.to_string())?;
+        app.exit(0);
+        Ok(())
     })
     .await
 }
@@ -185,9 +217,10 @@ fn open_project() {
 }
 
 fn main() {
+    std::thread::spawn(|| std::env::current_exe().map(|e| renew::tidy(&e)));
     tauri::Builder::default()
         .manage(App::default())
-        .invoke_handler(tauri::generate_handler![scan, measure, apply, cancel, remove, open_community, open_project])
+        .invoke_handler(tauri::generate_handler![scan, newer, renew_self, measure, apply, cancel, remove, open_community, open_project])
         .on_window_event(|w, ev| {
             // closing in the middle of an install stops it cleanly first
             if let tauri::WindowEvent::CloseRequested { api, .. } = ev {

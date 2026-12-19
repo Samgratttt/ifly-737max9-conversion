@@ -282,6 +282,30 @@ def mini():
     Web.damage = 99
     refuses("download always damaged", "damaged twice", source=url)
     Web.damage = 0
+
+    # the installer replacing itself
+    me = T / "me/Installer.exe"
+    put(me, b"MZ old")
+    put(T / "v2.exe", b"MZ new" * 1000)
+    renew = lambda v="1.0.0", src=url: run(w, src, "renew", str(me), v)
+    check("no installer.json: nothing offered", "nothing newer" in renew()[1])
+    run(w, rel, "stamp", str(T / "v2.exe"), "1.0.1", str(rel))
+    check("same or older installer: nothing offered", all("nothing newer" in renew(v)[1] for v in ("1.0.1", "1.1.0")) and me.read_bytes() == b"MZ old")
+    good = (rel / "737-MAX-9-Installer.exe").read_bytes()
+    (rel / "737-MAX-9-Installer.exe").write_bytes(b"XX" + good[2:])
+    code, out = renew()
+    check("damaged installer is refused", code != 0 and "damaged" in out and me.read_bytes() == b"MZ old", out)
+    (rel / "737-MAX-9-Installer.exe").write_bytes(good)
+    code, out = renew()
+    check("installer replaces itself", code == 0 and me.read_bytes() == good and [p.name for p in me.parent.glob("*.max9-*")] == [], out)
+    put(me, b"MZ old")
+    with open(me, "rb"):
+        code, out = renew()
+    check("installer that can't be replaced: kept, new one runs from the cache", code == 0 and "cache" in out and me.read_bytes() == b"MZ old" and not list(me.parent.glob("*.max9-*")), out)
+    nj = json.loads((rel / "installer.json").read_text())
+    nj["asset"]["name"] = "../evil.exe"
+    (rel / "installer.json").write_text(json.dumps(nj))
+    check("installer name outside its folder is ignored", "nothing newer" in renew()[1])
     srv.shutdown()
     srv.server_close()
     refuses("offline", "Couldn't reach GitHub", source=url)

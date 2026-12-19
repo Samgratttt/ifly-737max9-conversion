@@ -206,8 +206,9 @@ addEventListener('resize', () => { Gallery.measure(); if (mode === 'grid') { Gal
 
 /* ---------- what will happen, in one line and one button ---------- */
 const selection = () => data.items.filter(i => i.kind === 'aircraft' || chosen.has(i.id)).map(i => i.id);
-let sumRun = 0;
+let sumRun = 0, renewing = 0;
 async function summary() {
+  if (renewing) { sumRun++; $('go').disabled = true; $('remove').hidden = true; $('sum').innerHTML = `<b>A newer installer is out</b>\nIt reopens by itself, ${gb(renewing)}`; return retext($('go-label'), 'Updating'); }
   if (!data || working) return;
   const run = ++sumRun, sel = new Set(selection());
   const add = data.items.filter(i => sel.has(i.id) && i.state !== 'current'), gone = data.items.filter(i => !sel.has(i.id) && i.state !== 'absent');
@@ -447,12 +448,18 @@ async function scan(again, after) {
   const first = !data, was = blocked;
   try { data = await api.scan(); } catch (e) { data = { checks: [{ ok: false, blocking: true, title: 'Installer', detail: String(e) }], items: [], free: 0, version: '', installed: false }; }
   blocked = data.checks.some(c => c.blocking && !c.ok) || !data.items.length; body.toggle('blocked', blocked);
-  if (data.items.length && (first || !chosen.size || after)) { const have = data.items.filter(i => i.state !== 'absent'); if (!after) chosen = new Set((have.length ? have : data.items).map(i => i.id)); }
+  if (data.items.length && (first || !chosen.size || after)) { const have = data.items.filter(i => i.state !== 'absent'); if (!after) chosen = new Set((have.length ? have : data.items.filter(i => i.kind === 'aircraft' || Gallery.items.some(g => g.id === i.id))).map(i => i.id)); }
   for (const g of Gallery.items) { const d = data.items.find(i => i.id === g.id); if (d && !g.disk) api.measure([g.id]).then(m => { g.disk = m?.disk || 0; if (mode === 'row' && !working && !blocked && !$('pick').hidden && !body.contains('booting') && g === Gallery.items[Gallery.index]) tell(Gallery.index); }).catch(() => {});
     if (d) Object.assign(g, { state: d.state, credit: d.credit, title: d.title, airline: d.airline, reg: d.reg || '' }); }
   if (!$('tour').hidden || document.body.classList.contains('booting')) { /* shown when the opening or the tour ends */ }
   else if (blocked) problem(); else if (was) enter('row'); else if (after) { /* the result stays on screen */ } else if (working === false && $('title').dataset.text !== undefined && !$('pct-odo').hidden) enter('row');
   await summary();
+}
+// A newer installer replaces this one and reopens. If that fails, this one simply carries on.
+async function renew() {
+  const size = await api.newer().catch(() => null); if (!size || working) return;
+  renewing = size; summary();
+  try { await api.renew(); } catch { renewing = 0; await summary(); }
 }
 // Pictures ship with the installer, so the wall stands before the release list has been read.
 const KNOWN = [['United Airlines', 'N17401'], ['United Airlines', 'N17423'], ['Corendon Dutch Airlines', 'PH-CDP'], ['Corendon Dutch Airlines', 'PH-CDQ'], ['Turkish Airlines', 'TC-LYA'], ['Turkish Airlines', 'TC-LYB'], ['Aeromexico', 'N115AM'], ['Copa Airlines', 'HP-9901CMP'], ['Alaska Airlines', 'N913AK'], ['Icelandair', 'TF-ICB'], ['Icelandair', 'TF-ICD']];
@@ -460,7 +467,7 @@ const KNOWN = [['United Airlines', 'N17401'], ['United Airlines', 'N17423'], ['C
   Gallery.load([...KNOWN.map(([airline, reg]) => ({ id: 'livery-' + reg, kind: 'livery', airline, reg, title: `${airline} ${reg}`, credit: '', pic: reg })), { id: 'lights', kind: 'lights', airline: '', reg: '', title: 'MAX 9 lighting', credit: '', pic: 'lights' }]);
   Gallery.items.forEach(i => chosen.add(i.id));
   $('ruler').innerHTML = Gallery.items.map(i => `<button type="button" aria-label="${esc(i.title)}"><i></i></button>`).join('');
-  const tour = !keep.get('toured'), ready = scan(false); let toured = null;
+  const tour = !keep.get('toured'), ready = scan(false); renew(); let toured = null;
   if (tour) { toured = openTour(true); await Promise.race([photo('s-sky')().decode?.().catch(() => {}), wait(400)]); }
   await boot(() => {
     chrome();

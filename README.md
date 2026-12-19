@@ -15,10 +15,12 @@ Turns the iFly 737 MAX 8 for Microsoft Flight Simulator 2024 into a 737 MAX 9. T
 
 1. Install the iFly 737 MAX 8 and load it once in the simulator.
 2. Close the simulator.
-3. Download `737 MAX 9 Installer.exe` from [Releases](../../releases/latest) and open it.
+3. Download `737-MAX-9-Installer.exe` from [Releases](../../releases/latest) and open it.
 4. Press **Install**, or choose which liveries you want first.
 
 The MAX 9 then appears in the aircraft list as iFly 737-MAX9. Open the installer again to add or remove liveries, update, or remove everything.
+
+You only download the installer once. Each time it opens it looks for a newer release here, updates itself if there is one, and offers new and changed parts. Parts that haven't changed are left alone.
 
 The installer needs Windows 10 or 11 and Flight Simulator 2024 from the Microsoft Store or Steam. The download is about 0.5 GB, and the full set takes about 11 GB on disk. Windows may say the publisher is unknown because the program isn't signed.
 
@@ -48,6 +50,10 @@ The light mods and liveries are used with their authors' permission.
 
 This is a fan project for flight simulation. It isn't made or endorsed by Boeing, iFly, Microsoft or any airline.
 
+## Licence
+
+The code in this repository is under the [MIT licence](LICENSE). That doesn't cover the aircraft, the light mods, the liveries or their pictures, in this repository or in its releases. Those belong to iFly and the authors listed above.
+
 ## Building it
 
 Needs Rust and the WebView2 runtime that comes with Windows.
@@ -57,4 +63,4 @@ cargo build --release
 python tools/e2e.py mini
 ```
 
-`core` is the engine, `app` is the window, `tools/make_plan.py` and `max9pack` make a release from finished packages. Open `app/ui/index.html` in a browser to work on the interface with made-up data.
+`core` is the engine, `app` is the window, `tools/make_plan.py` and `max9pack` make a release from finished packages, and `max9cli stamp` adds the installer to it. Open `app/ui/index.html` in a browser to work on the interface with made-up data.

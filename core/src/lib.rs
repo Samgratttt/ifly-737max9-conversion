@@ -5,6 +5,7 @@ pub mod bundle;
 pub mod env;
 pub mod fetch;
 pub mod install;
+pub mod renew;
 pub mod startup;
 
 pub const BASE_PKG: &str = "ifly-mod-737max9-stretch";

@@ -3,7 +3,7 @@
 const api = window.__TAURI__ ? (() => {
   const { invoke } = window.__TAURI__.core, win = window.__TAURI__.window.getCurrentWindow();
   return {
-    scan: () => invoke('scan'), measure: ids => invoke('measure', { ids }), apply: ids => invoke('apply', { ids }),
+    newer: () => invoke('newer'), renew: () => invoke('renew_self'), scan: () => invoke('scan'), measure: ids => invoke('measure', { ids }), apply: ids => invoke('apply', { ids }),
     cancel: () => invoke('cancel'), remove: () => invoke('remove'), openCommunity: () => invoke('open_community'), openProject: () => invoke('open_project'),
     minimise: () => win.minimize(), close: () => win.close(), on: (n, f) => window.__TAURI__.event.listen(n, e => f(e.payload)),
   };
@@ -12,6 +12,7 @@ const api = window.__TAURI__ ? (() => {
   const L = [['United Airlines', 'N17401', 'Jviation'], ['United Airlines', 'N17423', 'Jviation'], ['Corendon Dutch Airlines', 'PH-CDP', 'HA'], ['Corendon Dutch Airlines', 'PH-CDQ', 'HA'], ['Turkish Airlines', 'TC-LYA', 'HUES'], ['Turkish Airlines', 'TC-LYB', 'HUES'], ['Aeromexico', 'N115AM', 'iFlysimsoft'], ['Copa Airlines', 'HP-9901CMP', 'CloudBrush Liveries'], ['Alaska Airlines', 'N913AK', 'Jviation'], ['Icelandair', 'TF-ICB', 'Jviation'], ['Icelandair', 'TF-ICD', 'Jviation']];
   let state = q.get('state') || 'absent', stop = false;
   return {
+    newer: async () => { await pause(500); return q.has('renew') ? 14e6 : null; }, async renew() { await pause(4000); if (q.get('renew') === 'fail') throw 'no'; location.search = ''; },
     async scan() {
       await pause(900);
       const bad = q.has('bad');

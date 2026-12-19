@@ -83,7 +83,7 @@ impl Index {
     pub fn parse(text: &str) -> Result<Self> {
         let i: Index = serde_json::from_str(text)?;
         if i.format != FORMAT {
-            bail!("This release needs a newer installer. Download the latest one from GitHub.");
+            bail!("This release needs a newer installer. Open the installer again to let it update itself, or download the latest one from GitHub.");
         }
         for c in &i.components {
             for p in &c.packages {

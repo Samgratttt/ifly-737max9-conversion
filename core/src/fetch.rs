@@ -36,10 +36,14 @@ impl Origin {
     }
 
     pub fn index(&self) -> Result<Index> {
-        let text = match self {
-            Origin::Folder(d) => std::fs::read_to_string(d.join("index.json")).context("The release folder has no readable index.json")?,
+        Index::parse(&self.text("index.json")?)
+    }
+
+    pub fn text(&self, name: &str) -> Result<String> {
+        Ok(match self {
+            Origin::Folder(d) => std::fs::read_to_string(d.join(name)).with_context(|| format!("The release folder has no readable {name}"))?,
             Origin::Web(u) => {
-                let r = agent().get(&format!("{u}/index.json")).call().map_err(|e| match e {
+                let r = agent().get(&format!("{u}/{name}")).call().map_err(|e| match e {
                     ureq::Error::Status(404, _) => anyhow!("No release of the conversion has been published yet."),
                     ureq::Error::Status(c, _) => anyhow!("GitHub answered with error {c}. Try again in a few minutes."),
                     _ => anyhow!("Couldn't reach GitHub. Check your internet connection, then try again."),
@@ -48,8 +52,7 @@ impl Origin {
                 r.into_reader().take(64 << 20).read_to_string(&mut s)?;
                 s
             }
-        };
-        Index::parse(&text)
+        })
     }
 
     /// A checked data file on disk. `on` receives bytes as they arrive.

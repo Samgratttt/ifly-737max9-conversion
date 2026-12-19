@@ -1,10 +1,31 @@
 //! The installer without its window, for tests: max9cli status | install <all|id...> | uninstall
+//! max9cli stamp <installer.exe> <version> <release folder>      adds the installer and installer.json to a release
+//! max9cli renew <installer.exe> <its version>                   updates that installer from the release
 use anyhow::Result;
-use max9core::{env::Env, fetch::Origin, install};
+use max9core::{env::Env, fetch::Origin, install, renew};
 use std::sync::atomic::{AtomicBool, Ordering};
 
 fn main() -> Result<()> {
     let a: Vec<String> = std::env::args().skip(1).collect();
+    match a.iter().map(String::as_str).collect::<Vec<_>>()[..] {
+        ["stamp", exe, version, out] => {
+            let (data, name, out) = (std::fs::read(exe)?, "737-MAX-9-Installer.exe", std::path::Path::new(out));
+            let asset = max9core::bundle::Asset { name: name.into(), size: data.len() as u64, hash: max9core::bundle::hash(&data) };
+            std::fs::write(out.join(name), &data)?;
+            std::fs::write(out.join(renew::FILE), serde_json::to_string(&renew::Newest { version: version.into(), asset })?)?;
+            return Ok(());
+        }
+        ["renew", exe, version] => {
+            let (o, exe) = (Origin::detect(), std::path::Path::new(exe));
+            match renew::check(&o, version) {
+                Some(n) => println!("{} from {}", n.version, renew::install(&o, &n, exe, &exe.with_file_name("cache"))?.display()),
+                None => println!("nothing newer"),
+            }
+            renew::tidy(exe);
+            return Ok(());
+        }
+        _ => {}
+    }
     let e = Env::detect()?;
     let stop = AtomicBool::new(false);
     let stop_at: f64 = std::env::var("MAX9_STOP_AT").ok().and_then(|s| s.parse().ok()).unwrap_or(9.0); // tests of Cancel
