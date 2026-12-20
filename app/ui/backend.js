@@ -15,7 +15,7 @@ const api = window.__TAURI__ ? (() => {
   let state = q.get('state') || 'absent', stop = false, manual = q.has('manual');
   return {
     newer: async () => { await pause(500); return q.has('renew') ? 14e6 : null; }, resume: async () => (q.get('go') || '').split(',').filter(Boolean),
-    corner: async () => q.has('corner') ? { version: '1.1.6', slab: { x: innerWidth - 420, y: innerHeight - 136, w: 400, h: 116 }, app: { x: 90, y: 40, w: innerWidth - 180, h: innerHeight - 80 } } : null,
+    corner: async () => q.has('corner') ? { version: '1.1.7', slab: { x: innerWidth - 420, y: innerHeight - 136, w: 400, h: 116 }, app: { x: 90, y: 40, w: innerWidth - 180, h: innerHeight - 80 } } : null,
     cornerShow: async () => {}, cornerOpen: async () => {}, cornerFill: async () => {}, cornerDone: async () => {}, cornerClose() { document.title = 'closed'; },
     async renew(then) {
       for (let i = 0; i <= 40; i++) { on.progress?.({ phase: 'download', fraction: i / 40, component: 'installer', label: '', bytes: i * 35e4, total: 14e6 }); await pause(+q.get('step') || 60); }

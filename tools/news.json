@@ -1,4 +1,5 @@
 [
+  {"version": "1.1.7", "title": "SimBrief", "text": "MAX 9 flight plans now load in the tablet without a warning, also in a browser or on a second screen.", "show": "Plan"},
   {"version": "1.1.6", "title": "New opening", "text": "The logo is new, and a MAX 9 cuts it in two when the installer opens.", "show": "Logo"},
   {"version": "1.1.6", "title": "Lights on", "text": "The lighting has its own light bulb. It switches on and off with the toggle, and lights up the screen while it installs.", "show": "Bulb"},
   {"version": "1.1.5", "title": "One click", "text": "When an update is out, it says so at the top. Click it and everything is updated in one go.", "show": "1"},
