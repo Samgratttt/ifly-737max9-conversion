@@ -93,5 +93,5 @@
         return Math.round(Math.min(M.MTOW_KG, Math.max(C.minKg, lb / LB_PER_KG)));
     };
 
-    if (typeof module !== 'undefined' && module.exports) module.exports = M; else globalThis.M9TO = M;
+    if (typeof module !== 'undefined' && module.exports) module.exports = M; else window.M9TO = M;
 })();

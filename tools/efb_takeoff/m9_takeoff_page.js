@@ -1,8 +1,8 @@
 /* MAX 9 takeoff page glue (browser only): when iFly says a weight is too heavy, finds the heaviest it accepts and any
    flap setting that works; otherwise adds SimBrief and the Boeing runway check to iFly's own result table.
-   Needs M9TO (m9_takeoff.js) and M9TO_ACAP. */
+   Needs window.M9TO (m9_takeoff.js) and window.M9TO_ACAP. No globalThis: the sim's tablet browser lacks it. */
 (function () {
-    const M = globalThis.M9TO;
+    const M = window.M9TO;
     if (!M) return;
     const sleep = ms => new Promise(r => setTimeout(r, ms));
     const WAIT_MS = 160, POLL_MS = 40, GIVE_UP_MS = 1500, SB_KEEP_MS = 60000;
@@ -92,7 +92,7 @@
         let res = Object.assign({}, t);
         const val = sel => { const e = document.querySelector(sel); return e ? String(e.value || '').trim() : ''; };
         const sbRwy = M.tlrRunway(await simbriefOfp(), val('#icao'), val('#runway-id'));
-        const acapKg = v && v[1] > 0 ? M.acapMaxKg(globalThis.M9TO_ACAP, v[0], v[5], v[1]) : null;
+        const acapKg = v && v[1] > 0 ? M.acapMaxKg(window.M9TO_ACAP, v[0], v[5], v[1]) : null;
         const cfg = v ? { flaps: v[9], rating: v[7], atm: v[8] > 0 || v[15] === 2 } : null;
         const c = M.choose({ ifly: res, sb: v ? sbRwy : null, weightKg: v ? v[13] : 0, oatC: v ? v[5] : 15, acapKg, cfg });
         res = Object.assign(res, { v1: c.v1, vr: c.vr, v2: c.v2 });
