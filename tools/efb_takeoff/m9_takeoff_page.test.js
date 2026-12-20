@@ -1,8 +1,8 @@
 // The page glue with a fake tablet page and a fake iFly calculation (no browser, no sim).
 const t = require('node:test'), a = require('node:assert'), fs = require('node:fs'), path = require('node:path'), vm = require('node:vm');
 
-function setup({ refuseAbove = 1e9, simbrief = null, units = 'kg' } = {}) {
-    const lines = [], shown = [], popups = [], sent = [];
+function setup({ refuseAbove = 1e9, simbrief = null, units = 'kg', accept = null } = {}) {
+    const lines = [], shown = [], popups = [], sent = [], flapsSent = [];
     const area = { appendChild: box => box.children.forEach(r => lines.push(r.textContent)) };
     const fields = { '#icao': { value: 'CYUL' }, '#runway-id': { value: '06R' } };
     const listener = { currentPerfData: { takeoff: {} } };
@@ -29,32 +29,44 @@ function setup({ refuseAbove = 1e9, simbrief = null, units = 'kg' } = {}) {
         showCalculationErrorPopup: (code, msg) => popups.push([code, msg]),
         displayTakeoffResults: r => shown.push(r),
         calculator: { sendCommand: async c => {
-            sent.push(c.values[13]);
-            const w = c.values[13], ok = w <= refuseAbove;
+            sent.push(c.values[13]); flapsSent.push(c.values[9]);
+            const w = c.values[13], ok = accept ? accept(c.values) : w <= refuseAbove;
             setTimeout(() => { listener.currentPerfData.takeoff = ok ? { lastError: 0, v1: 140, vr: 142, v2: 148, n1: 97.2 } : { lastError: 25, lastErrorMessage: 'x' }; }, 20);
             return true;
         } },
     };
     const done = () => new Promise(r => { const k = setInterval(() => { if (shown.length || popups.length) { clearInterval(k); r(); } }, 20); });
-    return { M: ctx.M9TO, page, lines, shown, popups, sent, done };
+    return { M: ctx.M9TO, page, lines, shown, popups, sent, flapsSent, done };
 }
 
-t.test('refused weight is retried lighter and scaled up', async () => {
-    const s = setup({ refuseAbove: 72266 });
+t.test('too heavy shows the most weight iFly accepts', async () => {
+    const s = setup({ refuseAbove: 76400 });
     a.ok(s.M.page.handle(s.page, { lastError: 25, lastErrorMessage: 'x' }));
     await s.done();
-    a.deepStrictEqual(s.sent, [76266, 72266]);
-    a.deepStrictEqual([s.shown[0].v1, s.shown[0].vr, s.shown[0].v2, s.shown[0].n1], [148, 150, 156, 97.2]);
-    a.ok(s.lines.includes('Speeds: iFly, adjusted to weight'));
+    a.strictEqual(s.shown.length, 0);
+    a.strictEqual(s.popups.length, 1); a.strictEqual(s.popups[0][0], 25);
+    const m = s.popups[0][1].match(/^Too heavy for this runway today\. Most you can take with flaps 25: ([\d,]+) kg\./);
+    a.ok(m, s.popups[0][1]);
+    const kg = Number(m[1].replace(/,/g, ''));
+    a.ok(kg <= 76400 && kg >= 76100, String(kg));
+    a.ok(s.popups[0][1].includes('No other flap setting works at this weight'), s.popups[0][1]);
+    a.ok(s.sent.length <= 14 && s.sent.every(w => w <= 80266), JSON.stringify(s.sent));
 });
 
-t.test('every retry refused shows the original error', async () => {
+t.test('a flap setting that works at this weight is named', async () => {
+    const s = setup({ accept: v => v[9] === 5 || v[13] <= 70000 });
+    s.M.page.handle(s.page, { lastError: 25, lastErrorMessage: 'x' });
+    await s.done();
+    a.ok(s.popups[0][1].includes('Flaps 5 works at 80,266 kg.'), s.popups[0][1]);
+    a.ok(s.flapsSent.every(f => [1, 5, 10, 15, 25].includes(f)));
+});
+
+t.test('nothing accepted shows the original error', async () => {
     const s = setup({ refuseAbove: 0 });
     s.M.page.handle(s.page, { lastError: 25, lastErrorMessage: 'orig' });
     await s.done();
     a.deepStrictEqual(s.popups, [[25, 'orig']]);
     a.strictEqual(s.shown.length, 0);
-    a.ok(s.sent.length >= 6 && s.sent.every(w => w > 50000));
 });
 
 t.test('accepted weight is shown as iFly gives it', async () => {
@@ -78,25 +90,12 @@ t.test('too heavy for the runway says the limit', async () => {
     s.page._m9cmd.values[1] = 1800;   // 1,800 m at 32 °C
     s.M.page.handle(s.page, { lastError: 0, v1: 150, vr: 152, v2: 158, n1: 98 });
     await s.done();
-    a.ok(s.lines.some(l => /^Too heavy for this runway\. Max takeoff weight today: \d+00 kg$/.test(l)), s.lines.join('|'));
+    a.ok(s.lines.some(l => /^Too heavy for this runway\. Max takeoff weight today: [\d,]+00 kg$/.test(l)), s.lines.join('|'));
 });
 
 t.test('other errors stay with iFly', () => {
     const s = setup();
     a.strictEqual(s.M.page.handle(s.page, { lastError: 27 }), false);
-});
-
-t.test('assumed temperature is not carried to a heavier weight', async () => {
-    const s = setup({ refuseAbove: 72266 });
-    const sent = [];
-    const send = s.page.calculator.sendCommand;
-    s.page.calculator.sendCommand = async c => { sent.push([c.values[8], c.values[15]]); return send(c); };
-    s.page._m9cmd.values[8] = 45; s.page._m9cmd.values[15] = 2;
-    s.M.page.handle(s.page, { lastError: 25, lastErrorMessage: 'x' });
-    await s.done();
-    a.ok(sent.every(([atm, mode]) => atm === 0 && mode === 0), JSON.stringify(sent));
-    a.strictEqual(s.shown[0].takeoffATM, 0);
-    a.ok(s.lines.includes('No assumed temperature at this weight: use full thrust'), s.lines.join('|'));
 });
 
 t.test('too light (code 26) is not retried', async () => {

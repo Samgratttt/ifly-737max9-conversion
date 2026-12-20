@@ -2,7 +2,6 @@ const t = require('node:test'), a = require('node:assert'), M = require('./m9_ta
 t.test('same weight is unchanged', () => a.deepStrictEqual(M.scaleSpeeds({v1:140,vr:142,v2:148},70000,70000),{v1:140,vr:142,v2:148}));
 t.test('heavier raises by sqrt', () => a.deepStrictEqual(M.scaleSpeeds({v1:140,vr:142,v2:148},64000,80266),{v1:157,vr:159,v2:166}));
 t.test('v1 never above vr', () => { const s = M.scaleSpeeds({v1:150,vr:149,v2:155},60000,85000); a.ok(s.v1 <= s.vr); });
-t.test('retry weights', () => { a.deepStrictEqual(M.retryWeights(80266).slice(0,3),[76266,72266,68266]); a.ok(M.retryWeights(80266).every(w => w > 50000)); a.deepStrictEqual(M.retryWeights(54000),[]); });
 t.test('refusal codes', () => { a.ok(M.isRefusal(25)); a.ok(M.isRefusal(26)); a.ok(!M.isRefusal(27)); a.ok(!M.isRefusal(0)); });
 const kg = require('./fixtures/ofp_kg.json'), lb = require('./fixtures/ofp_lbs.json');
 t.test('reads runway', () => a.deepStrictEqual(M.tlrRunway(kg,'CYUL','06R'),{v1:145,vr:145,v2:151,maxKg:78268,plannedKg:66360,tempC:-2,flaps:5,rating:2,assumed:true}));
@@ -10,11 +9,11 @@ t.test('runway spelling', () => a.ok(M.tlrRunway(kg,'cyul','6r')));
 t.test('other airport', () => a.strictEqual(M.tlrRunway(kg,'KLAX','06R'),null));
 t.test('lbs converted', () => a.ok(Math.abs(M.tlrRunway(lb,'CYUL','06R').plannedKg - 66360) <= 1));
 t.test('no tlr', () => { a.strictEqual(M.tlrRunway({},'CYUL','06R'),null); a.strictEqual(M.tlrRunway(null,'CYUL','06R'),null); });
-t.test('simbrief used when close', () => { const r = M.choose({ifly:{v1:140,vr:141,v2:147,n1:97.1},iflyScaled:false,sb:M.tlrRunway(kg,'CYUL','06R'),weightKg:67000,oatC:2});
+t.test('simbrief used when close', () => { const r = M.choose({ifly:{v1:140,vr:141,v2:147,n1:97.1},sb:M.tlrRunway(kg,'CYUL','06R'),weightKg:67000,oatC:2});
   a.strictEqual(r.source,'SimBrief'); a.strictEqual(r.n1,97.1); a.strictEqual(r.maxKg,78268); });
-t.test('too far from plan', () => a.strictEqual(M.choose({ifly:{v1:140,vr:141,v2:147,n1:97},iflyScaled:true,sb:M.tlrRunway(kg,'CYUL','06R'),weightKg:70000,oatC:2}).source,'iFly, adjusted to weight'));
-t.test('no plan', () => { const r = M.choose({ifly:{v1:140,vr:141,v2:147,n1:97},iflyScaled:false,sb:null,weightKg:70000,oatC:2}); a.strictEqual(r.source,'iFly'); a.strictEqual(r.maxKg,null); a.deepStrictEqual([r.v1,r.vr,r.v2],[140,141,147]); });
-t.test('differ flag', () => a.ok(M.choose({ifly:{v1:130,vr:131,v2:137,n1:97},iflyScaled:false,sb:M.tlrRunway(kg,'CYUL','06R'),weightKg:66360,oatC:-2}).differ));
+t.test('too far from plan', () => a.strictEqual(M.choose({ifly:{v1:140,vr:141,v2:147,n1:97},sb:M.tlrRunway(kg,'CYUL','06R'),weightKg:70000,oatC:2}).source,'iFly'));
+t.test('no plan', () => { const r = M.choose({ifly:{v1:140,vr:141,v2:147,n1:97},sb:null,weightKg:70000,oatC:2}); a.strictEqual(r.source,'iFly'); a.strictEqual(r.maxKg,null); a.deepStrictEqual([r.v1,r.vr,r.v2],[140,141,147]); });
+t.test('differ flag', () => a.ok(M.choose({ifly:{v1:130,vr:131,v2:137,n1:97},sb:M.tlrRunway(kg,'CYUL','06R'),weightKg:66360,oatC:-2}).differ));
 const C = require('./acap_max9.json');
 t.test('mtow needs a long runway at sea level ISA', () => { const w = M.acapMaxKg(C,0,15,4000); a.strictEqual(w, M.MTOW_KG); });
 t.test('monotonic in runway', () => a.ok(M.acapMaxKg(C,0,15,2200) < M.acapMaxKg(C,0,15,2800)));
@@ -23,18 +22,24 @@ t.test('higher is lower', () => a.ok(M.acapMaxKg(C,5000,15,2600) < M.acapMaxKg(C
 t.test('matches chart point', () => { const p = C.check; a.ok(Math.abs(M.acapMaxKg(C,p.elevFt,p.oatC,p.runwayM) - p.kg) <= 500); });
 t.test('sea level MTOW needs about 8,550 ft', () => { a.ok(M.acapMaxKg(C,0,15,8450*0.3048) < M.MTOW_KG); a.strictEqual(M.acapMaxKg(C,0,15,8700*0.3048), M.MTOW_KG); });
 t.test('hotter than the hottest chart uses the hottest', () => a.strictEqual(M.acapMaxKg(C,0,60,2600), M.acapMaxKg(C,0,50,2600)));
-t.test('acap limit used without simbrief', () => a.strictEqual(M.choose({ifly:{v1:140,vr:141,v2:147,n1:97},iflyScaled:false,sb:null,weightKg:70000,oatC:2,acapKg:81000}).maxKg,81000));
+t.test('acap limit used without simbrief', () => a.strictEqual(M.choose({ifly:{v1:140,vr:141,v2:147,n1:97},sb:null,weightKg:70000,oatC:2,acapKg:81000}).maxKg,81000));
 t.test('runway written with RW in front', () => { a.ok(M.tlrRunway(kg,'CYUL','RW06R')); a.ok(M.tlrRunway(kg,'CYUL','RWY 06R')); });
 t.test('simbrief only for the same flaps and thrust', () => {
     const sb = M.tlrRunway(kg,'CYUL','06R');
     a.deepStrictEqual([sb.flaps, sb.rating, sb.assumed], [5, 2, true]);
-    const base = {ifly:{v1:140,vr:141,v2:147,n1:97},iflyScaled:false,sb,weightKg:67000,oatC:2};
+    const base = {ifly:{v1:140,vr:141,v2:147,n1:97},sb,weightKg:67000,oatC:2};
     a.strictEqual(M.choose({...base, cfg:{flaps:5, rating:2, atm:true}}).source, 'SimBrief');
     a.strictEqual(M.choose({...base, cfg:{flaps:25, rating:2, atm:true}}).source, 'iFly');
     a.strictEqual(M.choose({...base, cfg:{flaps:5, rating:0, atm:true}}).source, 'iFly');
     a.strictEqual(M.choose({...base, cfg:{flaps:5, rating:2, atm:false}}).source, 'iFly');
 });
-t.test('retry only when a lighter weight can help', () => {
-    a.ok(M.shouldRetry(25, 80266)); a.ok(M.shouldRetry(26, 80266));
-    a.ok(!M.shouldRetry(26, 45000)); a.ok(!M.shouldRetry(27, 80266)); a.ok(!M.shouldRetry(25, 54000));
+t.test('heavy refusal only', () => {
+    a.ok(M.isHeavyRefusal(25, 80266)); a.ok(M.isHeavyRefusal(26, 80266));
+    a.ok(!M.isHeavyRefusal(26, 45000)); a.ok(!M.isHeavyRefusal(27, 80266)); a.ok(!M.isHeavyRefusal(25, 44000));
 });
+t.test('finds the heaviest accepted weight in few tries', async () => {
+    const tried = [];
+    const kg = await M.findMaxKg(async w => { tried.push(w); return w <= 76400; }, 80266);
+    a.ok(kg <= 76400 && kg >= 76100, String(kg)); a.strictEqual(kg % 100, 0); a.ok(tried.length <= 9, String(tried.length));
+});
+t.test('nothing accepted gives null', async () => a.strictEqual(await M.findMaxKg(async () => false, 80266), null));
