@@ -50,5 +50,33 @@
         return { v1: use.v1, vr: use.vr, v2: use.v2, n1: ifly.n1, source, differ, maxKg };
     };
 
+    const lerp = (a, b, t) => a + (b - a) * t;
+    function bracket(list, v) {   // index i and fraction t so that v sits between list[i] and list[i+1], clamped to the ends
+        if (v <= list[0]) return [0, 0];
+        for (let i = 0; i < list.length - 1; i++) if (v <= list[i + 1]) return [i, (v - list[i]) / (list[i + 1] - list[i])];
+        return [list.length - 2, 1];
+    }
+    function curveLb(chart, lens, alt, ft) {   // heaviest weight one chart curve allows on a runway of ft
+        const k = String(alt);
+        if (ft >= chart.tipFt[k]) return chart.tipLb[k];
+        const lb = chart.lb[k];
+        let first = lb.findIndex(v => v !== null);
+        if (ft <= lens[first]) return lb[first];
+        const [i, t] = bracket(lens, ft);
+        const a = lb[i] === null ? lb[first] : lb[i], b = lb[i + 1] === null ? chart.tipLb[k] : lb[i + 1];
+        return Math.min(lerp(a, b, t), chart.tipLb[k]);
+    }
+    function chartLb(chart, C, elevFt, ft) {
+        const [i, t] = bracket(C.alts, elevFt);
+        return lerp(curveLb(chart, C.lengthsFt, C.alts[i], ft), curveLb(chart, C.lengthsFt, C.alts[i + 1], ft), t);
+    }
+    /** Boeing ACAP: heaviest takeoff weight (kg) for a dry runway of runwayM at this elevation and temperature. */
+    M.acapMaxKg = function (C, elevFt, oatC, runwayM) {
+        const ft = runwayM / 0.3048, dev = oatC - (15 - 1.98 * elevFt / 1000);
+        const devs = C.charts.map(c => c.isaDev), [i, t] = bracket(devs, dev);
+        const lb = lerp(chartLb(C.charts[i], C, elevFt, ft), chartLb(C.charts[i + 1], C, elevFt, ft), t);
+        return Math.round(Math.min(M.MTOW_KG, Math.max(C.minKg, lb / LB_PER_KG)));
+    };
+
     if (typeof module !== 'undefined' && module.exports) module.exports = M; else globalThis.M9TO = M;
 })();

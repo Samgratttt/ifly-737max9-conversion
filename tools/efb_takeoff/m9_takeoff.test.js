@@ -15,3 +15,12 @@ t.test('simbrief used when close', () => { const r = M.choose({ifly:{v1:140,vr:1
 t.test('too far from plan', () => a.strictEqual(M.choose({ifly:{v1:140,vr:141,v2:147,n1:97},iflyScaled:true,sb:M.tlrRunway(kg,'CYUL','06R'),weightKg:70000,oatC:2}).source,'iFly, adjusted to weight'));
 t.test('no plan', () => { const r = M.choose({ifly:{v1:140,vr:141,v2:147,n1:97},iflyScaled:false,sb:null,weightKg:70000,oatC:2}); a.strictEqual(r.source,'iFly'); a.strictEqual(r.maxKg,null); a.deepStrictEqual([r.v1,r.vr,r.v2],[140,141,147]); });
 t.test('differ flag', () => a.ok(M.choose({ifly:{v1:130,vr:131,v2:137,n1:97},iflyScaled:false,sb:M.tlrRunway(kg,'CYUL','06R'),weightKg:66360,oatC:-2}).differ));
+const C = require('./acap_max9.json');
+t.test('mtow needs a long runway at sea level ISA', () => { const w = M.acapMaxKg(C,0,15,4000); a.strictEqual(w, M.MTOW_KG); });
+t.test('monotonic in runway', () => a.ok(M.acapMaxKg(C,0,15,2200) < M.acapMaxKg(C,0,15,2800)));
+t.test('hotter is lower', () => a.ok(M.acapMaxKg(C,0,40,2600) < M.acapMaxKg(C,0,15,2600)));
+t.test('higher is lower', () => a.ok(M.acapMaxKg(C,5000,15,2600) < M.acapMaxKg(C,0,15,2600)));
+t.test('matches chart point', () => { const p = C.check; a.ok(Math.abs(M.acapMaxKg(C,p.elevFt,p.oatC,p.runwayM) - p.kg) <= 500); });
+t.test('sea level MTOW needs about 8,550 ft', () => { a.ok(M.acapMaxKg(C,0,15,8450*0.3048) < M.MTOW_KG); a.strictEqual(M.acapMaxKg(C,0,15,8700*0.3048), M.MTOW_KG); });
+t.test('hotter than the hottest chart uses the hottest', () => a.strictEqual(M.acapMaxKg(C,0,60,2600), M.acapMaxKg(C,0,50,2600)));
+t.test('acap limit used without simbrief', () => a.strictEqual(M.choose({ifly:{v1:140,vr:141,v2:147,n1:97},iflyScaled:false,sb:null,weightKg:70000,oatC:2,acapKg:81000}).maxKg,81000));
