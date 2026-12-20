@@ -242,7 +242,7 @@ async function summary() {
   else if (add.length && need > data.free) { label = 'Not enough space'; go.disabled = true; text = `<b>${gb(need)} needed</b>\n${gb(data.free)} free`; }
   else if (!add.length && !gone.length && !starts()) {
     label = 'Fix startup'; go.dataset.act = 'startup'; go.disabled = simOpen; const s = data.startup;
-    text = `<b>${!s.plugin && !s.tablet ? 'iFly’s plugin and the tablet don’t' : s.plugin ? 'The tablet doesn’t' : 'iFly’s plugin doesn’t'} start by ${!s.plugin && !s.tablet ? 'themselves' : 'itself'}</b>\n${simOpen ? 'Close the simulator to fix it' : 'They should open with the simulator'}`;
+    text = `<b>${!s.plugin && !s.tablet ? 'iFly’s plugin and the tablet don’t' : s.plugin ? 'The tablet doesn’t' : 'iFly’s plugin doesn’t'} start by ${!s.plugin && !s.tablet ? 'themselves' : 'itself'}</b>\n${simOpen ? 'Close the simulator to fix it' : (!s.plugin && !s.tablet ? 'They' : 'It') + ' should open with the simulator'}`;
   }
   else if (!add.length && !gone.length) { label = simOpen ? 'Up to date' : 'Start simulator'; go.dataset.act = 'fly'; go.disabled = simOpen; text = `<b>Version ${esc(data.version)}</b>\nPlugin and tablet start with the simulator`; }
   else {
