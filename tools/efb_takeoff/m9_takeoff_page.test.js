@@ -85,3 +85,24 @@ t.test('other errors stay with iFly', () => {
     const s = setup();
     a.strictEqual(s.M.page.handle(s.page, { lastError: 27 }), false);
 });
+
+t.test('assumed temperature is not carried to a heavier weight', async () => {
+    const s = setup({ refuseAbove: 72266 });
+    const sent = [];
+    const send = s.page.calculator.sendCommand;
+    s.page.calculator.sendCommand = async c => { sent.push([c.values[8], c.values[15]]); return send(c); };
+    s.page._m9cmd.values[8] = 45; s.page._m9cmd.values[15] = 2;
+    s.M.page.handle(s.page, { lastError: 25, lastErrorMessage: 'x' });
+    await s.done();
+    a.ok(sent.every(([atm, mode]) => atm === 0 && mode === 0), JSON.stringify(sent));
+    a.strictEqual(s.shown[0].takeoffATM, 0);
+    a.ok(s.lines.includes('No assumed temperature at this weight: use full thrust'), s.lines.join('|'));
+});
+
+t.test('too light (code 26) is not retried', async () => {
+    const s = setup();
+    s.page._m9cmd.values[13] = 45000;
+    s.M.page.handle(s.page, { lastError: 26, lastErrorMessage: 'light' });
+    await s.done();
+    a.deepStrictEqual(s.sent, []); a.deepStrictEqual(s.popups, [[26, 'light']]);
+});

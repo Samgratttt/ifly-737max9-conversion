@@ -5,7 +5,7 @@ t.test('v1 never above vr', () => { const s = M.scaleSpeeds({v1:150,vr:149,v2:15
 t.test('retry weights', () => { a.deepStrictEqual(M.retryWeights(80266).slice(0,3),[76266,72266,68266]); a.ok(M.retryWeights(80266).every(w => w > 50000)); a.deepStrictEqual(M.retryWeights(54000),[]); });
 t.test('refusal codes', () => { a.ok(M.isRefusal(25)); a.ok(M.isRefusal(26)); a.ok(!M.isRefusal(27)); a.ok(!M.isRefusal(0)); });
 const kg = require('./fixtures/ofp_kg.json'), lb = require('./fixtures/ofp_lbs.json');
-t.test('reads runway', () => a.deepStrictEqual(M.tlrRunway(kg,'CYUL','06R'),{v1:145,vr:145,v2:151,maxKg:78268,plannedKg:66360,tempC:-2}));
+t.test('reads runway', () => a.deepStrictEqual(M.tlrRunway(kg,'CYUL','06R'),{v1:145,vr:145,v2:151,maxKg:78268,plannedKg:66360,tempC:-2,flaps:5,rating:2,assumed:true}));
 t.test('runway spelling', () => a.ok(M.tlrRunway(kg,'cyul','6r')));
 t.test('other airport', () => a.strictEqual(M.tlrRunway(kg,'KLAX','06R'),null));
 t.test('lbs converted', () => a.ok(Math.abs(M.tlrRunway(lb,'CYUL','06R').plannedKg - 66360) <= 1));
@@ -24,3 +24,17 @@ t.test('matches chart point', () => { const p = C.check; a.ok(Math.abs(M.acapMax
 t.test('sea level MTOW needs about 8,550 ft', () => { a.ok(M.acapMaxKg(C,0,15,8450*0.3048) < M.MTOW_KG); a.strictEqual(M.acapMaxKg(C,0,15,8700*0.3048), M.MTOW_KG); });
 t.test('hotter than the hottest chart uses the hottest', () => a.strictEqual(M.acapMaxKg(C,0,60,2600), M.acapMaxKg(C,0,50,2600)));
 t.test('acap limit used without simbrief', () => a.strictEqual(M.choose({ifly:{v1:140,vr:141,v2:147,n1:97},iflyScaled:false,sb:null,weightKg:70000,oatC:2,acapKg:81000}).maxKg,81000));
+t.test('runway written with RW in front', () => { a.ok(M.tlrRunway(kg,'CYUL','RW06R')); a.ok(M.tlrRunway(kg,'CYUL','RWY 06R')); });
+t.test('simbrief only for the same flaps and thrust', () => {
+    const sb = M.tlrRunway(kg,'CYUL','06R');
+    a.deepStrictEqual([sb.flaps, sb.rating, sb.assumed], [5, 2, true]);
+    const base = {ifly:{v1:140,vr:141,v2:147,n1:97},iflyScaled:false,sb,weightKg:67000,oatC:2};
+    a.strictEqual(M.choose({...base, cfg:{flaps:5, rating:2, atm:true}}).source, 'SimBrief');
+    a.strictEqual(M.choose({...base, cfg:{flaps:25, rating:2, atm:true}}).source, 'iFly');
+    a.strictEqual(M.choose({...base, cfg:{flaps:5, rating:0, atm:true}}).source, 'iFly');
+    a.strictEqual(M.choose({...base, cfg:{flaps:5, rating:2, atm:false}}).source, 'iFly');
+});
+t.test('retry only when a lighter weight can help', () => {
+    a.ok(M.shouldRetry(25, 80266)); a.ok(M.shouldRetry(26, 80266));
+    a.ok(!M.shouldRetry(26, 45000)); a.ok(!M.shouldRetry(27, 80266)); a.ok(!M.shouldRetry(25, 54000));
+});

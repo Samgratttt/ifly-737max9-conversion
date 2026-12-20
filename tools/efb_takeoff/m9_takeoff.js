@@ -5,6 +5,8 @@
     const MIN_RETRY_KG = 50000, STEP_KG = 4000;
 
     M.isRefusal = code => code === 25 || code === 26;
+    /** 25 (no N1) at any weight, 26 (no V-speeds) only when heavy: iFly says "increase weight" for a light one. */
+    M.shouldRetry = (code, kg) => M.isRefusal(code) && (code === 25 || kg > 65000) && M.retryWeights(kg).length > 0;
 
     M.scaleSpeeds = function (s, fromKg, toKg) {
         const f = Math.sqrt(toKg / fromKg);
@@ -20,7 +22,7 @@
 
     const LB_PER_KG = 2.20462, SB_WEIGHT_KG = 3000, SB_TEMP_C = 10, DIFFER_KT = 5;
     const num = v => (v === undefined || v === null || typeof v === 'object' || v === '') ? NaN : Number(v);
-    const rwyKey = r => String(r || '').trim().toUpperCase().replace(/^0+(?=\d)/, '');
+    const rwyKey = r => String(r || '').trim().toUpperCase().replace(/^RWY?\s*/, '').replace(/^0+(?=\d)/, '');
 
     /** Takeoff data of one runway from a SimBrief OFP (json=v2), weights in kg; null when it doesn't apply. */
     M.tlrRunway = function (ofp, icao, rwy) {
@@ -34,12 +36,20 @@
         if (!r) return null;
         const k = String(ofp.params && ofp.params.units || '').toLowerCase().startsWith('lb') ? 1 / LB_PER_KG : 1;
         const out = { v1: num(r.speeds_v1), vr: num(r.speeds_vr), v2: num(r.speeds_v2),
-            maxKg: Math.round(num(r.max_weight) * k), plannedKg: Math.round(num(c.planned_weight) * k), tempC: num(c.temperature) };
-        return Object.values(out).every(Number.isFinite) ? out : null;
+            maxKg: Math.round(num(r.max_weight) * k), plannedKg: Math.round(num(c.planned_weight) * k), tempC: num(c.temperature),
+            flaps: num(r.flap_setting) };
+        if (!Object.values(out).every(Number.isFinite)) return null;
+        const th = String(r.thrust_setting || '').toUpperCase();   // e.g. TO, TO1, TO-2, D-TO2
+        const m = th.match(/TO-?([12])?$/);
+        out.rating = m && m[1] ? Number(m[1]) : 0;
+        out.assumed = th.startsWith('D-');
+        return out;
     };
 
     /** Picks the speeds to show. N1 always from iFly. */
-    M.choose = function ({ ifly, iflyScaled, sb, weightKg, oatC, acapKg = null }) {
+    M.choose = function ({ ifly, iflyScaled, sb, weightKg, oatC, acapKg = null, cfg = null }) {
+        // SimBrief's speeds only fit the same flaps and thrust (rating, assumed temperature or not)
+        if (sb && cfg && (cfg.flaps !== sb.flaps || cfg.rating !== sb.rating || !!cfg.atm !== sb.assumed)) sb = null;
         const own = { v1: ifly.v1, vr: ifly.vr, v2: ifly.v2 };
         let use = own, source = iflyScaled ? 'iFly, adjusted to weight' : 'iFly', differ = false, maxKg = acapKg;
         if (sb && Math.abs(weightKg - sb.plannedKg) <= SB_WEIGHT_KG && Math.abs(oatC - sb.tempC) <= SB_TEMP_C) {

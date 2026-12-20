@@ -38,6 +38,7 @@
         for (const w of M.retryWeights(cmd.values[13])) {
             const c = Object.assign({}, cmd, { values: cmd.values.slice() });
             c.values[13] = w;
+            c.values[8] = 0; c.values[15] = 0;   // full rated thrust: an assumed temperature for a lighter weight is too hot for the real one
             L.currentPerfData.takeoff.lastError = undefined;
             if (!(await page.calculator.sendCommand(c))) return null;
             const t = await newResult(L);
@@ -74,20 +75,22 @@
         const v = cmd && cmd.type === 'JS2WASM_PERF_TAKEOFF' ? cmd.values : null;
         let res = Object.assign({}, t), scaled = false;
         if (M.isRefusal(t.lastError)) {
-            const got = v ? await retry(page, cmd) : null;
+            const got = v && M.shouldRetry(t.lastError, v[13]) ? await retry(page, cmd) : null;
             if (!got) { page.showCalculationErrorPopup(t.lastError, t.lastErrorMessage || 'Calculation failed'); return; }
             const s = M.scaleSpeeds(got.t, got.w, v[13]);
-            res = Object.assign({}, got.t, s, { lastError: 0 });
+            res = Object.assign({}, got.t, s, { lastError: 0, takeoffATM: 0 });
             scaled = true;
             window.perfResultListener.currentPerfData.takeoff = Object.assign(window.perfResultListener.currentPerfData.takeoff, res);
         }
         const val = sel => { const e = document.querySelector(sel); return e ? String(e.value || '').trim() : ''; };
         const sbRwy = M.tlrRunway(await simbriefOfp(), val('#icao'), val('#runway-id'));
         const acapKg = v && v[1] > 0 ? M.acapMaxKg(globalThis.M9TO_ACAP, v[0], v[5], v[1]) : null;
-        const c = M.choose({ ifly: res, iflyScaled: scaled, sb: sbRwy, weightKg: v ? v[13] : 0, oatC: v ? v[5] : 15, acapKg });
+        const cfg = v ? { flaps: v[9], rating: v[7], atm: !scaled && (v[8] > 0 || v[15] === 2) } : null;
+        const c = M.choose({ ifly: res, iflyScaled: scaled, sb: v ? sbRwy : null, weightKg: v ? v[13] : 0, oatC: v ? v[5] : 15, acapKg, cfg });
         res = Object.assign(res, { v1: c.v1, vr: c.vr, v2: c.v2 });
         page.displayTakeoffResults(res);
         const lines = ['Speeds: ' + c.source];
+        if (scaled && (v[8] || v[15] === 2)) lines.push('No assumed temperature at this weight: use full thrust');
         if (c.differ) lines.push('SimBrief and iFly differ by more than 5 kt');
         if (v && c.maxKg && v[13] > c.maxKg) lines.push('Too heavy for this runway. Max takeoff weight today: ' + weightText(page, c.maxKg));
         addLines(page, lines);
