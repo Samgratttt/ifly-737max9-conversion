@@ -85,8 +85,12 @@
         const cmd = page._m9cmd;
         const v = cmd && cmd.type === 'JS2WASM_PERF_TAKEOFF' ? cmd.values : null;
         if (M.isRefusal(t.lastError)) {
-            const msg = v && M.isHeavyRefusal(t.lastError, v[13]) ? await tooHeavy(page, cmd) : null;
-            page.showCalculationErrorPopup(t.lastError, msg || t.lastErrorMessage || 'Calculation failed');
+            const heavy = v && M.isHeavyRefusal(t.lastError, v[13]);
+            if (heavy && window.Toast && window.Toast.info) window.Toast.info('Too heavy as entered. Working out the heaviest weight that works…');
+            const msg = heavy ? await tooHeavy(page, cmd) : null;
+            // iFly's popup swaps in its own text when the description equals the text given; the description is the
+            // given text trimmed, so a trailing space keeps ours.
+            page.showCalculationErrorPopup(t.lastError, msg ? msg + ' ' : (t.lastErrorMessage || 'Calculation failed'));
             return;
         }
         let res = Object.assign({}, t);
