@@ -404,10 +404,10 @@ const pair = (a, b) => () => {
 };
 // The real aircraft, cut at the two joints: it comes apart, the new sections drop in, and it closes up.
 // Places are in pixels of the original 1919 x 1079 picture.
-const CUT = { nose: [122, 491, 367, 202], plug1: [444, 502, 103, 163], mid: [502, 322, 631, 476], plug2: [1087, 574, 88, 176], tail: [1129, 346, 656, 409] };
+const CUT = { nose: [192, 368, 274, 163], plug1: [415, 378, 101, 163], mid: [454, 290, 940, 445], plug2: [992, 476, 90, 172], tail: [1029, 236, 698, 425] };
 function pieces() {
   const d = document.createElement('div'), pc = (v, t) => (v / t * 100).toFixed(3) + '%', el = {}; d.className = 'cut';
-  d.innerHTML = '<img src="img/s-sky.webp" alt="">' + Object.entries(CUT).map(([n, [x, y, w, h]]) => `<div class="piece" data-n="${n}" style="left:${pc(x, 1919)};top:${pc(y, 1079)};width:${pc(w, 1919)};height:${pc(h, 1079)}"><img src="img/s-${n}.webp" alt=""></div>`).join('') + `<b style="left:${pc(452, 1919)};top:${pc(742, 1079)}">+1.68 m</b><b style="left:${pc(1112, 1919)};top:${pc(815, 1079)}">+1.02 m</b>`;
+  d.innerHTML = '<img src="img/s-sky.webp" alt="">' + Object.entries(CUT).map(([n, [x, y, w, h]]) => `<div class="piece" data-n="${n}" style="left:${pc(x, 1919)};top:${pc(y, 1079)};width:${pc(w, 1919)};height:${pc(h, 1079)}"><img src="img/s-${n}.webp" alt=""></div>`).join('') + `<b style="left:${pc(455, 1919)};top:${pc(268, 1079)}">+1.68 m</b><b style="left:${pc(1030, 1919)};top:${pc(690, 1079)}">+1.02 m</b>`;
   d.querySelectorAll('.piece').forEach(p => { el[p.dataset.n] = p; });
   if (calm.matches) return d;
   const to = (x, y) => `translate(${(x / 19.19).toFixed(3)}cqw,${(y / 19.19).toFixed(3)}cqw)`, away = { nose: [-60, -7], plug1: [-24, -150], plug2: [36, -150], tail: [78, 9] }, OPEN = 800, SHUT = 2600, END = 5200;
