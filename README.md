@@ -9,6 +9,7 @@ Turns your iFly 737 MAX 8 into a 737 MAX 9 in Microsoft Flight Simulator 2024.
 - **Moving engines** that sway on their mounts with bumps and touchdowns
 - **New lighting**, outside and in the cabin, fitted to the new length
 - **A 737-9 cockpit:** the FMC and tablet use MAX 9 figures, and the speed and altitude knobs push in
+- **Restart a flight without trouble:** the cockpit comes back by itself, and the iFly programs close together with the simulator
 - **Eleven liveries** redone for the longer body: United, Alaska, Icelandair, Corendon, Turkish, Aeromexico and Copa
 
 ## Install
