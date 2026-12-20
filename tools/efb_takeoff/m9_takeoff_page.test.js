@@ -3,7 +3,11 @@ const t = require('node:test'), a = require('node:assert'), fs = require('node:f
 
 function setup({ refuseAbove = 1e9, simbrief = null, units = 'kg', accept = null } = {}) {
     const lines = [], shown = [], popups = [], sent = [], flapsSent = [], notes = [];
-    const area = { appendChild: box => box.children.forEach(r => lines.push(r.textContent)) };
+    // the result card: iFly keeps it as is when the same result is drawn again, so our box can still be in it
+    const area = { boxes: [],
+        appendChild(box) { this.boxes.push(box); lines.length = 0; this.boxes.forEach(b => b.children.forEach(r => lines.push(r.textContent))); },
+        querySelector(sel) { return sel === '.m9-takeoff-source' ? this.boxes[0] || null : null; },
+        removeChild(box) { this.boxes = this.boxes.filter(b => b !== box); } };
     const fields = { '#icao': { value: 'CYUL' }, '#runway-id': { value: '06R' } };
     const listener = { currentPerfData: { takeoff: {} } };
     const ctx = {
@@ -113,4 +117,13 @@ t.test('too light (code 26) is not retried', async () => {
     s.M.page.handle(s.page, { lastError: 26, lastErrorMessage: 'light' });
     await s.done();
     a.deepStrictEqual(s.sent, []); a.deepStrictEqual(s.popups, [[26, 'DEFAULT']]);
+});
+
+t.test('calculating the same thing twice shows the source line once', async () => {
+    const s = setup();
+    s.M.page.handle(s.page, { lastError: 0, v1: 150, vr: 152, v2: 158, n1: 98 });
+    await s.done(); s.shown.length = 0;
+    s.M.page.handle(s.page, { lastError: 0, v1: 150, vr: 152, v2: 158, n1: 98 });
+    await s.done();
+    a.strictEqual(s.lines.filter(l => l.startsWith('Speeds:')).length, 1, s.lines.join('|'));
 });

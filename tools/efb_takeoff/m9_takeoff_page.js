@@ -62,7 +62,11 @@
 
     function addLines(page, lines) {
         const area = document.querySelector(`#${page.currentTab} .result-content .perf-result`);
-        if (!area || !lines.length) return;
+        if (!area) return;
+        // iFly leaves the card as it is when the same result is drawn again, so our earlier box may still be there
+        const old = area.querySelector('.m9-takeoff-source');
+        if (old) area.removeChild(old);
+        if (!lines.length) return;
         const box = document.createElement('div');
         box.className = 'result-section m9-takeoff-source';
         for (const s of lines) {
