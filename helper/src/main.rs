@@ -1,6 +1,7 @@
-//! Started by the simulator next to iFly's plugin. Two jobs:
+//! Started by the simulator next to iFly's plugin. Three jobs:
 //! - a flight is restarted: start iFly's plugin again, or the cockpit stays dead (MAX 8 and MAX 9)
 //! - the simulator closes: close iFly's plugin and both tablet programs
+//! - then: start the installer's own copy, which shows a notification if there is an update and ends at once if not
 //! It only ever touches programs in the two iFly folders, found by their full path, and changes no files but its own log.
 #![windows_subsystem = "windows"]
 mod flights;
@@ -21,6 +22,7 @@ struct Places {
     plugin: PathBuf,
     tablets: [PathBuf; 2],
     log: PathBuf,
+    installer: PathBuf,
 }
 
 impl Places {
@@ -31,7 +33,7 @@ impl Places {
         let max8 = community.join(r"ifly-aircraft-737max8\Data\Tool");
         let notes = std::env::var_os("MAX9_HELPER_NOTES").or(std::env::var_os("LOCALAPPDATA")).map(PathBuf::from)?.join("iFly 737 MAX 9 Conversion");
         std::fs::create_dir_all(&notes).ok()?;
-        Some(Places { plugin: max8.join("737MAX_Plugin.exe"), tablets: [tool.join(r"EFB\iFly-MAX9-EFB.exe"), max8.join(r"EFB\iFly-EFB.exe")], log: notes.join("helper.log") })
+        Some(Places { plugin: max8.join("737MAX_Plugin.exe"), tablets: [tool.join(r"EFB\iFly-MAX9-EFB.exe"), max8.join(r"EFB\iFly-EFB.exe")], log: notes.join("helper.log"), installer: notes.join("737 MAX 9 Installer.exe") })
     }
 
     fn note(&self, s: &str) {
@@ -164,7 +166,12 @@ fn main() {
         // two looks in a row, so one that failed doesn't count
         if seen && away >= 2 {
             let n = close(&[&p.plugin]) + close(&[&p.tablets[0], &p.tablets[1]]);
-            return p.note(&format!("the simulator closed; closed {n} programs"));
+            p.note(&format!("the simulator closed; closed {n} programs"));
+            if p.installer.is_file() {
+                let ok = std::process::Command::new(&p.installer).arg("--notice").spawn().is_ok();
+                p.note(if ok { "asked the installer about updates" } else { "the installer didn't start" });
+            }
+            return;
         }
         if !seen && began.elapsed() > Duration::from_secs(120) {
             return p.note("no simulator, nothing to do");

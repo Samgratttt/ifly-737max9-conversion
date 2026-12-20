@@ -1,5 +1,7 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 //! The installer window. All work is done by max9core; this file only connects it to the interface.
+mod corner;
+
 use max9core::{bundle::Index, env::Env, fetch::Origin, install, is_our_package, renew};
 use serde::Serialize;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -202,7 +204,7 @@ async fn apply(ids: Vec<String>, app: AppHandle) -> Result<(), String> {
             taskbar(&h, Some(p.fraction));
             let _ = h.emit("progress", p);
         })
-        .map(|_| ())
+        .map(|_| corner::settle())
         .map_err(text)
     })
     .await
@@ -280,11 +282,41 @@ fn open_project() {
     let _ = std::process::Command::new("explorer.exe").arg("https://github.com/Samgratttt/ifly-737max9-conversion").spawn();
 }
 
+/// True when another installer window is open already.
+fn another() -> bool {
+    let name: Vec<u16> = "Local\\MAX9Installer".encode_utf16().chain([0]).collect();
+    unsafe {
+        windows_sys::Win32::System::Threading::CreateMutexW(std::ptr::null(), 0, name.as_ptr());
+        windows_sys::Win32::Foundation::GetLastError() == 183
+    }
+}
+
 fn main() {
-    std::thread::spawn(|| std::env::current_exe().map(|e| renew::tidy(&e)));
+    let notice = std::env::args().any(|a| a == corner::ARG);
+    let open = another();
+    let told = if notice && !open { corner::due() } else { None };
+    if notice && told.is_none() {
+        return;
+    }
+    std::thread::spawn(|| {
+        let _ = std::env::current_exe().map(|e| renew::tidy(&e));
+        corner::settle()
+    });
     tauri::Builder::default()
         .manage(App::default())
-        .invoke_handler(tauri::generate_handler![scan, newer, resume, renew_self, measure, apply, cancel, remove, repair, fix_startup, sim_running, start_sim, open_community, open_project])
+        .manage(corner::Held::default())
+        .setup(move |app| {
+            let mut c = app.config().app.windows[0].clone();
+            if let Some(v) = told {
+                (c.transparent, c.shadow, c.visible, c.focus, c.always_on_top, c.skip_taskbar, c.resizable) = (true, false, false, false, true, true, false);
+                (c.background_color, c.min_width, c.min_height) = (None, None, None);
+                corner::place(&tauri::WebviewWindowBuilder::from_config(app, &c)?.build()?, v)?;
+            } else {
+                tauri::WebviewWindowBuilder::from_config(app, &c)?.build()?;
+            }
+            Ok(())
+        })
+        .invoke_handler(tauri::generate_handler![scan, newer, resume, renew_self, measure, apply, cancel, remove, repair, fix_startup, sim_running, start_sim, open_community, open_project, corner::corner, corner::corner_show, corner::corner_open, corner::corner_fill, corner::corner_done, corner::corner_close])
         .on_window_event(|w, ev| {
             // closing in the middle of an install stops it cleanly first
             if let tauri::WindowEvent::CloseRequested { api, .. } = ev {

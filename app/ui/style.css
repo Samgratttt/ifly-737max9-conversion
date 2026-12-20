@@ -118,6 +118,12 @@ dialog h2 { font: 700 clamp(40px, 6.4vw, 84px)/1 var(--font); letter-spacing: -.
 .ask-nav { display: flex; gap: 14px; } .ask-nav button { height: 72px; min-width: 190px; padding: 0 34px; font: 600 21px var(--font); box-shadow: inset 0 0 0 2px currentColor; transition: background .25s, color .25s; } #ask-yes { background: #fff; color: #000; } #ask-no:hover { background: #fff; color: #000; } #ask-yes:hover { background: transparent; color: #fff; }
 body.dark #ask-yes { background: #000; color: #fff; } body.dark #ask-no:hover { background: #000; color: #fff; } body.dark #ask-yes:hover { background: transparent; color: #000; } dialog :focus-visible { outline-color: currentColor; }
 
+/* the notification: a slab in the corner of the desktop, which grows into this window */
+html.cornered, html.cornered body { background: transparent; } html.cornered body > :not(.corner, svg, script) { display: none !important; }
+.corner { position: fixed; inset: 0; color: #fff; overflow: hidden; } .c-slab { position: absolute; background: #000; overflow: hidden; will-change: transform; }
+.c-go { position: absolute; inset: 0; width: 100%; display: flex; align-items: center; justify-content: center; gap: 22px; padding-right: 24px; text-align: left; white-space: nowrap; } .c-go .mark { width: 56px; height: 56px; flex: none; } .c-go b { display: block; font: 700 25px/1.2 var(--font); letter-spacing: -.03em; } .c-go span span { font-size: 14px; color: #b4b4b4; transition: color .2s; } .c-go:hover span span { color: #fff; } .c-go .mark { transition: transform .5s var(--spring); } .c-go:hover .mark { transform: scale(1.14); }
+.corner .icon { position: absolute; right: 4px; top: 4px; } .corner :focus-visible { outline-color: #fff; outline-offset: -6px; }
+
 .boot { position: fixed; inset: 0; z-index: 20; overflow: hidden; pointer-events: none; } .boot .slab { position: absolute; inset: 0; background: #000; } .boot .white { background: #fff; } .boot .slab + .slab { clip-path: inset(0 100% 0 0); }
 .boot b { position: absolute; inset: 0; display: grid; place-items: center; font: 700 41vw/1 var(--font); letter-spacing: -.06em; padding-right: .06em; color: #fff; mix-blend-mode: difference; opacity: 0; }
 .b-mark { position: absolute; left: 50%; top: 50%; width: 64vh; height: 64vh; margin: -32vh 0 0 -32vh; mix-blend-mode: difference; opacity: 0; } .b-mark svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; fill: #fff; stroke: none; } .b-mark.ink { mix-blend-mode: normal; } .b-mark.ink svg { fill: #000; }

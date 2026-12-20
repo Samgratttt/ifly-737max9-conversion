@@ -384,7 +384,7 @@ $('go').onclick = () => {
 };
 /* a newer installer goes first: it takes this one's place, reopens into the same black room and carries on at the same percentage */
 const HALF = .1;
-async function install(ids = selection(), note = false, resumed = false) {
+async function install(ids = selection(), note = false, resumed = false, from = resumed ? HALF : 0) {
   let fine = false; const was = note || resumed || data.items.some(i => i.state === 'outdated');
   await work(async () => {
     if (resumed) { await resumed; if (blocked) throw 'Cancelled'; }
@@ -393,8 +393,9 @@ async function install(ids = selection(), note = false, resumed = false) {
       try { await api.renew(ids); await new Promise(() => {}); }
       catch (e) { if (!ids.length || String(e) === 'Cancelled') throw e; newer = 0; span = [HALF, 1]; $('cancel').hidden = false; }
     }
+    if (!ids.length) throw 'Cancelled';                      // an empty list would mean: remove everything
     await api.apply(ids); fine = true;
-  }, { title: was ? 'Updated' : 'Installed', text: 'In the simulator, pick iFly 737-MAX9.', ring: true }, true, resumed ? true : note ? $('note') : undefined, resumed ? HALF : 0);
+  }, { title: was ? 'Updated' : 'Installed', text: 'In the simulator, pick iFly 737-MAX9.', ring: true }, true, resumed ? true : note ? $('note') : undefined, from);
   if (!fine || !news().length) return;
   await wait(1600); showNews();
 }
@@ -628,6 +629,32 @@ async function scan(again, after) {
   else if (blocked) problem(); else if (was) enter('row'); else if (after) { /* the result stays on screen */ } else if (working === false && $('title').dataset.text !== undefined && !$('pct-odo').hidden) enter('row');
   await summary();
 }
+/* started as a notification: wait in the corner, then grow into the installer. Resolves true once it has. */
+function cornered(c) {
+  const root = document.documentElement.classList, box = $('corner'), slab = $('c-slab'), go = $('c-go'), x = $('c-x'), s = c.slab, W = s.w + 30;
+  root.add('cornered'); $('boot').remove(); box.hidden = false; drawMark($('c-mark'), 1); $('c-text').textContent = `Version ${c.version}. Click to update`;
+  const at = (el, r) => Object.assign(el.style, { left: r.x + 'px', top: r.y + 'px', width: r.w + 'px', height: r.h + 'px' });
+  at(slab, s);
+  return new Promise(done => {
+    let over = false, timer = 0;
+    const rest = () => { clearTimeout(timer); timer = setTimeout(() => leave(), 25000); };
+    const leave = async () => { if (over) return; over = true; clearTimeout(timer); if (!calm.matches) await carry(slab, {}, { x: W }, 340, EASE.in); api.cornerClose(); };
+    const open = async () => {
+      if (over) return; over = true; clearTimeout(timer); x.hidden = true; await api.cornerOpen();
+      const a = c.app, part = (k, e) => ({ x: s.x + (a.x - s.x) * e, y: s.y + (a.y - s.y) * k, w: s.w + (a.w - s.w) * e, h: s.h + (a.h - s.h) * k });
+      if (!calm.matches) {
+        go.animate([{ transform: 'none', filter: 'blur(0px)', opacity: 1 }, { transform: 'scale(3.4)', filter: 'blur(10px)', opacity: 0 }], { duration: 520, easing: 'cubic-bezier(.6,0,.7,1)', fill: 'forwards' });
+        const e = (t, p) => t < .5 ? (2 * t) ** p / 2 : 1 - (2 - 2 * t) ** p / 2, blur = smear(slab);          // width and height travel at slightly different times: an arc, not a zoom
+        await new Promise(end => { const t0 = performance.now(), ms = 760; let was = 0; const step = now => { const t = Math.min(1, (now - t0) / ms), k = e(Math.min(1, t * 1.06), 3.2), h = e(t, 3.6), v = Math.abs(h - was); was = h; at(slab, part(k, h)); t < 1 ? (blur(Math.min(26, v * 420), Math.min(16, v * 240)), requestAnimationFrame(step)) : (blur(0, 0), end()); }; requestAnimationFrame(step); });
+      }
+      at(slab, a); await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r))); await api.cornerFill();
+      Object.assign(slab.style, { left: 0, top: 0, width: '100vw', height: '100vh', clipPath: 'none' }); document.body.style.background = '#000';
+      await api.cornerDone(); await wait(60); body.add('dark'); root.remove('cornered'); box.hidden = true; document.body.style.background = ''; Gallery.measure(); done(true);
+    };
+    go.onclick = open; x.onclick = leave; box.onpointerenter = () => clearTimeout(timer); box.onpointerleave = rest; addEventListener('keydown', e => { if (e.key === 'Escape') leave(); });
+    api.cornerShow().then(() => { if (!calm.matches) { carry(slab, { x: W }, {}, 620); carry(go, { x: 150 }, {}, 700, EASE.out, 90); } rest(); });
+  });
+}
 // A newer installer is only offered; the notice or the main button fetches it.
 async function look() { newer = await api.newer().catch(() => null) || 0; if (newer) offer(); }
 // Pictures ship with the installer, so the wall stands before the release list has been read.
@@ -636,9 +663,11 @@ const KNOWN = [['United Airlines', 'N17401'], ['United Airlines', 'N17423'], ['C
   Gallery.load([...KNOWN.map(([airline, reg]) => ({ id: 'livery-' + reg, kind: 'livery', airline, reg, title: `${airline} ${reg}`, credit: '', pic: reg })), { id: 'lights', kind: 'lights', airline: '', reg: '', title: 'MAX 9 lighting', credit: '', pic: 'lights' }]);
   Gallery.items.forEach(i => chosen.add(i.id));
   $('ruler').innerHTML = Gallery.items.map(i => `<button type="button" aria-label="${esc(i.title)}"><i></i></button>`).join('');
-  const next = await api.resume().catch(() => []);
-  if (next.length) {                                       // straight on from the installer before this one
-    drawMark($('mark'), 1); $('boot').remove(); $('main').inert = false; body.remove('booting'); const ready = scan(false); await install(next, false, ready); ready4note = true; return offer();
+  let next = await api.resume().catch(() => []), from = HALF; const c = await api.corner().catch(() => null);
+  if (c) { const seen = scan(false), n = api.newer().catch(() => 0); await cornered(c); newer = await n || 0; await seen; next = stale().length ? owned() : []; from = 0; }
+  if (next.length || c) {
+    body.add('dark');                                       // straight on from the installer before this one
+    drawMark($('mark'), 1); $('boot')?.remove(); $('main').inert = false; body.remove('booting'); await install(next, false, c ? Promise.resolve() : scan(false), from); ready4note = true; return offer();
   }
   const tour = !keep.get('toured'), ready = scan(false); look(); let toured = null;
   if (tour) { toured = openTour(true); await Promise.race([photo('s-sky')().decode?.().catch(() => {}), wait(400)]); }

@@ -9,6 +9,7 @@
     "windows": [
       {
         "label": "main",
+        "create": false,
         "title": "737 MAX 9 Installer",
         "width": 1280,
         "height": 800,

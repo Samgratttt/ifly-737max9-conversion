@@ -3,7 +3,7 @@
 const api = window.__TAURI__ ? (() => {
   const { invoke } = window.__TAURI__.core, win = window.__TAURI__.window.getCurrentWindow();
   return {
-    newer: () => invoke('newer'), renew: then => invoke('renew_self', { then }), resume: () => invoke('resume'), scan: () => invoke('scan'), measure: ids => invoke('measure', { ids }), apply: ids => invoke('apply', { ids }),
+    newer: () => invoke('newer'), renew: then => invoke('renew_self', { then }), resume: () => invoke('resume'), corner: () => invoke('corner'), cornerShow: () => invoke('corner_show'), cornerOpen: () => invoke('corner_open'), cornerFill: () => invoke('corner_fill'), cornerDone: () => invoke('corner_done'), cornerClose: () => invoke('corner_close'), scan: () => invoke('scan'), measure: ids => invoke('measure', { ids }), apply: ids => invoke('apply', { ids }),
     cancel: () => invoke('cancel'), remove: () => invoke('remove'), repair: () => invoke('repair'), fixStartup: () => invoke('fix_startup'), simRunning: () => invoke('sim_running'), startSim: () => invoke('start_sim'), openCommunity: () => invoke('open_community'), openProject: () => invoke('open_project'),
     minimise: () => win.minimize(), close: () => win.close(), on: (n, f) => window.__TAURI__.event.listen(n, e => f(e.payload)),
   };
@@ -15,6 +15,8 @@ const api = window.__TAURI__ ? (() => {
   let state = q.get('state') || 'absent', stop = false, manual = q.has('manual');
   return {
     newer: async () => { await pause(500); return q.has('renew') ? 14e6 : null; }, resume: async () => (q.get('go') || '').split(',').filter(Boolean),
+    corner: async () => q.has('corner') ? { version: '1.1.6', slab: { x: innerWidth - 420, y: innerHeight - 136, w: 400, h: 116 }, app: { x: 90, y: 40, w: innerWidth - 180, h: innerHeight - 80 } } : null,
+    cornerShow: async () => {}, cornerOpen: async () => {}, cornerFill: async () => {}, cornerDone: async () => {}, cornerClose() { document.title = 'closed'; },
     async renew(then) {
       for (let i = 0; i <= 40; i++) { on.progress?.({ phase: 'download', fraction: i / 40, component: 'installer', label: '', bytes: i * 35e4, total: 14e6 }); await pause(+q.get('step') || 60); }
       if (q.get('renew') === 'fail') throw 'no'; location.search = `state=outdated&step=${q.get('step') || ''}${then.length ? '&go=' + then : ''}`; await pause(1e6);

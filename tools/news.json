@@ -1,5 +1,6 @@
 [
   {"version": "1.1.5", "title": "One click", "text": "When an update is out, it says so at the top. Click it and everything is updated in one go.", "show": "1"},
+  {"version": "1.1.5", "title": "It tells you", "text": "After you close the simulator, a small notification shows when an update is out. Click it to update.", "show": "Ping"},
   {"version": "1.1.4", "title": "New Corendon", "text": "PH-CDP wears the current Corendon paint, and PH-CDR takes the place of PH-CDQ.", "show": "New"},
   {"version": "1.1.4", "title": "New pictures", "text": "Every livery has a new picture, here and in the simulator.", "show": "11"},
   {"version": "1.1.3", "title": "Restart a flight", "text": "The cockpit comes back by itself after a restart, and the iFly programs close together with the simulator.", "show": "Again"},
