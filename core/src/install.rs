@@ -301,9 +301,16 @@ fn run(e: &Env, ix: &Index, o: &Origin, todo: &[&Component], gone: &[&Component]
         let np = stage.join("new").join(p);
         if p == BASE_PKG {
             let efb = np.join(EFB_DIR);
-            let old = e.community.join(p).join(EFB_DIR).join("data");
-            if old.is_dir() {
-                copy_dir(&old, &efb.join("data"))? // keep the pilot's tablet settings and logins
+            let was = e.community.join(p).join(EFB_DIR);
+            if was.join("data").is_dir() {
+                copy_dir(&was.join("data"), &efb.join("data"))? // keep the pilot's tablet settings and logins
+            }
+            // chosen once, when the animation first arrives; after that the pilot's own choice counts
+            if efb.join("Boot").join(BOOT_GIF).is_file() && !was.join("Boot").join(BOOT_GIF).is_file() {
+                let ini = efb.join("data/iFly-EFB.ini");
+                let new = with_boot_gif(&fs::read_to_string(&ini).unwrap_or_default());
+                fs::create_dir_all(efb.join("data"))?;
+                fs::write(ini, new)?;
             }
             tablet_config(e, &np)?;
         }
@@ -603,6 +610,34 @@ pub fn repair(e: &Env, ix: &Index, o: &Origin, stop: &AtomicBool, on: &(dyn Fn(P
     Ok(Repaired { checked: all.len(), fixed: bad.iter().map(|(_, f)| f.path.clone()).chain(lists).collect() })
 }
 
+/// The tablet's settings with the MAX 9's start animation chosen on every screen, and nothing else changed.
+/// They are one line of JSON per screen; the tablet fills in whatever is missing.
+fn with_boot_gif(ini: &str) -> String {
+    let mut left = vec!["efb1", "efb2", "efb3"];
+    let (mut out, mut part) = (String::new(), String::new());
+    for line in ini.lines() {
+        let t = line.trim();
+        let mut new = line.to_string();
+        if t.starts_with('[') && t.ends_with(']') {
+            part = t[1..t.len() - 1].to_string();
+        } else if let (Some(screen), Some((key, json))) = (part.strip_suffix(".user_settings"), line.split_once('=')) {
+            if key.trim() == "json" {
+                if let Ok(serde_json::Value::Object(mut o)) = serde_json::from_str(json.trim()) {
+                    o.insert("bootGif".into(), BOOT_GIF.into());
+                    new = format!("json = {}", serde_json::Value::Object(o));
+                }
+                left.retain(|s| *s != screen);
+            }
+        }
+        out += &new;
+        out.push('\n');
+    }
+    for s in left.iter().filter(|s| !ini.contains(&format!("[{s}.user_settings]"))) {
+        out += &format!("[{s}.user_settings]\njson = {{\"bootGif\": \"{BOOT_GIF}\"}}\n\n");
+    }
+    out
+}
+
 fn tablet_config(e: &Env, pkg: &Path) -> Result<()> {
     let cfg = format!(
         "[Setting]\nPackageFolder={}\nWorkFolder={}\nAutoConnect=1\nDelayTime=3\nReadDefaultAirport=1\nReadAddonAirport=1\n",
@@ -673,4 +708,19 @@ pub fn uninstall(e: &Env, ix: Option<&Index>, on: &(dyn Fn(Progress) + Sync)) ->
 fn same(a: &Path, b: &Path) -> bool {
     let n = |p: &Path| win(p).trim_start_matches(r"\\?\").trim_start_matches(r"\??\").trim_end_matches('\\').to_lowercase();
     n(a) == n(b)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_start_animation_is_chosen_and_other_settings_stay() {
+        let ini = "[efb1.user_settings]\njson = {\"units\": {\"fuel\": \"kg\"}, \"wallpaper\": \"a%%b.png\", \"bootGif\": \"begin.gif\"}\n\n[efb3.brightness]\njson = {\"brightness\": 100}\n\n[efb3.user_settings]\njson = broken\n";
+        let new = with_boot_gif(ini);
+        assert!(new.contains(r#""bootGif":"max9.gif""#) && new.contains(r#""fuel":"kg""#) && new.contains("a%%b.png") && !new.contains("begin.gif"));
+        assert!(new.contains("[efb3.brightness]\njson = {\"brightness\": 100}") && new.contains("json = broken"));
+        assert_eq!((new.matches("[efb1.user_settings]").count(), new.matches("[efb2.user_settings]").count(), new.matches("[efb3.user_settings]").count()), (1, 1, 1));
+        assert_eq!(with_boot_gif("").matches("max9.gif").count(), 3);
+    }
 }

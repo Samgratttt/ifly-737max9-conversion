@@ -20,6 +20,8 @@ pub const ADDON_NAME: &str = "iFly 737 MAX 9 EFB";
 /// Our startup entry for iFly's own plugin, made when iFly Manager hasn't.
 pub const PLUGIN_NAME: &str = "iFly 737 MAX Plugin";
 pub const PLUGIN: &str = "Data/Tool/737MAX_Plugin.exe";
+/// The MAX 9's own start animation, in the tablet's Boot folder.
+pub const BOOT_GIF: &str = "max9.gif";
 pub const DEFAULT_SOURCE: &str =
     "https://github.com/Samgratttt/ifly-737max9-conversion/releases/latest/download";
 

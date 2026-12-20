@@ -126,6 +126,7 @@ def mini():
     put(b / "SimObjects/Airplanes/iFly 737-MAX9/model/iFly737Max.gltf", model[:400_000] + b"plug" * 500 + model[400_000:])
     put(b / "Data/Tool/EFB/iFly-MAX9-EFB.exe", b"tablet" * 8999 + b"TABLET")
     put(b / "Data/same.bin", (m8 / "Data/same.bin").read_bytes())
+    put(b / "Data/Tool/EFB/Boot/max9.gif", b"GIF89a-nine")
     put(b / "Data/empty.txt", b"")
     put(b / "Data/new.bin", rnd.randbytes(300_000))
     put(b / "Data/Tool/EFB/data/navigraph_tokens.json", "SECRET-LOGIN")
@@ -172,7 +173,7 @@ def mini():
     code, out = run(w, rel, "install", "all")
     check("installs", code == 0, out)
     for n in [BASE, *LV]:
-        got = {k: v for k, v in snap(c / n).items() if "config.ini" not in k and k != "layout.json"}
+        got = {k: v for k, v in snap(c / n).items() if "config.ini" not in k and k != "layout.json" and "iFly-EFB.ini" not in k}
         want = {k: v for k, v in snap(made / n).items() if not re.search(r"EFB\\data|config\.ini|settings\.ini|layout\.json", k)}
         check(f"{n}: files identical", got == want, set(got.items()) ^ set(want.items()))
         check(f"{n}: layout.json matches", layout_ok(c / n))
@@ -314,8 +315,12 @@ def mini():
     # the tablet: own program name, coming from 1.1.0, an antivirus that takes it away
     tab = "Data/Tool/EFB/iFly-MAX9-EFB.exe"
     (b / tab).rename(b / "Data/Tool/EFB/iFly-EFB.exe")
+    gif = b / "Data/Tool/EFB/Boot/max9.gif"
+    nine = gif.read_bytes()
+    gif.unlink()
     pack(T / "rel-old")
     (b / "Data/Tool/EFB/iFly-EFB.exe").rename(b / tab)
+    put(gif, nine)
     ix = json.loads((rel / "index.json").read_text())
     f = next(f for f in ix["components"][0]["files"] if f["path"].endswith(tab))
     check("tablet is a patch on iFly's own file", f["src"] and f["src"]["path"] == "Data/Tool/EFB/iFly-EFB.exe", f)
@@ -327,7 +332,14 @@ def mini():
     check("a new startup list is a real one", 'Type="Launch"' in xml and "<Filename>EXE.xml</Filename>" in xml and "SimConnect" not in xml, xml)
     put(w / "LocalCache/exe.xml", xml.replace("EXE.xml", "SimConnect.xml").replace("Launch</Descr>", "SimConnect</Descr>").replace('Type="Launch"', 'Type="SimConnect"').replace("\n", "\r\n"))
     put(c / BASE / "Data/Tool/EFB/data/navigraph_tokens.json", "MY LOGIN")
+    conf = c / BASE / "Data/Tool/EFB/data/iFly-EFB.ini"
+    put(conf, '[efb1.user_settings]\njson = {"wallpaper": "mine.png", "bootGif": "begin.gif"}\n')
     code, out = run(w, rel2, "install", "all")
+    check("update chooses the new start animation, keeps the rest", '"bootGif":"max9.gif"' in conf.read_text() and "mine.png" in conf.read_text(), conf.read_text())
+    put(conf, conf.read_text().replace("max9.gif", "begin.gif"))
+    run(w, rel, "install", "all")
+    check("a later update leaves the pilot's choice", "max9.gif" not in conf.read_text())
+    run(w, rel2, "install", "all")
     xml = (w / "LocalCache/exe.xml").read_text()
     check("update renames the tablet and its entry", code == 0 and xml.count("<Launch.Addon>") == 2 and "iFly-MAX9-EFB.exe" in xml and "\\iFly-EFB.exe" not in xml
           and (c / BASE / tab).is_file() and not (c / BASE / "Data/Tool/EFB/iFly-EFB.exe").exists(), out + xml)
