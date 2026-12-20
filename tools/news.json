@@ -1,5 +1,5 @@
 [
-  {"version": "1.1.1", "title": "Tablet fixed", "text": "The cockpit tablet stays connected when iFly’s own plugin starts.", "show": "EFB"},
+  {"version": "1.1.1", "title": "Starts by itself", "text": "iFly’s plugin and the tablet now open with the simulator. If one stops doing that, press Fix startup.", "show": "Auto"},
   {"version": "1.1.0", "title": "Side by side", "text": "Drag across the picture to turn the MAX 8 into the MAX 9.", "show": "compare"},
   {"version": "1.1.0", "title": "Repair", "text": "It checks every installed file and makes only the broken ones again.", "show": "100%"},
   {"version": "1.1.0", "title": "Waits for you", "text": "Press Install with the simulator open, and it starts by itself once you close it.", "show": "Zzz"},

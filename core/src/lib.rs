@@ -17,6 +17,9 @@ pub const TABLET: &str = "iFly-MAX9-EFB.exe";
 /// Its name up to release 1.1.0.
 pub const TABLET_OLD: &str = "iFly-EFB.exe";
 pub const ADDON_NAME: &str = "iFly 737 MAX 9 EFB";
+/// Our startup entry for iFly's own plugin, made when iFly Manager hasn't.
+pub const PLUGIN_NAME: &str = "iFly 737 MAX Plugin";
+pub const PLUGIN: &str = "Data/Tool/737MAX_Plugin.exe";
 pub const DEFAULT_SOURCE: &str =
     "https://github.com/Samgratttt/ifly-737max9-conversion/releases/latest/download";
 

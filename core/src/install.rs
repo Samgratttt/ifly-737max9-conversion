@@ -366,6 +366,22 @@ fn tablet(e: &Env) -> PathBuf {
     if !d.join(TABLET).is_file() && old.is_file() { old } else { d.join(TABLET) }
 }
 
+/// Whether the simulator starts iFly's plugin and the tablet by itself.
+pub fn startup_look(e: &Env) -> startup::Startup {
+    let there = |p: PathBuf| p.is_file();
+    let s = startup::look(&e.exe_xml, &win(&e.max8.join(PLUGIN)), &win(&tablet(e)));
+    startup::Startup { plugin: s.plugin && there(e.max8.join(PLUGIN)), tablet: s.tablet && there(tablet(e)) }
+}
+
+/// Makes it start both, and switches the simulator's whole startup list on if it was off.
+pub fn startup_fix(e: &Env) -> Result<()> {
+    e.require_safe()?;
+    if !e.max8.join(PLUGIN).is_file() {
+        bail!("iFly's plugin is missing: {}. Antivirus may have removed it. Install the iFly MAX 8 again.", win(&e.max8.join(PLUGIN)));
+    }
+    startup::fix(&e.exe_xml, &win(&e.max8.join(PLUGIN)), &win(&tablet(e)), true)
+}
+
 /// Antivirus programs may take the tablet away or lock it right after it is written. Better said here than by a dead
 /// screen in the cockpit.
 fn tablet_alive(e: &Env, ix: &Index) -> Result<()> {
@@ -385,7 +401,7 @@ fn tablet_alive(e: &Env, ix: &Index) -> Result<()> {
 
 fn finish(e: &Env, todo: &[&Component], r: &mut Receipt) -> Result<()> {
     link_work(e, r)?;
-    startup::add(&e.exe_xml, &win(&tablet(e)))?;
+    startup::fix(&e.exe_xml, &win(&e.max8.join(PLUGIN)), &win(&tablet(e)), false)?;
     let work = e.wasm.join(MAX8_PKG).join("work");
     for p in todo.iter().filter_map(|c| c.profile.as_ref()) {
         let f = work.join(format!("{}.ini", p.name));

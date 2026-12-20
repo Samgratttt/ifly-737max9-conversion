@@ -223,6 +223,7 @@ addEventListener('resize', () => { Gallery.measure(); if (mode === 'grid') { Gal
 
 /* ---------- what will happen, in one line and one button ---------- */
 const selection = () => data.items.filter(i => i.kind === 'aircraft' || chosen.has(i.id)).map(i => i.id);
+const starts = () => data.startup.plugin && data.startup.tablet;
 let sumRun = 0, renewing = 0, simOpen = false, waiting = false;
 async function summary() {
   if (renewing) { sumRun++; $('go').disabled = true; $('remove').hidden = $('repair').hidden = true; $('sum').innerHTML = `<b>A newer installer is out</b>\nIt reopens by itself, ${gb(renewing)}`; return retext($('go-label'), 'Updating'); }
@@ -239,7 +240,11 @@ async function summary() {
   let label, text = '';
   if (blocked) { label = 'Check again'; go.dataset.act = 'scan'; }
   else if (add.length && need > data.free) { label = 'Not enough space'; go.disabled = true; text = `<b>${gb(need)} needed</b>\n${gb(data.free)} free`; }
-  else if (!add.length && !gone.length) { label = simOpen ? 'Up to date' : 'Start simulator'; go.dataset.act = 'fly'; go.disabled = simOpen; text = `<b>Version ${esc(data.version)}</b>\ninstalled`; }
+  else if (!add.length && !gone.length && !starts()) {
+    label = 'Fix startup'; go.dataset.act = 'startup'; go.disabled = simOpen; const s = data.startup;
+    text = `<b>${!s.plugin && !s.tablet ? 'iFly’s plugin and the tablet don’t' : s.plugin ? 'The tablet doesn’t' : 'iFly’s plugin doesn’t'} start by ${!s.plugin && !s.tablet ? 'themselves' : 'itself'}</b>\n${simOpen ? 'Close the simulator to fix it' : 'They should open with the simulator'}`;
+  }
+  else if (!add.length && !gone.length) { label = simOpen ? 'Up to date' : 'Start simulator'; go.dataset.act = 'fly'; go.disabled = simOpen; text = `<b>Version ${esc(data.version)}</b>\nPlugin and tablet start with the simulator`; }
   else {
     label = !data.installed ? 'Install' : add.some(i => i.state === 'outdated') ? 'Update' : 'Apply changes';
     const n = add.filter(i => i.kind === 'livery').length, p = [], bits = [];
@@ -340,6 +345,7 @@ async function work(job, done, stoppable) {
 $('go').onclick = () => {
   if ($('go').dataset.act === 'scan') return scan(true);
   if ($('go').dataset.act === 'fly') return fly();
+  if ($('go').dataset.act === 'startup') return fixStartup();
   simOpen ? waitForSim() : install();
 };
 async function install() {
@@ -355,6 +361,10 @@ async function waitForSim() {
   for (let clear = 0; waiting && clear < 2;) { await new Promise(r => setTimeout(r, 2000)); clear = await api.simRunning().catch(() => true) ? 0 : clear + 1; }
   if (!waiting) return;
   waiting = false; await scan(false); if (!blocked && !simOpen) install();
+}
+async function fixStartup() {
+  const go = $('go'); go.disabled = true; retext($('go-label'), 'Fixing');
+  try { await api.fixStartup(); await wait(500); await scan(false, true); } catch (e) { await ask({ title: 'That didn’t work', body: String(e), yes: 'Close' }); summary(); }
 }
 async function fly() {
   const go = $('go'); go.disabled = true; retext($('go-label'), 'Starting');

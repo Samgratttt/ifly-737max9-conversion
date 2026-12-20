@@ -119,6 +119,7 @@ def mini():
     model = rnd.randbytes(900_000)
     put(m8 / "SimObjects/Airplanes/iFly 737-MAX8/model/iFly737Max.gltf", model)
     put(m8 / "Data/Tool/EFB/iFly-EFB.exe", b"tablet" * 9000)
+    put(m8 / "Data/Tool/737MAX_Plugin.exe", b"plugin")
     put(m8 / "Data/same.bin", rnd.randbytes(50_000))
     b = made / BASE
     put(b / "manifest.json", '{"title": "max9"}')
@@ -180,6 +181,7 @@ def mini():
     xml = (w / "LocalCache/exe.xml").read_text()
     check("startup entry added, others kept", f"{BASE}\\Data\\Tool\\EFB\\iFly-MAX9-EFB.exe" in xml and "<Name>Other</Name>" in xml)
     cfg = (c / BASE / "Data/Tool/EFB/config.ini").read_text()
+    check("iFly's plugin added too", f"{M8}\\Data\\Tool\\737MAX_Plugin.exe" in xml and xml.count("<Launch.Addon>") == 3, xml)
     check("tablet config written", str(c / BASE) in cfg and str(wasm / BASE / "work") in cfg, cfg)
     check("painter options written", (wasm / M8 / "work/Livery A.ini").read_text() == "[Options]\n")
     check("no leftovers", sorted(p.name for p in (w / "Packages").iterdir()) == ["Community"])
@@ -256,6 +258,30 @@ def mini():
         check("folder in use: uninstall undone", code != 0 and "in use" in out and snap(w) == s, f"{code} {out}")
     check("then works once it's free", run(w, rel2, "install", "a")[0] == 0 and not (c / LV[1]).exists())
 
+    # what starts with the simulator
+    w, c = world("w7")
+    x = w / "LocalCache/exe.xml"
+    look = lambda *a: run(w, rel, "startup", *a)[1]
+    check("nothing starts before installing", "plugin: false, tablet: false" in look())
+    own = XML.replace(b"</SimBase", b"  <Launch.Addon><Name>iFly by Manager</Name><Disabled>True</Disabled><Path>" + str(c / M8).encode() + b"\\Data\\Tool\\737MAX_Plugin.exe</Path></Launch.Addon>\r\n</SimBase")
+    put(x, own)
+    run(w, rel, "install", "all")
+    t = x.read_text()
+    check("iFly's own entry is switched on, not doubled", t.count("737MAX_Plugin.exe") == 1 and "iFly by Manager</Name><Disabled>False" in t and "plugin: true, tablet: true" in look(), t)
+    put(x, XML)
+    check("notices both are gone", "plugin: false, tablet: false" in look())
+    check("fixes both", "plugin: true, tablet: true" in look("fix"), x.read_text())
+    put(x, x.read_bytes().replace(b'version="1,0">', b'version="1,0"><Disabled>True</Disabled>'))
+    off = "plugin: false, tablet: false" in look()
+    run(w, rel, "repair")
+    check("a list that is off is noticed, and only switched on when asked", off and b"<Disabled>True" in x.read_bytes() and "plugin: true, tablet: true" in look("fix"))
+    put(w / "state/pretend-running", "")
+    s = x.read_bytes()
+    check("no fixing while the simulator runs", "running" in look("fix") and x.read_bytes() == s)
+    (w / "state/pretend-running").unlink()
+    (c / M8 / "Data/Tool/737MAX_Plugin.exe").unlink()
+    check("says so when the plugin itself is missing", "plugin: false" in look() and "missing" in look("fix"))
+
     # repair
     w, c = world("w5")
     check("repair without an install refuses", "nothing to repair" in run(w, rel, "repair")[1])
@@ -303,7 +329,7 @@ def mini():
     put(c / BASE / "Data/Tool/EFB/data/navigraph_tokens.json", "MY LOGIN")
     code, out = run(w, rel2, "install", "all")
     xml = (w / "LocalCache/exe.xml").read_text()
-    check("update renames the tablet and its entry", code == 0 and xml.count("<Launch.Addon>") == 1 and "iFly-MAX9-EFB.exe" in xml and "\\iFly-EFB.exe" not in xml
+    check("update renames the tablet and its entry", code == 0 and xml.count("<Launch.Addon>") == 2 and "iFly-MAX9-EFB.exe" in xml and "\\iFly-EFB.exe" not in xml
           and (c / BASE / tab).is_file() and not (c / BASE / "Data/Tool/EFB/iFly-EFB.exe").exists(), out + xml)
     check("update puts a wrong startup list right", 'Type="Launch"' in xml and "SimConnect" not in xml, xml)
     check("update keeps the tablet login (renamed)", (c / BASE / "Data/Tool/EFB/data/navigraph_tokens.json").read_text() == "MY LOGIN")

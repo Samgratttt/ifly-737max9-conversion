@@ -34,6 +34,8 @@ struct Scan {
     /// the aircraft is in Community, whoever put it there
     installed: bool,
     news: Vec<max9core::bundle::News>,
+    /// what the simulator starts by itself
+    startup: max9core::startup::Startup,
     /// why the release list couldn't be read
     release_error: Option<String>,
 }
@@ -67,6 +69,7 @@ async fn scan(app: AppHandle) -> Result<Scan, String> {
                 s.checks = e.checks(ix.as_ref().ok().map(|i| i.ifly_version.as_str()));
                 s.free = e.free_bytes();
                 s.installed = e.community.join(max9core::BASE_PKG).is_dir();
+                s.startup = install::startup_look(e);
             }
             Err(e) => s.checks = vec![max9core::env::Check { id: "sim".into(), ok: false, blocking: true, title: "Flight Simulator 2024".into(), detail: e.to_string() }],
         }
@@ -225,6 +228,16 @@ async fn repair(app: AppHandle) -> Result<install::Repaired, String> {
 }
 
 #[tauri::command]
+async fn fix_startup(app: AppHandle) -> Result<(), String> {
+    let busy = Busy::take(&app)?;
+    off_thread(move || {
+        let _busy = busy;
+        Env::detect().and_then(|e| install::startup_fix(&e)).map_err(text)
+    })
+    .await
+}
+
+#[tauri::command]
 async fn sim_running() -> bool {
     tauri::async_runtime::spawn_blocking(|| Env::detect().is_ok_and(|e| e.sim_running())).await.unwrap_or(false)
 }
@@ -250,7 +263,7 @@ fn main() {
     std::thread::spawn(|| std::env::current_exe().map(|e| renew::tidy(&e)));
     tauri::Builder::default()
         .manage(App::default())
-        .invoke_handler(tauri::generate_handler![scan, newer, renew_self, measure, apply, cancel, remove, repair, sim_running, start_sim, open_community, open_project])
+        .invoke_handler(tauri::generate_handler![scan, newer, renew_self, measure, apply, cancel, remove, repair, fix_startup, sim_running, start_sim, open_community, open_project])
         .on_window_event(|w, ev| {
             // closing in the middle of an install stops it cleanly first
             if let tauri::WindowEvent::CloseRequested { api, .. } = ev {

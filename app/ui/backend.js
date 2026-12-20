@@ -4,7 +4,7 @@ const api = window.__TAURI__ ? (() => {
   const { invoke } = window.__TAURI__.core, win = window.__TAURI__.window.getCurrentWindow();
   return {
     newer: () => invoke('newer'), renew: () => invoke('renew_self'), scan: () => invoke('scan'), measure: ids => invoke('measure', { ids }), apply: ids => invoke('apply', { ids }),
-    cancel: () => invoke('cancel'), remove: () => invoke('remove'), repair: () => invoke('repair'), simRunning: () => invoke('sim_running'), startSim: () => invoke('start_sim'), openCommunity: () => invoke('open_community'), openProject: () => invoke('open_project'),
+    cancel: () => invoke('cancel'), remove: () => invoke('remove'), repair: () => invoke('repair'), fixStartup: () => invoke('fix_startup'), simRunning: () => invoke('sim_running'), startSim: () => invoke('start_sim'), openCommunity: () => invoke('open_community'), openProject: () => invoke('open_project'),
     minimise: () => win.minimize(), close: () => win.close(), on: (n, f) => window.__TAURI__.event.listen(n, e => f(e.payload)),
   };
 })() : (() => {
@@ -12,7 +12,7 @@ const api = window.__TAURI__ ? (() => {
   const L = [['United Airlines', 'N17401', 'Jviation'], ['United Airlines', 'N17423', 'Jviation'], ['Corendon Dutch Airlines', 'PH-CDP', 'HA'], ['Corendon Dutch Airlines', 'PH-CDQ', 'HA'], ['Turkish Airlines', 'TC-LYA', 'HUES'], ['Turkish Airlines', 'TC-LYB', 'HUES'], ['Aeromexico', 'N115AM', 'iFlysimsoft'], ['Copa Airlines', 'HP-9901CMP', 'CloudBrush Liveries'], ['Alaska Airlines', 'N913AK', 'Jviation'], ['Icelandair', 'TF-ICB', 'Jviation'], ['Icelandair', 'TF-ICD', 'Jviation']];
   const NEWS = [{ version: '1.1.0', title: 'Repair', text: 'It checks every installed file and makes only the broken ones again.', items: [], show: '100%' }, { version: '1.1.0', title: 'Waits for you', text: 'Press Install with the simulator open, and it starts by itself once you close it.', items: [], show: 'Zzz' }, { version: '1.1.0', title: 'Icelandair', text: 'Two liveries with every window outline in place.', items: ['livery-TF-ICB', 'livery-TF-ICD'] }, { version: '1.0.0', title: 'Old', text: 'Never shown.', items: [] }];
   const born = performance.now(), simOpen = () => q.has('sim') && performance.now() - born < +(q.get('sim') || 9000);
-  let state = q.get('state') || 'absent', stop = false;
+  let state = q.get('state') || 'absent', stop = false, manual = q.has('manual');
   return {
     newer: async () => { await pause(500); return q.has('renew') ? 14e6 : null; }, async renew() { await pause(4000); if (q.get('renew') === 'fail') throw 'no'; location.search = ''; },
     async scan() {
@@ -20,7 +20,7 @@ const api = window.__TAURI__ ? (() => {
       const bad = q.has('bad');
       return {
         checks: [{ id: 'sim', ok: true, blocking: true, title: 'Flight Simulator 2024', detail: 'D:\\MSFS mods\\Community' }, { id: 'max8', ok: !bad, blocking: true, title: 'iFly 737 MAX 8', detail: bad ? 'Not found in your Community folder. This conversion is built from your own copy of the iFly 737 MAX 8, so install that first.' : 'Version 1.1.0.3' }, { id: 'closed', ok: !simOpen(), blocking: true, title: 'Simulator closed', detail: simOpen() ? 'Close Flight Simulator before installing.' : 'Ready' }],
-        free: 220e9, version: '1.1.0', news: q.has('news') ? NEWS : [], installed: state !== 'absent', release_error: q.has('offline') ? "Couldn't reach GitHub. Check your internet connection, then try again." : null,
+        free: 220e9, version: '1.1.0', news: q.has('news') ? NEWS : [], installed: state !== 'absent', startup: { plugin: !manual, tablet: true }, release_error: q.has('offline') ? "Couldn't reach GitHub. Check your internet connection, then try again." : null,
         items: q.has('offline') ? [] : [{ id: 'aircraft', kind: 'aircraft', title: '737 MAX 9', credit: 'Samgratttt', state }, { id: 'lights', kind: 'lights', title: 'MAX 9 lighting', credit: 'xhvxuvx and Ashton Sweet', state }, ...L.map(l => ({ id: 'livery-' + l[1], kind: 'livery', title: l[0] + ' ' + l[1], airline: l[0], reg: l[1], credit: l[2], state }))],
       };
     },
@@ -40,6 +40,7 @@ const api = window.__TAURI__ ? (() => {
       for (let i = 0; i <= 60; i++) { if (stop) throw 'Cancelled'; on.progress?.({ phase: 'verify', fraction: i / 60, component: 'livery-N17401', label: '', bytes: i * 170e6, total: 10.2e9 }); await pause(+q.get('step') || 60); }
       return { checked: 2214, fixed: q.has('broken') ? ['a', 'b', 'c'] : [] };
     },
+    async fixStartup() { await pause(400); manual = false; },
     simRunning: async () => simOpen(), startSim: async () => {},
     cancel: async () => { stop = true; }, async remove() { await pause(900); state = 'absent'; },
     openCommunity() {}, openProject() {}, minimise() {}, close() {}, on: (n, f) => { on[n] = f; },
