@@ -4,3 +4,14 @@ t.test('heavier raises by sqrt', () => a.deepStrictEqual(M.scaleSpeeds({v1:140,v
 t.test('v1 never above vr', () => { const s = M.scaleSpeeds({v1:150,vr:149,v2:155},60000,85000); a.ok(s.v1 <= s.vr); });
 t.test('retry weights', () => { a.deepStrictEqual(M.retryWeights(80266).slice(0,3),[76266,72266,68266]); a.ok(M.retryWeights(80266).every(w => w > 50000)); a.deepStrictEqual(M.retryWeights(54000),[]); });
 t.test('refusal codes', () => { a.ok(M.isRefusal(25)); a.ok(M.isRefusal(26)); a.ok(!M.isRefusal(27)); a.ok(!M.isRefusal(0)); });
+const kg = require('./fixtures/ofp_kg.json'), lb = require('./fixtures/ofp_lbs.json');
+t.test('reads runway', () => a.deepStrictEqual(M.tlrRunway(kg,'CYUL','06R'),{v1:145,vr:145,v2:151,maxKg:78268,plannedKg:66360,tempC:-2}));
+t.test('runway spelling', () => a.ok(M.tlrRunway(kg,'cyul','6r')));
+t.test('other airport', () => a.strictEqual(M.tlrRunway(kg,'KLAX','06R'),null));
+t.test('lbs converted', () => a.ok(Math.abs(M.tlrRunway(lb,'CYUL','06R').plannedKg - 66360) <= 1));
+t.test('no tlr', () => { a.strictEqual(M.tlrRunway({},'CYUL','06R'),null); a.strictEqual(M.tlrRunway(null,'CYUL','06R'),null); });
+t.test('simbrief used when close', () => { const r = M.choose({ifly:{v1:140,vr:141,v2:147,n1:97.1},iflyScaled:false,sb:M.tlrRunway(kg,'CYUL','06R'),weightKg:67000,oatC:2});
+  a.strictEqual(r.source,'SimBrief'); a.strictEqual(r.n1,97.1); a.strictEqual(r.maxKg,78268); });
+t.test('too far from plan', () => a.strictEqual(M.choose({ifly:{v1:140,vr:141,v2:147,n1:97},iflyScaled:true,sb:M.tlrRunway(kg,'CYUL','06R'),weightKg:70000,oatC:2}).source,'iFly, adjusted to weight'));
+t.test('no plan', () => { const r = M.choose({ifly:{v1:140,vr:141,v2:147,n1:97},iflyScaled:false,sb:null,weightKg:70000,oatC:2}); a.strictEqual(r.source,'iFly'); a.strictEqual(r.maxKg,null); a.deepStrictEqual([r.v1,r.vr,r.v2],[140,141,147]); });
+t.test('differ flag', () => a.ok(M.choose({ifly:{v1:130,vr:131,v2:137,n1:97},iflyScaled:false,sb:M.tlrRunway(kg,'CYUL','06R'),weightKg:66360,oatC:-2}).differ));

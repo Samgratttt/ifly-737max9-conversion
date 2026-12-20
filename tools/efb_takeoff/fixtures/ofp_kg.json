@@ -1,0 +1,48 @@
+{
+ "params": {
+  "units": "kgs"
+ },
+ "origin": {
+  "icao_code": "CYUL"
+ },
+ "tlr": {
+  "takeoff": {
+   "conditions": {
+    "airport_icao": "CYUL",
+    "planned_runway": "06R",
+    "planned_weight": "66360",
+    "wind_direction": "85",
+    "wind_speed": "9",
+    "temperature": "-2",
+    "altimeter": "29.79",
+    "surface_condition": "wet"
+   },
+   "runway": [
+    {
+     "identifier": "06L",
+     "length": "11000",
+     "flap_setting": "5",
+     "thrust_setting": "D-TO2",
+     "speeds_v1": "149",
+     "speeds_vr": "151",
+     "speeds_v2": "157",
+     "max_weight": "80401",
+     "limit_code": "C",
+     "thrust_value": {}
+    },
+    {
+     "identifier": "06R",
+     "length": "9890",
+     "flap_setting": "5",
+     "thrust_setting": "D-TO2",
+     "speeds_v1": "145",
+     "speeds_vr": "145",
+     "speeds_v2": "151",
+     "max_weight": "78268",
+     "limit_code": "C",
+     "thrust_value": {}
+    }
+   ]
+  }
+ }
+}
