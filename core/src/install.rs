@@ -355,12 +355,37 @@ fn run(e: &Env, ix: &Index, o: &Origin, todo: &[&Component], gone: &[&Component]
     let post = finish(e, todo, &mut r);
     save_receipt(e, &r)?;
     post.context("The aircraft is in place, but the last step failed. Run the install again")?;
+    tablet_alive(e, ix)?;
     Ok(r)
+}
+
+/// The tablet program in place; releases up to 1.1.0 have it under its old name.
+fn tablet(e: &Env) -> PathBuf {
+    let d = e.community.join(BASE_PKG).join(EFB_DIR);
+    let old = d.join(TABLET_OLD);
+    if !d.join(TABLET).is_file() && old.is_file() { old } else { d.join(TABLET) }
+}
+
+/// Antivirus programs may take the tablet away or lock it right after it is written. Better said here than by a dead
+/// screen in the cockpit.
+fn tablet_alive(e: &Env, ix: &Index) -> Result<()> {
+    let names = [TABLET, TABLET_OLD].map(|n| format!("{BASE_PKG}/{EFB_DIR}/{n}"));
+    if !ix.components.iter().flat_map(|c| &c.files).any(|f| names.contains(&f.path)) || !e.community.join(BASE_PKG).is_dir() {
+        return Ok(());
+    }
+    for pause in [0, 1200] {
+        std::thread::sleep(std::time::Duration::from_millis(pause));
+        let p = tablet(e);
+        if fs::read(&p).is_err() {
+            bail!("The MAX 9 is installed, but your antivirus blocked its tablet. Allow this file there, then press Repair: {}", win(&p));
+        }
+    }
+    Ok(())
 }
 
 fn finish(e: &Env, todo: &[&Component], r: &mut Receipt) -> Result<()> {
     link_work(e, r)?;
-    startup::add(&e.exe_xml, &win(&e.community.join(BASE_PKG).join(EFB_DIR).join("iFly-EFB.exe")))?;
+    startup::add(&e.exe_xml, &win(&tablet(e)))?;
     let work = e.wasm.join(MAX8_PKG).join("work");
     for p in todo.iter().filter_map(|c| c.profile.as_ref()) {
         let f = work.join(format!("{}.ini", p.name));
@@ -410,12 +435,12 @@ fn link_work(e: &Env, r: &mut Receipt) -> Result<()> {
 /// Ends only the MAX 9 tablet program, if it outlived the simulator.
 fn stop_tablet(e: &Env) {
     use sysinfo::{ProcessRefreshKind, ProcessesToUpdate, System, UpdateKind};
-    let exe = win(&e.community.join(BASE_PKG).join(EFB_DIR).join("iFly-EFB.exe")).to_lowercase();
+    let exes = [TABLET, TABLET_OLD].map(|n| win(&e.community.join(BASE_PKG).join(EFB_DIR).join(n)).to_lowercase());
     let mut s = System::new();
     s.refresh_processes_specifics(ProcessesToUpdate::All, true, ProcessRefreshKind::nothing().with_exe(UpdateKind::Always));
     let mut any = false;
     for p in s.processes().values() {
-        if p.exe().is_some_and(|x| x.to_string_lossy().to_lowercase() == exe) {
+        if p.exe().is_some_and(|x| exes.contains(&x.to_string_lossy().to_lowercase())) {
             p.kill();
             any = true
         }
@@ -551,7 +576,8 @@ pub fn repair(e: &Env, ix: &Index, o: &Origin, stop: &AtomicBool, on: &(dyn Fn(P
         let mut r = receipt(e);
         let post = finish(e, &mine, &mut r);
         save_receipt(e, &r)?;
-        post
+        post?;
+        tablet_alive(e, ix)
     };
     let done = work();
     let _ = remove_tree(&stage);

@@ -11,6 +11,11 @@ pub mod startup;
 pub const BASE_PKG: &str = "ifly-mod-737max9-stretch";
 pub const MAX8_PKG: &str = "ifly-aircraft-737max8";
 pub const EFB_DIR: &str = "Data/Tool/EFB";
+/// The MAX 9's tablet program. Not called iFly-EFB.exe on purpose: iFly's plugin ends every program of that name before
+/// it starts the MAX 8's tablet, and took the MAX 9's down with it.
+pub const TABLET: &str = "iFly-MAX9-EFB.exe";
+/// Its name up to release 1.1.0.
+pub const TABLET_OLD: &str = "iFly-EFB.exe";
 pub const ADDON_NAME: &str = "iFly 737 MAX 9 EFB";
 pub const DEFAULT_SOURCE: &str =
     "https://github.com/Samgratttt/ifly-737max9-conversion/releases/latest/download";

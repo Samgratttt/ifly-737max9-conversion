@@ -4,6 +4,11 @@ use crate::ADDON_NAME;
 use anyhow::{bail, Context, Result};
 use std::path::Path;
 
+/// The start of a new list, as the simulator writes it.
+const HEAD: &[u8] = b"<?xml version=\"1.0\" encoding=\"utf-8\"?>\r\n<SimBase.Document Type=\"Launch\" version=\"1,0\">\r\n    <Descr>Launch</Descr>\r\n    <Filename>EXE.xml</Filename>\r\n    <Disabled>False</Disabled>\r\n    <Launch.ManualLoad>False</Launch.ManualLoad>\r\n";
+/// What this installer wrote there up to 1.1.0: the start of another kind of file. Put right when found.
+const OLD_HEAD: &[u8] = b"<?xml version=\"1.0\" encoding=\"utf-8\"?>\r\n<SimBase.Document Type=\"SimConnect\" version=\"1,0\">\r\n    <Descr>SimConnect</Descr>\r\n    <Filename>SimConnect.xml</Filename>\r\n    <Disabled>False</Disabled>\r\n    <Launch.ManualLoad>False</Launch.ManualLoad>\r\n";
+
 fn find(h: &[u8], n: &[u8], from: usize) -> Option<usize> {
     if from >= h.len() {
         return None;
@@ -44,7 +49,7 @@ pub fn with_ours(d: &[u8], exe: &str) -> Result<Vec<u8>> {
     let esc = exe.replace('&', "&amp;").replace('<', "&lt;").replace('>', "&gt;");
     let block = format!("    <Launch.Addon>\r\n        <Name>{ADDON_NAME}</Name>\r\n        <Disabled>False</Disabled>\r\n        <Path>{esc}</Path>\r\n    </Launch.Addon>\r\n");
     if d.iter().all(u8::is_ascii_whitespace) {
-        return Ok(format!("<?xml version=\"1.0\" encoding=\"utf-8\"?>\r\n<SimBase.Document Type=\"SimConnect\" version=\"1,0\">\r\n    <Descr>SimConnect</Descr>\r\n    <Filename>SimConnect.xml</Filename>\r\n    <Disabled>False</Disabled>\r\n    <Launch.ManualLoad>False</Launch.ManualLoad>\r\n{block}</SimBase.Document>\r\n").into_bytes());
+        return Ok([HEAD, block.as_bytes(), b"</SimBase.Document>\r\n"].concat());
     }
     let latin = find(&d[..d.len().min(200)], b"windows-1252", 0).is_some();
     let bytes = if latin {
@@ -59,6 +64,9 @@ pub fn with_ours(d: &[u8], exe: &str) -> Result<Vec<u8>> {
         bail!("exe.xml is saved as UTF-16, which this installer doesn't edit.");
     }
     let mut v = without_ours(d);
+    if v.starts_with(OLD_HEAD) {
+        v.splice(..OLD_HEAD.len(), HEAD.iter().copied());
+    }
     let Some(mut at) = find(&v, b"</SimBase.Document>", 0) else { bail!("exe.xml isn't a valid startup list (no closing SimBase.Document).") };
     while at > 0 && matches!(v[at - 1], b' ' | b'\t') { at -= 1 }
     if at > 0 && v[at - 1] != b'\n' {
@@ -109,6 +117,9 @@ mod tests {
     fn creates_a_list_and_refuses_a_broken_one() {
         let n = with_ours(b"", "C:\\a.exe").unwrap();
         assert!(find(&n, b"</SimBase.Document>", 0).is_some());
+        assert!(n.starts_with(HEAD));
+        let before = [OLD_HEAD, &n[HEAD.len()..]].concat();
+        assert_eq!(with_ours(&before, "C:\\a.exe").unwrap(), n, "a list started by 1.1.0 is put right");
         assert!(with_ours(b"<oops>", "C:\\a.exe").is_err());
     }
 }

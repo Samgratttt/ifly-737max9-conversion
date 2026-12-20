@@ -1,7 +1,7 @@
 //! Makes a release from the finished packages: max9pack <plan.json> <out folder>
 //! A file equal to one in the MAX 8 becomes "copy", a changed one a patch, the rest is stored. iFly's files never go in.
 use anyhow::{bail, Context, Result};
-use max9core::bundle::*;
+use max9core::{bundle::*, TABLET, TABLET_OLD};
 use rayon::prelude::*;
 use serde::Deserialize;
 use std::collections::{BTreeMap, HashMap, HashSet};
@@ -109,7 +109,7 @@ fn main() -> Result<()> {
                     files.push(FileEntry { path, size: k.size, hash: k.hash, src: Some(source(s)), blob: None });
                     continue;
                 }
-                let m8rel = k.path.replace("iFly 737-MAX9", "iFly 737-MAX8").replace("_MAX9/", "/").to_lowercase();
+                let m8rel = k.path.replace("iFly 737-MAX9", "iFly 737-MAX8").replace("_MAX9/", "/").replace(TABLET, TABLET_OLD).to_lowercase();
                 let name = k.path.rsplit('/').next().unwrap().to_lowercase();
                 let near = || by_name.get(&name).and_then(|v| v.iter().max_by_key(|m| (m.size == k.size, m.size)).copied());
                 let src = by_rel.get(&m8rel).copied().or_else(near).filter(|m| m.size > 0);

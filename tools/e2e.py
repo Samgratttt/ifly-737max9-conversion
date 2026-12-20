@@ -123,7 +123,7 @@ def mini():
     b = made / BASE
     put(b / "manifest.json", '{"title": "max9"}')
     put(b / "SimObjects/Airplanes/iFly 737-MAX9/model/iFly737Max.gltf", model[:400_000] + b"plug" * 500 + model[400_000:])
-    put(b / "Data/Tool/EFB/iFly-EFB.exe", b"tablet" * 8999 + b"TABLET")
+    put(b / "Data/Tool/EFB/iFly-MAX9-EFB.exe", b"tablet" * 8999 + b"TABLET")
     put(b / "Data/same.bin", (m8 / "Data/same.bin").read_bytes())
     put(b / "Data/empty.txt", b"")
     put(b / "Data/new.bin", rnd.randbytes(300_000))
@@ -178,7 +178,7 @@ def mini():
     wasm = w / "WASM/MSFS2020"
     check("work folders linked", all(is_link(wasm / n / "work") and (wasm / n / "work/nav.db").read_text() == "nav" for n in [BASE, "ifly-aircraft-737max9"]))
     xml = (w / "LocalCache/exe.xml").read_text()
-    check("startup entry added, others kept", f"{BASE}\\Data\\Tool\\EFB\\iFly-EFB.exe" in xml and "<Name>Other</Name>" in xml)
+    check("startup entry added, others kept", f"{BASE}\\Data\\Tool\\EFB\\iFly-MAX9-EFB.exe" in xml and "<Name>Other</Name>" in xml)
     cfg = (c / BASE / "Data/Tool/EFB/config.ini").read_text()
     check("tablet config written", str(c / BASE) in cfg and str(wasm / BASE / "work") in cfg, cfg)
     check("painter options written", (wasm / M8 / "work/Livery A.ini").read_text() == "[Options]\n")
@@ -284,6 +284,46 @@ def mini():
     check("repair leaves nothing behind", sorted(p.name for p in (w / "Packages").iterdir()) == ["Community"])
     put(w / "state/pretend-running", "")
     check("repair waits for the simulator", "running" in run(w, rel, "repair")[1])
+
+    # the tablet: own program name, coming from 1.1.0, an antivirus that takes it away
+    tab = "Data/Tool/EFB/iFly-MAX9-EFB.exe"
+    (b / tab).rename(b / "Data/Tool/EFB/iFly-EFB.exe")
+    pack(T / "rel-old")
+    (b / "Data/Tool/EFB/iFly-EFB.exe").rename(b / tab)
+    ix = json.loads((rel / "index.json").read_text())
+    f = next(f for f in ix["components"][0]["files"] if f["path"].endswith(tab))
+    check("tablet is a patch on iFly's own file", f["src"] and f["src"]["path"] == "Data/Tool/EFB/iFly-EFB.exe", f)
+    w, c = world("w6")
+    (w / "LocalCache/exe.xml").unlink()
+    code, out = run(w, T / "rel-old", "install", "all")
+    xml = (w / "LocalCache/exe.xml").read_text()
+    check("an older release still starts its tablet", code == 0 and "\\EFB\\iFly-EFB.exe" in xml, out)
+    check("a new startup list is a real one", 'Type="Launch"' in xml and "<Filename>EXE.xml</Filename>" in xml and "SimConnect" not in xml, xml)
+    put(w / "LocalCache/exe.xml", xml.replace("EXE.xml", "SimConnect.xml").replace("Launch</Descr>", "SimConnect</Descr>").replace('Type="Launch"', 'Type="SimConnect"').replace("\n", "\r\n"))
+    put(c / BASE / "Data/Tool/EFB/data/navigraph_tokens.json", "MY LOGIN")
+    code, out = run(w, rel2, "install", "all")
+    xml = (w / "LocalCache/exe.xml").read_text()
+    check("update renames the tablet and its entry", code == 0 and xml.count("<Launch.Addon>") == 1 and "iFly-MAX9-EFB.exe" in xml and "\\iFly-EFB.exe" not in xml
+          and (c / BASE / tab).is_file() and not (c / BASE / "Data/Tool/EFB/iFly-EFB.exe").exists(), out + xml)
+    check("update puts a wrong startup list right", 'Type="Launch"' in xml and "SimConnect" not in xml, xml)
+    check("update keeps the tablet login (renamed)", (c / BASE / "Data/Tool/EFB/data/navigraph_tokens.json").read_text() == "MY LOGIN")
+
+    def thief(stop):
+        while not stop.is_set():
+            try:
+                (c / BASE / tab).unlink()
+            except OSError:
+                time.sleep(.01)
+    (c / BASE / tab).unlink()
+    stop = threading.Event()
+    t = threading.Thread(target=thief, args=(stop,))
+    t.start()
+    code, out = run(w, rel2, "repair")
+    stop.set()
+    t.join()
+    check("blocked tablet is reported", code != 0 and "antivirus" in out and "iFly-MAX9-EFB.exe" in out, out)
+    code, out = run(w, rel2, "repair")
+    check("repair brings the tablet back", code == 0 and (c / BASE / tab).is_file(), out)
 
     # work folder that already has something in it
     w, c = world("w3")
