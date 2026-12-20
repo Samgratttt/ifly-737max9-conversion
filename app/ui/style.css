@@ -124,9 +124,10 @@ html.cornered, html.cornered body { background: transparent; } html.cornered bod
 .c-go { position: absolute; inset: 0; width: 100%; display: flex; align-items: center; justify-content: center; gap: 22px; padding-right: 24px; text-align: left; white-space: nowrap; } .c-go .mark { width: 56px; height: 56px; flex: none; } .c-go b { display: block; font: 700 25px/1.2 var(--font); letter-spacing: -.03em; } .c-go span span { font-size: 14px; color: #b4b4b4; transition: color .2s; } .c-go:hover span span { color: #fff; } .c-go .mark { transition: transform .5s var(--spring); } .c-go:hover .mark { transform: scale(1.14); }
 .corner .icon { position: absolute; right: 4px; top: 4px; } .corner :focus-visible { outline-color: #fff; outline-offset: -6px; }
 
-.boot { position: fixed; inset: 0; z-index: 20; overflow: hidden; pointer-events: none; } .boot .slab { position: absolute; inset: 0; background: #000; } .boot .white { background: #fff; } .boot .slab + .slab { clip-path: inset(0 100% 0 0); }
-.boot b { position: absolute; inset: 0; display: grid; place-items: center; font: 700 41vw/1 var(--font); letter-spacing: -.06em; padding-right: .06em; color: #fff; mix-blend-mode: difference; opacity: 0; }
-.b-mark { position: absolute; left: 50%; top: 50%; width: 64vh; height: 64vh; margin: -32vh 0 0 -32vh; mix-blend-mode: difference; opacity: 0; } .b-mark svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; fill: #fff; stroke: none; } .b-mark.ink { mix-blend-mode: normal; } .b-mark.ink svg { fill: #000; }
+.boot { position: fixed; inset: 0; width: 100%; height: 100%; z-index: 20; pointer-events: none; }
+#lamp { position: fixed; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+/* the bulb is on: the room is white for a moment, so everything written on it is black */
+body.dark.lit { --bg: #fff; --ink: #000; --grey: #5a5a5a; --pale: #ececec; } body.lit .track { background: #d9d9d9; } body.lit .track i { background: #000; } body.dark .flow, body.dark .meta p, body.dark .act-text { transition: color .2s; }
 body.booting { background: #000; }
 body.booting .bar, body.booting .low, body.booting .act, body.booting .t-nav, body.booting .tour .go { visibility: hidden; }
 @media (max-width: 1080px) { .ruler { display: none; } .note { left: 172px; right: 348px; width: auto; margin: 0; } body.open .note { display: none; } }

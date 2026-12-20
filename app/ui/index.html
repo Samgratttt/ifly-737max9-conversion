@@ -18,6 +18,7 @@
 
 <div class="flood" id="flood" aria-hidden="true"></div>
 <div class="band" id="band" aria-hidden="true"></div>
+<canvas id="lamp" aria-hidden="true" hidden></canvas>
 <canvas id="gl" aria-hidden="true"></canvas>
 
 <header class="bar" data-tauri-drag-region>
@@ -78,12 +79,14 @@
 
 <div class="cursor" id="cursor" aria-hidden="true"><span id="cursor-text">Open</span></div>
 
-<div class="boot" id="boot" aria-hidden="true"><i class="slab"></i><i class="slab white"></i><i class="slab"></i><i class="slab white"></i><b>737</b><b>MAX</b><div class="b-mark"><svg viewBox="0 0 100 100"></svg></div></div>
+<canvas class="boot" id="boot" aria-hidden="true"></canvas>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs id="smears"></defs></svg>
 <script src="motion.js"></script>
 <script src="backend.js"></script>
 <script src="gallery.js"></script>
 <script src="flow.js"></script>
+<script src="bulb.js"></script>
+<script src="boot.js"></script>
 <script src="app.js"></script>
 </body>
 </html>

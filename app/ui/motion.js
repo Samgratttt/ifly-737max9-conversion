@@ -33,19 +33,9 @@ async function retext(el, text) {
 }
 const wait = ms => new Promise(r => setTimeout(r, calm.matches ? Math.min(ms, 10) : ms));
 
-// The mark: a solid 8 whose lower half gives way to a straight leg, making a 9.
-const ring = (cx, cy, r, h) => `M${cx - r} ${cy}a${r} ${r} 0 1 0 ${2 * r} 0a${r} ${r} 0 1 0 ${-2 * r} 0ZM${cx - h} ${cy}a${h} ${h} 0 1 1 ${2 * h} 0a${h} ${h} 0 1 1 ${-2 * h} 0Z`;
-function drawMark(svg, k) {
-  if (!svg.firstChild) svg.innerHTML = '<path fill-rule="evenodd"/><path fill-rule="evenodd"/><path/>';
-  const [top, low, leg] = svg.children, q = Math.max(0, Math.min(1, k * 1.5)), r = Math.max(0, 31 * (1 - q)), L = Math.max(0, k);
-  top.setAttribute('d', ring(50, 27 + 7 * k, 25 + 7 * k, 9 + 2.5 * k));
-  low.setAttribute('d', r > .3 ? ring(50 + 12 * q, 69 - 22 * q, r, r * .37) : '');
-  leg.setAttribute('d', `M78 49.3 ${78 - 27.5 * L} ${49.3 + 48.7 * L}H${(78 - 27.5 * L - 25 * Math.min(1, L * 2)).toFixed(2)}L53 46.5Z`);
-  leg.style.opacity = L > .12 ? 1 : 0;
-}
-function morphMark(svg, s, each) {
-  return new Promise(done => { const t0 = performance.now(), step = now => { const t = (now - t0) / 1000; drawMark(svg, s.at(t)); each?.(Math.abs(s.at(t + .008) - s.at(t)) / .008); t < s.end ? requestAnimationFrame(step) : done(); }; requestAnimationFrame(step); });
-}
+// The mark: a 9 cut in two on a slant, as the aircraft is where its new sections go in.
+const MARK = ['M40.59 66.91A34 34 0 1 1 83.84 47.65ZM41.28 34.98a11 11 0 1 0 22 0a11 11 0 1 0-22 0Z', 'M24.54 99.02H54.73L75.21 58.06 36.38 75.35Z'];
+function drawMark(svg) { svg.innerHTML = MARK.map(d => `<path fill-rule="evenodd" d="${d}"/>`).join(''); }
 
 /* Motion blur: a smear along one direction, as strong as the thing is fast. */
 function smear(el) {

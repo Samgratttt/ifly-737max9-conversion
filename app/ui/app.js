@@ -291,17 +291,18 @@ function tick() {
 function onProgress(p) {
   if (!working) return;
   target = span[0] + (span[1] - span[0]) * p.fraction; Flow.feed(p);
-  if (p.component === part && p.phase === phase) return;
+  if (p.phase === 'place' || p.phase === 'done') { $('cancel').hidden = true; if ($('ask').open) $('ask-no').click(); }
+  if ((p.component === part && p.phase === phase) || Bulb.busy) return;                     // the bulb has the room to itself
   part = p.component; phase = p.phase;
+  if (lampDue && (p.phase === 'build' || p.phase === 'verify') && p.component && p.component !== 'aircraft') { lampDue = false; cutAt = 0; cut('Lighting'); say('Building MAX 9 lighting'); part = ''; if (Bulb.show()) return; }
   const i = data.items.find(x => x.id === p.component), k = Gallery.items.findIndex(x => x.id === p.component);
   if (k >= 0) Gallery.go(k, true);
   if (p.component === 'installer') { cut('Installer'); return say('Downloading the new installer'); }
   cut(p.phase === 'place' || p.phase === 'done' ? 'Finishing' : i && i.kind !== 'aircraft' ? shortName(i) : 'MAX 9');
   say(p.phase === 'place' ? 'Moving into place' : p.phase === 'done' ? 'Finishing' : `${PHASE[p.phase] || 'Working on'} ${i ? i.title : 'the MAX 9'}`);
-  if (p.phase === 'place' || p.phase === 'done') { $('cancel').hidden = true; if ($('ask').open) $('ask-no').click(); }
 }
 /* every new part is a cut: its name whips in, a slanted slab crosses the room, and whatever it crosses flips colour */
-let cutAt = 0, cutNext = 0, cutName = '';
+let lampDue = false, cutAt = 0, cutNext = 0, cutName = '';
 function cut(name, quiet) {
   if (name === cutName) return; clearTimeout(cutNext); const box = $('now'), rest = 950 - (performance.now() - cutAt);
   if (rest > 0 && !quiet) { cutNext = setTimeout(() => working && cut(name), rest); return; }
@@ -357,6 +358,7 @@ async function work(job, done, stoppable, from, start = 0) {
   raf = requestAnimationFrame(tick); if (stoppable) { Flow.start(); move($('flow'), [{ opacity: 0, transform: 'translateY(60px)' }, { opacity: 1, transform: 'none' }], S.soft, { delay: 420 }); }
   let error = null, result;
   try { result = await job(); } catch (e) { error = String(e?.message || e); }
+  lampDue = false; if (error) Bulb.stop(); else await Bulb.busy;
   if (!error) { target = 1; await wait(720); punch($('pct-odo'), 1.12, 520); echo($('pct-odo')); await wait(430); }
   if (!error && typeof done === 'function') done = done(result);
   const took = Math.round((performance.now() - began) / 1000);
@@ -393,6 +395,7 @@ async function install(ids = selection(), note = false, resumed = false, from = 
       try { await api.renew(ids); await new Promise(() => {}); }
       catch (e) { if (!ids.length || String(e) === 'Cancelled') throw e; newer = 0; span = [HALF, 1]; $('cancel').hidden = false; }
     }
+    lampDue = ids.includes('lights') && data.items.some(i => i.id === 'lights' && i.state !== 'current');
     if (!ids.length) throw 'Cancelled';                      // an empty list would mean: remove everything
     await api.apply(ids); fine = true;
   }, { title: was ? 'Updated' : 'Installed', text: 'In the simulator, pick iFly 737-MAX9.', ring: true }, true, resumed ? true : note ? $('note') : undefined, from);
@@ -415,7 +418,7 @@ async function fly() {
   const go = $('go'); go.disabled = true; retext($('go-label'), 'Starting');
   try { await api.startSim(); await wait(1500); api.minimise(); } catch (e) { await ask({ title: 'That didn’t work', body: String(e), yes: 'Close' }); summary(); }
 }
-$('repair').onclick = () => work(() => api.repair(), r => r.fixed.length
+$('repair').onclick = () => work(() => { lampDue = data.items.some(i => i.id === 'lights' && i.state !== 'absent'); return api.repair(); }, r => r.fixed.length
   ? { title: 'Repaired', text: `${r.fixed.length} of ${r.checked.toLocaleString('en')} files ${r.fixed.length === 1 ? 'was' : 'were'} broken and ${r.fixed.length === 1 ? 'has' : 'have'} been made again.`, ring: true }
   : { title: 'All good', text: `Checked ${r.checked.toLocaleString('en')} files and nothing was wrong.`, ring: true }, true);
 // back from the simulator: see whether it is still open
@@ -520,18 +523,23 @@ const TOUR = [
   ['MAX 8 vs 9', 'It’s 2.7 m longer and can take off 6.1 tonnes heavier than the MAX 8.', versus, 10400],
   ['178 seats', 'The extra rows, windows and bins line up with the rest of the cabin, and the cabin lights run its full length.', pair('cabin', 'cabin-blue')],
   ['Engine sway', 'They sway on their mounts with bumps and touchdowns. You can see it from outside and from a window seat.', photo('wobble')],
-  ['New lights', 'Wing and landing lights are placed for the longer body, and the engine fin casts a shadow.', pair('lights', 'shadow')],
+  ['New lights', 'Wing and landing lights are placed for the longer body, and the engine fin casts a shadow.', () => { const d = pair('shadow', 'shadow')(); d.firstChild.replaceWith(Bulb.page()); return d; }],
   ['737-9 inside', 'The FMC and tablet use MAX 9 weights. Left-click the speed and altitude knobs to push them.', photo('cockpit')],
   ['Firmer flare', 'Weights, balance and flap lift are the MAX 9’s own. Watch the tail when you rotate.', photo('PH-CDP')],
   ['11 liveries', 'From seven airlines, refitted to the longer body.', () => wall()],
 ];
 // After an update: only what the versions since the last install brought.
 const later = (a, b) => { const [x, y] = [a, b].map(v => v.split('.').map(Number)); for (let i = 0; i < 3; i++) if ((x[i] || 0) !== (y[i] || 0)) return (x[i] || 0) > (y[i] || 0); return false; };
+// the mark on black: its halves come in along the cut and shut
+const logo = () => {
+  const d = document.createElement('div'), s = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); d.style.cssText = 'position:absolute;inset:0;background:#000;overflow:hidden'; s.setAttribute('viewBox', '0 0 100 100'); s.style.cssText = 'position:absolute;left:0;top:19%;width:100%;height:62%;fill:#fff;overflow:visible'; drawMark(s); d.append(s);
+  [...s.children].forEach((h, i) => move(h, [{ transform: i ? 'translate(-190px,84.6px)' : 'translate(190px,-84.6px)' }, { transform: 'none' }], S.snappy, { delay: 620, fill: 'backwards' })); return d;
+};
 const plate = text => () => { const d = document.createElement('div'), b = document.createElement('b'); d.className = 'plate'; b.innerHTML = [...text].map(c => `<i>${esc(c)}</i>`).join(''); d.append(b); [...b.children].forEach((c, i) => move(c, [{ transform: `translateY(${i % 2 ? -140 : 140}%) rotate(${i % 2 ? -20 : 20}deg)` }, { transform: 'none' }], S.bouncy, { delay: 240 + i * 70 })); return d; };
 const seen = () => keep.get('seen') || (keep.get('toured') ? '1.0.0' : '');
 function news() {
   const had = seen();
-  return (data.news || []).filter(n => had && later(n.version, had) && !later(n.version, data.version)).map(n => { const pics = n.items.map(id => Gallery.items.find(g => g.id === id)?.pic).filter(Boolean); return [n.title, n.text, !pics.length ? n.show === 'compare' ? compare : plate(n.show || n.version) : pics.length === 1 ? photo(pics[0]) : wallOf(pics, pics.length < 5 ? 2 : pics.length < 10 ? 3 : 4)]; });
+  return (data.news || []).filter(n => had && later(n.version, had) && !later(n.version, data.version)).map(n => { const pics = n.items.map(id => Gallery.items.find(g => g.id === id)?.pic).filter(Boolean); return [n.title, n.text, !pics.length ? n.show === 'compare' ? compare : n.show === 'Bulb' ? Bulb.page : n.show === 'Logo' ? logo : plate(n.show || n.version) : pics.length === 1 ? photo(pics[0]) : wallOf(pics, pics.length < 5 ? 2 : pics.length < 10 ? 3 : 4)]; });
 }
 let pages = TOUR, step = -1, playing = true, timer = null, tourDone = null;
 function frameTour() { const b = Gallery.box, a = $('tour-art'); if (b && a.classList.contains('wide')) { const w = Math.min(b.vw, (b.vh - 60) * 16 / 9), h = w * 9 / 16; return Object.assign(a.style, { left: (b.vw - w) / 2 + 'px', top: 60 + (b.vh - 60 - h) / 2 + 'px', width: w + 'px', height: h + 'px' }); } if (b) Object.assign($('tour-art').style, { left: b.x + 'px', top: b.y + 'px', width: b.W + 'px', height: b.H + 'px' }); }
@@ -575,31 +583,12 @@ api.on('progress', onProgress);
 api.on('close-asked', async () => { if ($('ask').open || $('cancel').hidden) return; if (await ask({ title: 'Stop installing?', body: 'Nothing in the simulator has changed yet. Finished downloads are kept for next time.', yes: 'Stop', no: 'Keep going' })) api.cancel(); });
 addEventListener('contextmenu', e => { if (e.target.tagName !== 'INPUT') e.preventDefault(); });
 
-/* ---------- opening, cut like an edit: 737 slams in, MAX whips across, a giant 8 snaps into the 9, and the 9 streaks to its place ---------- */
-async function boot(reveal) {
-  const box = $('boot'), [s0, s1, s2, s3] = box.querySelectorAll('.slab'), [w1, w2] = box.querySelectorAll('b'), m = box.querySelector('.b-mark'), svg = m.firstElementChild, mark = $('mark'), W = innerWidth, H = innerHeight; drawMark(mark, 1);
-  if (calm.matches) { box.remove(); return reveal(); }
-  let skip = false, hurry; const skipped = new Promise(r => { hurry = () => { skip = true; r(); }; }), beat = ms => Promise.race([wait(ms), skipped]);
-  for (const n of ['keydown', 'pointerdown']) addEventListener(n, hurry, { once: true });
-  const wipe = (el, from, ms = 300) => el.animate([{ clipPath: from }, { clipPath: from.startsWith('circle') ? `circle(${Math.hypot(W, H) / 2 + 10}px at 50% 50%)` : 'inset(0 0 0 0)' }], { duration: ms, easing: 'cubic-bezier(.3,0,.1,1)', fill: 'both' });
-  drawMark(svg, 0); await beat(40);
-  if (!skip) { carry(w1, { s: 3.4, o: 0 }, {}, 380); await beat(400); }
-  if (!skip) { wipe(s1, 'inset(0 0 0 100%)'); carry(w1, {}, { x: -W * 1.15 }, 230, EASE.in); carry(w2, { x: W * 1.15, o: 0 }, {}, 420, EASE.out, 90); await beat(470); }
-  if (!skip) { wipe(s2, 'inset(100% 0 0 0)'); carry(w2, {}, { y: -H * 1.15 }, 230, EASE.in); carry(m, { y: H * 1.1, o: 0 }, {}, 420, EASE.out, 90); await beat(430); }
-  if (!skip) {
-    const blur = smear(svg), high = m.offsetHeight; morphMark(svg, S.snappy, v => blur(0, Math.min(high * .04, v * high * .0034))).then(() => blur(0, 0)); punch(m, 1.14, 460); wipe(s3, 'circle(0px at 50% 50%)', 460);
-    setTimeout(() => { for (let i = 0; i < 4; i++) { const c = svg.cloneNode(true); c.style.filter = ''; drawMark(c, 1); m.prepend(c); c.animate([{ scale: 1, opacity: .34 }, { scale: 1.3 + i * .28, opacity: 0 }], { duration: 480, delay: i * 45, easing: 'cubic-bezier(.1,.7,.2,1)', fill: 'both' }).finished.then(() => c.remove()); } }, 90);
-    await beat(520);
-  }
-  m.run = (m.run || 0) + 1; m.style.cssText = 'opacity:1'; for (const x of [s0, s1, s2, s3, w1, w2]) x.remove(); while (m.children.length > 1) m.firstElementChild.remove(); svg.style.filter = ''; drawMark(svg, 1); m.classList.add('ink');
-  const a = m.getBoundingClientRect(), b = mark.getBoundingClientRect(), dx = b.left + b.width / 2 - a.left - a.width / 2, dy = b.top + b.height / 2 - a.top - a.height / 2, end = b.width / a.width;
-  // the way there is an arc; copies a few milliseconds apart make the streak
-  const e = (t, p) => t < .5 ? (2 * t) ** p / 2 : 1 - (2 - 2 * t) ** p / 2, way = Array.from({ length: 41 }, (_, i) => { const t = i / 40; return { transform: `translate(${(dx * e(t, 3.4)).toFixed(1)}px, ${(dy * e(t, 2.2)).toFixed(1)}px) scale(${(1 + (end - 1) * e(t, 2.6)).toFixed(4)})` }; }), go = (el, d) => el.animate(way, { duration: 600, delay: d, fill: 'both' }).finished;
-  const trail = document.createElement('div'); trail.style.cssText = 'position:absolute;inset:0;filter:blur(3px)'; m.prepend(trail);
-  for (let i = 1; i <= 26; i++) { const c = svg.cloneNode(true); c.style.opacity = .1 * (1 - i / 27); trail.append(c); go(c, i * 2.6); }
-  mark.style.opacity = 0; reveal();
-  $('brand').animate([{ transform: 'translateX(-46px)', filter: 'blur(9px)', opacity: 0 }, { transform: 'none', filter: 'blur(0px)', opacity: 1 }], { duration: S.soft.duration, easing: S.soft.easing, delay: 480, fill: 'backwards' });
-  await go(svg, 0); mark.style.opacity = ''; box.remove(); for (const n of ['keydown', 'pointerdown']) removeEventListener(n, hurry);
+/* ---------- opening ---------- */
+function boot(reveal) {
+  return Boot.play(() => {
+    reveal();
+    $('brand').animate([{ transform: 'translateX(-46px)', filter: 'blur(9px)', opacity: 0 }, { transform: 'none', filter: 'blur(0px)', opacity: 1 }], { duration: S.soft.duration, easing: S.soft.easing, delay: 480, fill: 'backwards' });
+  });
 }
 function chrome() {
   body.remove('booting');
@@ -632,7 +621,7 @@ async function scan(again, after) {
 /* started as a notification: wait in the corner, then grow into the installer. Resolves true once it has. */
 function cornered(c) {
   const root = document.documentElement.classList, box = $('corner'), slab = $('c-slab'), go = $('c-go'), x = $('c-x'), s = c.slab, W = s.w + 30;
-  root.add('cornered'); $('boot').remove(); box.hidden = false; drawMark($('c-mark'), 1); $('c-text').textContent = `Version ${c.version}. Click to update`;
+  root.add('cornered'); $('boot').remove(); box.hidden = false; drawMark($('c-mark')); $('c-text').textContent = `Version ${c.version}. Click to update`;
   const at = (el, r) => Object.assign(el.style, { left: r.x + 'px', top: r.y + 'px', width: r.w + 'px', height: r.h + 'px' });
   at(slab, s);
   return new Promise(done => {
@@ -660,14 +649,14 @@ async function look() { newer = await api.newer().catch(() => null) || 0; if (ne
 // Pictures ship with the installer, so the wall stands before the release list has been read.
 const KNOWN = [['United Airlines', 'N17401'], ['United Airlines', 'N17423'], ['Corendon Dutch Airlines', 'PH-CDP'], ['Corendon Dutch Airlines', 'PH-CDR'], ['Turkish Airlines', 'TC-LYA'], ['Turkish Airlines', 'TC-LYB'], ['Aeromexico', 'N115AM'], ['Copa Airlines', 'HP-9901CMP'], ['Alaska Airlines', 'N913AK'], ['Icelandair', 'TF-ICB'], ['Icelandair', 'TF-ICD']];
 (async () => {
-  Gallery.load([...KNOWN.map(([airline, reg]) => ({ id: 'livery-' + reg, kind: 'livery', airline, reg, title: `${airline} ${reg}`, credit: '', pic: reg })), { id: 'lights', kind: 'lights', airline: '', reg: '', title: 'MAX 9 lighting', credit: '', pic: 'lights' }]);
+  Gallery.load([...KNOWN.map(([airline, reg]) => ({ id: 'livery-' + reg, kind: 'livery', airline, reg, title: `${airline} ${reg}`, credit: '', pic: reg })), { id: 'lights', kind: 'lights', airline: '', reg: '', title: 'MAX 9 lighting', credit: '', live: Bulb.card() }]);
   Gallery.items.forEach(i => chosen.add(i.id));
   $('ruler').innerHTML = Gallery.items.map(i => `<button type="button" aria-label="${esc(i.title)}"><i></i></button>`).join('');
   let next = await api.resume().catch(() => []), from = HALF; const c = await api.corner().catch(() => null);
   if (c) { const seen = scan(false), n = api.newer().catch(() => 0); await cornered(c); newer = await n || 0; await seen; next = stale().length ? owned() : []; from = 0; }
   if (next.length || c) {
     body.add('dark');                                       // straight on from the installer before this one
-    drawMark($('mark'), 1); $('boot')?.remove(); $('main').inert = false; body.remove('booting'); await install(next, false, c ? Promise.resolve() : scan(false), from); ready4note = true; return offer();
+    drawMark($('mark')); $('boot')?.remove(); $('main').inert = false; body.remove('booting'); await install(next, false, c ? Promise.resolve() : scan(false), from); ready4note = true; return offer();
   }
   const tour = !keep.get('toured'), ready = scan(false); look(); let toured = null;
   if (tour) { toured = openTour(true); await Promise.race([photo('s-sky')().decode?.().catch(() => {}), wait(400)]); }

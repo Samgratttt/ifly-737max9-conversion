@@ -41,7 +41,16 @@ const Gallery = (() => {
     gl.enableVertexAttribArray(0); gl.bindAttribLocation(prog, 0, 'p'); const loc = gl.getAttribLocation(prog, 'p'); gl.enableVertexAttribArray(loc); gl.vertexAttribPointer(loc, 2, gl.FLOAT, false, 0, 0);
     gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
   }
+  // a picture that moves: painted on a canvas, sent to the GPU whenever it has changed
+  function live(it, dt, i) {
+    const on = G.chosen(it.id) && (G.mode !== 'row' || (i === index && Math.abs(G.pos - i) < .3));
+    if (!it.live.step(dt, on && !document.body.classList.contains('booting'), G.mode === 'row' ? G.speed * .5 : 0) && it.tex) return false;
+    if (!gl) return false;
+    if (!it.tex) { it.tex = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, it.tex); for (const w of [gl.TEXTURE_WRAP_S, gl.TEXTURE_WRAP_T]) gl.texParameteri(gl.TEXTURE_2D, w, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR); }
+    gl.bindTexture(gl.TEXTURE_2D, it.tex); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, it.live.cv); gl.generateMipmap(gl.TEXTURE_2D); return true;
+  }
   function texture(it) {
+    if (it.live) return;
     const im = new Image(); im.src = `img/${it.pic}.webp`;
     im.decode().then(() => (upload = upload.then(() => new Promise(requestAnimationFrame)))).then(() => {
       it.tex = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, it.tex);
@@ -114,7 +123,7 @@ const Gallery = (() => {
       if (t - it.t0 < S.soft.end) busy = true;
       for (const k of KEYS) it.v[k] = it.from[k] + (to[k] - it.from[k]) * (k === 'a' ? Math.min(1, Math.max(0, (t - it.t0) * 3)) : m);
       if (it.tex && it.ready < 1) { it.ready = Math.min(1, it.ready + dt * 2.4); busy = true; } else if (!it.tex) busy = true;
-      if (it.v.a > .003) list.push(it);
+      if (it.v.a > .003) { list.push(it); if (it.live && live(it, dt, i)) busy = true; }
     });
     if (gl && (busy || dirty)) draw(list.sort((a, b) => a.v.z - b.v.z), t);
     dirty = false; still = busy ? 0 : still + 1;
