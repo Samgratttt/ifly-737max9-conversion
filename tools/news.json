@@ -1,4 +1,5 @@
 [
+  {"version": "1.1.2", "title": "Tap to open", "text": "The cockpit tablet now waits for your tap, so you get to see its start animation.", "show": "Tap"},
   {"version": "1.1.1", "title": "Tablet start", "text": "The MAX 9 tablet has its own start animation. When you see it in the cockpit, the tablet is connected.", "show": "9"},
   {"version": "1.1.1", "title": "Starts by itself", "text": "iFly’s plugin and the tablet now open with the simulator. If one stops doing that, press Fix startup.", "show": "Auto"},
   {"version": "1.1.0", "title": "Side by side", "text": "Drag across the picture to turn the MAX 8 into the MAX 9.", "show": "compare"},
