@@ -1,0 +1,5 @@
+//! Stands in for a program in tests: stays open.
+#![windows_subsystem = "windows"]
+fn main() {
+    std::thread::sleep(std::time::Duration::from_secs(120))
+}

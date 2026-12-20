@@ -1,7 +1,7 @@
 //! The simulator's startup list (exe.xml): one entry starts the MAX 9 tablet and one iFly's
 //! plugin, which the MAX 9 can't do without. Edited as text so every other add-on's
 //! entry, its formatting and its encoding stay byte for byte as they were.
-use crate::{ADDON_NAME, PLUGIN_NAME};
+use crate::{ADDON_NAME, HELPER_NAME, PLUGIN_NAME};
 use anyhow::{anyhow, bail, Context, Result};
 use std::path::Path;
 
@@ -165,18 +165,24 @@ fn with_plugin(d: &[u8], exe: &str) -> Result<Vec<u8>> {
 pub struct Startup {
     pub plugin: bool,
     pub tablet: bool,
+    pub helper: bool,
 }
 
-pub fn look(p: &Path, plugin: &str, tablet: &str) -> Startup {
+/// `helper`: releases up to 1.1.2 have none.
+pub fn look(p: &Path, plugin: &str, tablet: &str, helper: Option<&str>) -> Startup {
     let d = std::fs::read(p).unwrap_or_default();
-    Startup { plugin: starts(&d, plugin), tablet: starts(&d, tablet) }
+    Startup { plugin: starts(&d, plugin), tablet: starts(&d, tablet), helper: helper.is_none_or(|h| starts(&d, h)) }
 }
 
 /// Makes both programs start with the simulator. `list`: also switch the whole list back on when someone turned it off;
 /// only done when asked for, as it starts other add-ons too.
-pub fn fix(p: &Path, plugin: &str, tablet: &str, list: bool) -> Result<()> {
+pub fn fix(p: &Path, plugin: &str, tablet: &str, helper: Option<&str>, list: bool) -> Result<()> {
     let old = std::fs::read(p).unwrap_or_default();
     let mut v = with_plugin(&with(&old, ADDON_NAME, tablet)?, plugin)?;
+    v = match helper {
+        Some(h) => with(&v, HELPER_NAME, h)?,
+        None => without(&v, HELPER_NAME),
+    };
     while let Some((s, e)) = list_off(&v).filter(|_| list) {
         v.splice(s..e, *b"False");
     }
@@ -185,7 +191,7 @@ pub fn fix(p: &Path, plugin: &str, tablet: &str, list: bool) -> Result<()> {
 
 pub fn remove(p: &Path) -> Result<()> {
     let Ok(old) = std::fs::read(p) else { return Ok(()) };
-    write(p, &old, &without(&without(&old, ADDON_NAME), PLUGIN_NAME))
+    write(p, &old, &without(&without(&without(&old, ADDON_NAME), PLUGIN_NAME), HELPER_NAME))
 }
 
 fn write(p: &Path, old: &[u8], new: &[u8]) -> Result<()> {

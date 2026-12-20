@@ -223,7 +223,7 @@ addEventListener('resize', () => { Gallery.measure(); if (mode === 'grid') { Gal
 
 /* ---------- what will happen, in one line and one button ---------- */
 const selection = () => data.items.filter(i => i.kind === 'aircraft' || chosen.has(i.id)).map(i => i.id);
-const starts = () => data.startup.plugin && data.startup.tablet;
+const starts = () => data.startup.plugin && data.startup.tablet && data.startup.helper;
 let sumRun = 0, renewing = 0, simOpen = false, waiting = false;
 async function summary() {
   if (renewing) { sumRun++; $('go').disabled = true; $('remove').hidden = $('repair').hidden = true; $('sum').innerHTML = `<b>A newer installer is out</b>\nIt reopens by itself, ${gb(renewing)}`; return retext($('go-label'), 'Updating'); }
@@ -241,8 +241,8 @@ async function summary() {
   if (blocked) { label = 'Check again'; go.dataset.act = 'scan'; }
   else if (add.length && need > data.free) { label = 'Not enough space'; go.disabled = true; text = `<b>${gb(need)} needed</b>\n${gb(data.free)} free`; }
   else if (!add.length && !gone.length && !starts()) {
-    label = 'Fix startup'; go.dataset.act = 'startup'; go.disabled = simOpen; const s = data.startup;
-    text = `<b>${!s.plugin && !s.tablet ? 'iFly’s plugin and the tablet don’t' : s.plugin ? 'The tablet doesn’t' : 'iFly’s plugin doesn’t'} start by ${!s.plugin && !s.tablet ? 'themselves' : 'itself'}</b>\n${simOpen ? 'Close the simulator to fix it' : (!s.plugin && !s.tablet ? 'They' : 'It') + ' should open with the simulator'}`;
+    label = 'Fix startup'; go.dataset.act = 'startup'; go.disabled = simOpen; const s = data.startup, one = !s.plugin ? 'iFly’s plugin' : !s.tablet ? 'The tablet' : 'The MAX 9 helper';
+    text = `<b>${!s.plugin && !s.tablet ? 'iFly’s plugin and the tablet don’t' : one + ' doesn’t'} start by ${!s.plugin && !s.tablet ? 'themselves' : 'itself'}</b>\n${simOpen ? 'Close the simulator to fix it' : (!s.plugin && !s.tablet ? 'They' : 'It') + ' should open with the simulator'}`;
   }
   else if (!add.length && !gone.length) { label = simOpen ? 'Up to date' : 'Start simulator'; go.dataset.act = 'fly'; go.disabled = simOpen; text = `<b>Version ${esc(data.version)}</b>\nPlugin and tablet start with the simulator`; }
   else {

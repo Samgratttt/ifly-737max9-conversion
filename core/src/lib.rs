@@ -22,6 +22,9 @@ pub const PLUGIN_NAME: &str = "iFly 737 MAX Plugin";
 pub const PLUGIN: &str = "Data/Tool/737MAX_Plugin.exe";
 /// The MAX 9's own start animation, in the tablet's Boot folder.
 pub const BOOT_GIF: &str = "max9.gif";
+/// Our own small program: starts iFly's plugin again after a flight restart, closes the iFly programs with the simulator.
+pub const HELPER: &str = "Data/Tool/MAX9-Helper.exe";
+pub const HELPER_NAME: &str = "iFly 737 MAX 9 Helper";
 pub const DEFAULT_SOURCE: &str =
     "https://github.com/Samgratttt/ifly-737max9-conversion/releases/latest/download";
 

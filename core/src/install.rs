@@ -373,11 +373,16 @@ fn tablet(e: &Env) -> PathBuf {
     if !d.join(TABLET).is_file() && old.is_file() { old } else { d.join(TABLET) }
 }
 
+fn helper(e: &Env) -> Option<String> {
+    let h = e.community.join(BASE_PKG).join(HELPER);
+    h.is_file().then(|| win(&h))
+}
+
 /// Whether the simulator starts iFly's plugin and the tablet by itself.
 pub fn startup_look(e: &Env) -> startup::Startup {
     let there = |p: PathBuf| p.is_file();
-    let s = startup::look(&e.exe_xml, &win(&e.max8.join(PLUGIN)), &win(&tablet(e)));
-    startup::Startup { plugin: s.plugin && there(e.max8.join(PLUGIN)), tablet: s.tablet && there(tablet(e)) }
+    let s = startup::look(&e.exe_xml, &win(&e.max8.join(PLUGIN)), &win(&tablet(e)), helper(e).as_deref());
+    startup::Startup { plugin: s.plugin && there(e.max8.join(PLUGIN)), tablet: s.tablet && there(tablet(e)), helper: s.helper }
 }
 
 /// Makes it start both, and switches the simulator's whole startup list on if it was off.
@@ -386,7 +391,7 @@ pub fn startup_fix(e: &Env) -> Result<()> {
     if !e.max8.join(PLUGIN).is_file() {
         bail!("iFly's plugin is missing: {}. Antivirus may have removed it. Install the iFly MAX 8 again.", win(&e.max8.join(PLUGIN)));
     }
-    startup::fix(&e.exe_xml, &win(&e.max8.join(PLUGIN)), &win(&tablet(e)), true)
+    startup::fix(&e.exe_xml, &win(&e.max8.join(PLUGIN)), &win(&tablet(e)), helper(e).as_deref(), true)
 }
 
 /// Antivirus programs may take the tablet away or lock it right after it is written. Better said here than by a dead
@@ -408,7 +413,7 @@ fn tablet_alive(e: &Env, ix: &Index) -> Result<()> {
 
 fn finish(e: &Env, todo: &[&Component], r: &mut Receipt) -> Result<()> {
     link_work(e, r)?;
-    startup::fix(&e.exe_xml, &win(&e.max8.join(PLUGIN)), &win(&tablet(e)), false)?;
+    startup::fix(&e.exe_xml, &win(&e.max8.join(PLUGIN)), &win(&tablet(e)), helper(e).as_deref(), false)?;
     let work = e.wasm.join(MAX8_PKG).join("work");
     for p in todo.iter().filter_map(|c| c.profile.as_ref()) {
         let f = work.join(format!("{}.ini", p.name));
@@ -458,7 +463,8 @@ fn link_work(e: &Env, r: &mut Receipt) -> Result<()> {
 /// Ends only the MAX 9 tablet program, if it outlived the simulator.
 fn stop_tablet(e: &Env) {
     use sysinfo::{ProcessRefreshKind, ProcessesToUpdate, System, UpdateKind};
-    let exes = [TABLET, TABLET_OLD].map(|n| win(&e.community.join(BASE_PKG).join(EFB_DIR).join(n)).to_lowercase());
+    let pkg = e.community.join(BASE_PKG);
+    let exes = [pkg.join(EFB_DIR).join(TABLET), pkg.join(EFB_DIR).join(TABLET_OLD), pkg.join(HELPER)].map(|p| win(&p).to_lowercase());
     let mut s = System::new();
     s.refresh_processes_specifics(ProcessesToUpdate::All, true, ProcessRefreshKind::nothing().with_exe(UpdateKind::Always));
     let mut any = false;
