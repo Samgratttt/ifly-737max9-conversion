@@ -211,6 +211,23 @@ def mini():
     check("uninstall leaves everything else as it was", code == 0 and extra <= {r"WASM\MSFS2020\%s\work\Livery A.ini" % M8, r"LocalCache\exe.xml.before-max9"}, f"{out} {extra}")
     check("uninstalling twice is harmless", run(w, rel2, "uninstall")[0] == 0)
 
+    # a livery that a later release no longer has (replaced by another) goes with the next change, or comes back on failure
+    wr, cr = world("w-retired")
+    run(wr, rel2, "install", "all")
+    now = plan["components"]
+    plan["components"] = [q for q in now if q["id"] != "b"]
+    rel_less = T / "rel-less"
+    pack(rel_less)
+    plan["components"] = now
+    with open(cr / LV[1] / "manifest.json", "rb+") as held:
+        import msvcrt
+        msvcrt.locking(held.fileno(), msvcrt.LK_NBLCK, 1)
+        code, out = run(wr, rel_less, "install", "a")
+        check("a retired livery in use: nothing changes", code != 0 and "in use" in out and (cr / LV[0]).exists() and layout_ok(cr / LV[1]), out)
+    code, out = run(wr, rel_less, "install", "a")
+    check("a retired livery is removed", code == 0 and not (cr / LV[1]).exists() and (cr / LV[0]).exists() and (cr / "someone-elses-addon").exists(), out)
+    check("its note is gone, the rest is current", run(wr, rel_less, "status")[1].count("current") == 2 and LV[1] not in "".join(q.read_text(errors="ignore") for q in wr.rglob("installed.json")))
+
     run(w, rel2, "install", "all")
     shutil.rmtree(w / "state")
     code, out = run(w, rel2, "uninstall")

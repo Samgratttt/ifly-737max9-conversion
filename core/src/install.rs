@@ -245,7 +245,8 @@ pub fn apply(e: &Env, ix: &Index, o: &Origin, want: &[String], stop: &AtomicBool
     }
     let stage = staging(e);
     remove_tree(&stage)?;
-    let r = run(e, ix, o, &todo, &gone, &ids, disk, &stage, stop, on);
+    let old = retired(e, ix);
+    let r = run(e, ix, o, &todo, &gone, &old, &ids, disk, &stage, stop, on);
     let _ = remove_tree(&stage);
     if r.is_ok() {
         let _ = remove_tree(&cache(e));
@@ -254,8 +255,15 @@ pub fn apply(e: &Env, ix: &Index, o: &Origin, want: &[String], stop: &AtomicBool
     r
 }
 
+/// What an earlier release installed and this one no longer has (a livery replaced by another): component -> its packages.
+fn retired(e: &Env, ix: &Index) -> BTreeMap<String, Vec<String>> {
+    let kept = |p: &String| ix.components.iter().any(|c| c.packages.contains(p));
+    let old = receipt(e).components.into_iter().filter(|(id, _)| ix.component(id).is_none());
+    old.map(|(id, i)| (id, i.packages.into_iter().filter(|p| !kept(p)).collect())).collect()
+}
+
 #[allow(clippy::too_many_arguments)]
-fn run(e: &Env, ix: &Index, o: &Origin, todo: &[&Component], gone: &[&Component], ids: &[String], disk: u64, stage: &Path, stop: &AtomicBool, on: &(dyn Fn(Progress) + Sync)) -> Result<Receipt> {
+fn run(e: &Env, ix: &Index, o: &Origin, todo: &[&Component], gone: &[&Component], old: &BTreeMap<String, Vec<String>>, ids: &[String], disk: u64, stage: &Path, stop: &AtomicBool, on: &(dyn Fn(Progress) + Sync)) -> Result<Receipt> {
     // 1. data
     let need = ix.assets_for(ids);
     let bytes: u64 = need.iter().map(|&a| ix.assets[a].size).sum();
@@ -326,7 +334,7 @@ fn run(e: &Env, ix: &Index, o: &Origin, todo: &[&Component], gone: &[&Component]
     fs::create_dir_all(&out)?;
     let mut undo: Vec<(PathBuf, PathBuf)> = vec![];
     let mut swap = || -> Result<()> {
-        for p in todo.iter().chain(gone).flat_map(|c| &c.packages) {
+        for p in todo.iter().chain(gone).flat_map(|c| &c.packages).chain(old.values().flatten()) {
             if !is_our_package(p) {
                 bail!("Unexpected package {p}")
             }
@@ -356,8 +364,8 @@ fn run(e: &Env, ix: &Index, o: &Origin, todo: &[&Component], gone: &[&Component]
     for c in todo {
         r.components.insert(c.id.clone(), Installed { fingerprint: fingerprint(c), packages: c.packages.clone() });
     }
-    for c in gone {
-        r.components.remove(&c.id);
+    for id in gone.iter().map(|c| &c.id).chain(old.keys()) {
+        r.components.remove(id);
     }
     let post = finish(e, todo, &mut r);
     save_receipt(e, &r)?;

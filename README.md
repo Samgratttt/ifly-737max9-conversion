@@ -29,7 +29,7 @@ You only download the installer once. It updates itself. Open it again any time 
 - **737 MAX 8:** iFly
 - **Lighting:** xhvxuvx and Ashton Sweet
 - **United, Alaska and Icelandair liveries:** Jviation
-- **Corendon liveries:** HA
+- **Corendon liveries:** Jip
 - **Turkish Airlines liveries:** VALEXYO, HUES by horizon
 - **Aeromexico livery:** iFlysimsoft
 - **Copa livery:** CloudBrush Liveries

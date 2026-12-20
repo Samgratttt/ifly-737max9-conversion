@@ -138,7 +138,7 @@ Gallery.chosen = id => chosen.has(id);
 function tell(i, d = 1) {
   const it = Gallery.items[i]; if (!it) return;
   if ($('pick').hidden && mode === 'row') parts('row');
-  roll($('title'), shortName(it), d); retext($('sub'), it.kind === 'lights' ? `By ${it.credit}` : `${it.reg}, painted by ${it.credit}${fact(it)}`); pickState(false);
+  roll($('title'), shortName(it), d); retext($('sub'), it.kind === 'lights' ? `By ${it.credit}` : it.reg + fact(it)); pickState(false);
   if (mode === 'open') retext($('brand'), it.title);
 }
 /* what each livery costs in space, or that it's already there */
@@ -437,7 +437,7 @@ const compare = () => {
 };
 function wide(on) { const a = $('tour-art'); a.classList.add('move'); a.classList.toggle('wide', on); frameTour(); }
 const wallOf = (pics, cols) => () => { const d = wall(pics); d.style.gridTemplateColumns = `repeat(${cols}, 1fr)`; return d; };
-const ALL = ['N17401', 'PH-CDP', 'TF-ICD', 'N913AK', 'TC-LYA', 'HP-9901CMP', 'N115AM', 'TF-ICB', 'PH-CDQ', 'N17423', 'TC-LYB'];
+const ALL = ['N17401', 'PH-CDP', 'TF-ICD', 'N913AK', 'TC-LYA', 'HP-9901CMP', 'N115AM', 'TF-ICB', 'PH-CDR', 'N17423', 'TC-LYB'];
 const wall = (pics = ALL) => { const d = document.createElement('div'); d.className = 'wall'; pics.forEach((r, i) => { const m = photo(r)(); d.append(m); move(m, [{ transform: 'translateY(120px) rotate(6deg) scale(.6)', opacity: 0 }, { transform: 'none', opacity: 1 }], S.soft, { delay: 260 + i * 45 }); }); return d; };
 // MAX 8 against MAX 9, from the two flight models and the two bodies. One slab at a time, drawn from zero to true scale.
 const VERSUS = [['Length', 39.5, 42.2, 'm'], ['Maximum takeoff weight', 82.2, 88.3, 't'], ['Empty weight, estimated', 45.1, 48.3, 't']];
@@ -589,7 +589,7 @@ async function renew() {
   try { await api.renew(); } catch { renewing = 0; await summary(); }
 }
 // Pictures ship with the installer, so the wall stands before the release list has been read.
-const KNOWN = [['United Airlines', 'N17401'], ['United Airlines', 'N17423'], ['Corendon Dutch Airlines', 'PH-CDP'], ['Corendon Dutch Airlines', 'PH-CDQ'], ['Turkish Airlines', 'TC-LYA'], ['Turkish Airlines', 'TC-LYB'], ['Aeromexico', 'N115AM'], ['Copa Airlines', 'HP-9901CMP'], ['Alaska Airlines', 'N913AK'], ['Icelandair', 'TF-ICB'], ['Icelandair', 'TF-ICD']];
+const KNOWN = [['United Airlines', 'N17401'], ['United Airlines', 'N17423'], ['Corendon Dutch Airlines', 'PH-CDP'], ['Corendon Dutch Airlines', 'PH-CDR'], ['Turkish Airlines', 'TC-LYA'], ['Turkish Airlines', 'TC-LYB'], ['Aeromexico', 'N115AM'], ['Copa Airlines', 'HP-9901CMP'], ['Alaska Airlines', 'N913AK'], ['Icelandair', 'TF-ICB'], ['Icelandair', 'TF-ICD']];
 (async () => {
   Gallery.load([...KNOWN.map(([airline, reg]) => ({ id: 'livery-' + reg, kind: 'livery', airline, reg, title: `${airline} ${reg}`, credit: '', pic: reg })), { id: 'lights', kind: 'lights', airline: '', reg: '', title: 'MAX 9 lighting', credit: '', pic: 'lights' }]);
   Gallery.items.forEach(i => chosen.add(i.id));
