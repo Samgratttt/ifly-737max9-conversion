@@ -224,9 +224,8 @@ addEventListener('resize', () => { Gallery.measure(); if (mode === 'grid') { Gal
 /* ---------- what will happen, in one line and one button ---------- */
 const selection = () => data.items.filter(i => i.kind === 'aircraft' || chosen.has(i.id)).map(i => i.id);
 const starts = () => data.startup.plugin && data.startup.tablet && data.startup.helper;
-let sumRun = 0, renewing = 0, simOpen = false, waiting = false;
+let sumRun = 0, newer = 0, simOpen = false, waiting = false;
 async function summary() {
-  if (renewing) { sumRun++; $('go').disabled = true; $('remove').hidden = $('repair').hidden = true; $('sum').innerHTML = `<b>A newer installer is out</b>\nIt reopens by itself, ${gb(renewing)}`; return retext($('go-label'), 'Updating'); }
   if (!data || working) return;
   const run = ++sumRun, sel = new Set(selection());
   const add = data.items.filter(i => sel.has(i.id) && i.state !== 'current'), gone = data.items.filter(i => !sel.has(i.id) && i.state !== 'absent');
@@ -254,11 +253,34 @@ async function summary() {
     text = `<b>${t[0].toUpperCase() + t.slice(1)}</b>\n${waiting ? 'Starts when the simulator closes' : simOpen ? 'Waits until the simulator is closed' : bits.join(', ')}`;
     if (waiting) { label = 'Waiting'; go.disabled = true; }
   }
-  $('sum').innerHTML = text; retext($('go-label'), label);
+  $('sum').innerHTML = text; retext($('go-label'), label); offer();
 }
 
+/* ---------- the update notice: a black slab drops into the bar; pressed, it grows until it is the room the progress runs in ---------- */
+let ready4note = false, noteRun = 0;
+const stale = () => blocked || !data ? [] : data.items.filter(i => i.state === 'outdated').map(i => i.id);
+const owned = () => data.items.filter(i => i.kind === 'aircraft' || i.state !== 'absent').map(i => i.id);
+async function offer() {
+  const n = $('note'), run = ++noteRun, old = stale(), want = ready4note && !working && $('tour').hidden && (newer || old.length);
+  if (!want) { n.hidden = true; return body.remove('noted'); }
+  const size = newer + (old.length ? (await api.measure(old))?.download || 0 : 0); if (run !== noteRun || working) return;
+  const a = waiting ? 'Update waiting' : 'Update available', b = waiting ? 'Starts when the simulator closes' : size ? `Click to update, ${gb(size)}` : 'Click to update';
+  n.disabled = waiting;
+  if (!n.hidden) { retext($('note-a'), a); return retext($('note-b'), b); }
+  $('note-a').textContent = a; $('note-b').textContent = b; n.hidden = false; body.add('noted'); $('live').textContent = a;
+  if (calm.matches) return;
+  carry(n, { y: -150 }, {}, 560, EASE.out, 60);
+  move($('note-text'), [{ transform: 'translateY(-34px)', filter: 'blur(14px)', opacity: 0 }, { transform: 'none', filter: 'blur(0px)', opacity: 1 }], S.soft, { delay: 260 });
+  if (mode === 'row') $('gl').animate([{ filter: 'blur(0px)', transform: 'none' }, { filter: 'blur(13px)', transform: 'translateY(14px)', offset: .28, easing: 'cubic-bezier(.2,.7,.1,1)' }, { filter: 'blur(0px)', transform: 'none' }], { duration: 900, delay: 130, easing: 'cubic-bezier(.5,0,.8,.5)' });
+}
+$('note').onclick = () => {
+  if (working || waiting || $('ask').open) return;
+  const go = () => install(stale().length ? owned() : [], true);
+  simOpen && stale().length ? waitForSim(go) : go();
+};
+
 /* ---------- button to progress: the button floods the room with black, and drains back into itself ---------- */
-let target = 0, drawn = 0, raf = 0, part = '', phase = '';
+let span = [0, 1], target = 0, drawn = 0, raf = 0, part = '', phase = '';
 const PHASE = { download: 'Downloading', check: 'Checking files for', build: 'Building', remove: 'Removing', verify: 'Checking' };
 const say = t => { retext($('sub'), t); $('live').textContent = t; };
 function tick() {
@@ -268,11 +290,12 @@ function tick() {
 }
 function onProgress(p) {
   if (!working) return;
-  target = p.fraction; Flow.feed(p);
+  target = span[0] + (span[1] - span[0]) * p.fraction; Flow.feed(p);
   if (p.component === part && p.phase === phase) return;
   part = p.component; phase = p.phase;
   const i = data.items.find(x => x.id === p.component), k = Gallery.items.findIndex(x => x.id === p.component);
   if (k >= 0) Gallery.go(k, true);
+  if (p.component === 'installer') { cut('Installer'); return say('Downloading the new installer'); }
   cut(p.phase === 'place' || p.phase === 'done' ? 'Finishing' : i && i.kind !== 'aircraft' ? shortName(i) : 'MAX 9');
   say(p.phase === 'place' ? 'Moving into place' : p.phase === 'done' ? 'Finishing' : `${PHASE[p.phase] || 'Working on'} ${i ? i.title : 'the MAX 9'}`);
   if (p.phase === 'place' || p.phase === 'done') { $('cancel').hidden = true; if ($('ask').open) $('ask-no').click(); }
@@ -291,9 +314,14 @@ function echo(el, n = 4) {
   if (calm.matches) return;
   for (let i = 0; i < n; i++) { const c = el.cloneNode(true); c.removeAttribute('id'); c.classList.add('echo'); c.querySelectorAll('.col').forEach(x => { x.style.filter = ''; x.style.maskImage = 'none'; }); c.style.transformOrigin = '42% 60%'; el.before(c); c.animate([{ scale: 1, opacity: .9 }, { scale: 1.22 + i * .2, opacity: 0 }], { duration: 620, delay: i * 70, easing: 'cubic-bezier(.1,.7,.2,1)', fill: 'both' }).finished.then(() => c.remove()); }
 }
-function flood(on) {
-  const r = $('go').getBoundingClientRect(), x = r.left + r.width / 2, y = r.top + r.height / 2, small = `circle(${r.width / 2}px at ${x}px ${y}px)`, big = `circle(${Math.hypot(Math.max(x, innerWidth - x), Math.max(y, innerHeight - y)) + 20}px at ${x}px ${y}px)`;
+function flood(on, from) {
   const f = $('flood'); f.getAnimations().forEach(a => a.cancel());
+  if (from) {
+    f.style.clipPath = 'inset(0)'; if (calm.matches || from === true) return Promise.resolve();
+    const n = from.getBoundingClientRect(), box = (x, y) => `inset(${Math.max(0, n.top - y)}px ${Math.max(0, innerWidth - n.right - x)}px ${Math.max(0, innerHeight - n.bottom - y)}px ${Math.max(0, n.left - x)}px)`;
+    return f.animate([{ clipPath: box(0, 0), easing: 'cubic-bezier(.5,0,.2,1)' }, { clipPath: box(46, 26), offset: .2, easing: 'cubic-bezier(.7,0,.12,1)' }, { clipPath: 'inset(0px 0px 0px 0px)' }], { duration: 900 }).finished;
+  }
+  const r = $('go').getBoundingClientRect(), x = r.left + r.width / 2, y = r.top + r.height / 2, small = `circle(${r.width / 2}px at ${x}px ${y}px)`, big = `circle(${Math.hypot(Math.max(x, innerWidth - x), Math.max(y, innerHeight - y)) + 20}px at ${x}px ${y}px)`;
   f.style.clipPath = on ? big : 'circle(0 at 50% 50%)';
   return calm.matches ? Promise.resolve() : f.animate([{ clipPath: on ? small : big }, { clipPath: on ? big : small }], { duration: on ? 950 : 850, easing: on ? 'cubic-bezier(.6,0,.15,1)' : OUT }).finished;
 }
@@ -313,12 +341,18 @@ async function rise() {
   }
   const g = $('go'); if (!calm.matches) g.animate([{ scale: 0 }, { scale: 1 }], { duration: S.bouncy.duration, easing: S.bouncy.easing, delay: 160, fill: 'backwards' }); await wait(160);
 }
-async function work(job, done, stoppable) {
-  working = true; const began = performance.now(); target = drawn = 0; part = phase = ''; const go = $('go');
-  $('remove').hidden = $('repair').hidden = true; $('sum').innerHTML = ''; pctOdo.put(0); go.disabled = true;
+/* the notice's words rush past while the slab behind them grows */
+function leave(from) {
+  noteRun++; const n = $('note'), gone = () => { n.hidden = true; n.classList.remove('off'); body.remove('noted'); };
+  if (n.hidden || from !== n || calm.matches) return gone();
+  n.classList.add('off'); $('note-text').animate([{ transform: 'none', filter: 'blur(0px)', opacity: 1 }, { transform: 'translateY(30vh) scale(5)', filter: 'blur(9px)', opacity: 0 }], { duration: 520, easing: 'cubic-bezier(.6,0,.6,1)', fill: 'forwards' }).finished.then(a => { gone(); a.cancel(); });
+}
+async function work(job, done, stoppable, from, start = 0) {
+  working = true; const began = performance.now(); span = [start, 1]; target = drawn = start; part = phase = ''; const go = $('go');
+  $('remove').hidden = $('repair').hidden = true; $('sum').innerHTML = ''; go.disabled = true; leave(from);
   if (mode !== 'row') enter('row');
   parts('run'); Gallery.set('core'); body.add('dark'); go.classList.add('busy'); $('cancel').hidden = !stoppable; cursorTo(cx, cy, 0); stage.style.cursor = 'default'; say('Getting ready'); $('now').replaceChildren(); cutName = ''; cut('Starting', true);
-  pctOdo.put(0); flood(true); focus($('gl'), [0, 1], [34, 1.08], 420, 'cubic-bezier(.4,0,.8,.6)');
+  pctOdo.put(Math.floor(start * 100 + .2)); flood(true, from); focus($('gl'), [0, 1], [34, 1.08], 420, 'cubic-bezier(.4,0,.8,.6)');
   move($('pct-odo'), [{ transform: 'scale(2.1)', filter: 'blur(40px)', opacity: 0 }, { filter: 'blur(0px)', opacity: 1, offset: .45 }, { transform: 'none', filter: 'blur(0px)', opacity: 1 }], S.soft, { delay: 170 });
   raf = requestAnimationFrame(tick); if (stoppable) { Flow.start(); move($('flow'), [{ opacity: 0, transform: 'translateY(60px)' }, { opacity: 1, transform: 'none' }], S.soft, { delay: 420 }); }
   let error = null, result;
@@ -346,21 +380,31 @@ $('go').onclick = () => {
   if ($('go').dataset.act === 'scan') return scan(true);
   if ($('go').dataset.act === 'fly') return fly();
   if ($('go').dataset.act === 'startup') return fixStartup();
-  simOpen ? waitForSim() : install();
+  const ids = selection(), go = () => install(ids); simOpen ? waitForSim(go) : go();
 };
-async function install() {
-  const ids = selection(); let fine = false;
-  await work(async () => { await api.apply(ids); fine = true; }, { title: 'Installed', text: 'In the simulator, pick iFly 737-MAX9.', ring: true }, true);
+/* a newer installer goes first: it takes this one's place, reopens into the same black room and carries on at the same percentage */
+const HALF = .1;
+async function install(ids = selection(), note = false, resumed = false) {
+  let fine = false; const was = note || resumed || data.items.some(i => i.state === 'outdated');
+  await work(async () => {
+    if (resumed) { await resumed; if (blocked) throw 'Cancelled'; }
+    if (newer) {
+      span = [0, ids.length ? HALF : 1];
+      try { await api.renew(ids); await new Promise(() => {}); }
+      catch (e) { if (!ids.length || String(e) === 'Cancelled') throw e; newer = 0; span = [HALF, 1]; $('cancel').hidden = false; }
+    }
+    await api.apply(ids); fine = true;
+  }, { title: was ? 'Updated' : 'Installed', text: 'In the simulator, pick iFly 737-MAX9.', ring: true }, true, resumed ? true : note ? $('note') : undefined, resumed ? HALF : 0);
   if (!fine || !news().length) return;
   await wait(1600); showNews();
 }
-function showNews() { const n = news(); if (n.length && !working && !waiting && !renewing && $('tour').hidden && !$('ask').open) { keep.set('seen', data.version); openTour(false, n); } }
+function showNews() { const n = news(); if (n.length && !working && !waiting && $('tour').hidden && !$('ask').open) { keep.set('seen', data.version); openTour(false, n); } }
 /* the simulator is open: be quiet, and begin when it has really gone */
-async function waitForSim() {
+async function waitForSim(then = install) {
   waiting = true; summary();
   for (let clear = 0; waiting && clear < 2;) { await new Promise(r => setTimeout(r, 2000)); clear = await api.simRunning().catch(() => true) ? 0 : clear + 1; }
   if (!waiting) return;
-  waiting = false; await scan(false); if (!blocked && !simOpen) install();
+  waiting = false; await scan(false); if (!blocked && !simOpen) then();
 }
 async function fixStartup() {
   const go = $('go'); go.disabled = true; retext($('go-label'), 'Fixing');
@@ -374,7 +418,7 @@ $('repair').onclick = () => work(() => api.repair(), r => r.fixed.length
   ? { title: 'Repaired', text: `${r.fixed.length} of ${r.checked.toLocaleString('en')} files ${r.fixed.length === 1 ? 'was' : 'were'} broken and ${r.fixed.length === 1 ? 'has' : 'have'} been made again.`, ring: true }
   : { title: 'All good', text: `Checked ${r.checked.toLocaleString('en')} files and nothing was wrong.`, ring: true }, true);
 // back from the simulator: see whether it is still open
-addEventListener('focus', async () => { if (data && !working && !waiting && !renewing && !blocked && (simOpen || $('go-label').textContent === 'Starting')) scan(false, true); });
+addEventListener('focus', async () => { if (data && !working && !waiting && !blocked && (simOpen || $('go-label').textContent === 'Starting')) scan(false, true); });
 $('cancel').onclick = () => {
   if (waiting) { waiting = false; return summary(); }
   $('cancel').hidden = true; say('Stopping'); api.cancel(); };
@@ -516,6 +560,7 @@ async function endTour() {
   const el = $('tour-art').lastElementChild; body.remove('touring');
   $('low').style.visibility = document.querySelector('.act').style.visibility = '';
   if (Gallery.items.length && !working) { blocked ? problem() : enter('row'); }
+  setTimeout(offer, 700);
   if (!calm.matches) { $('tour-title').querySelectorAll('i').forEach((c, i) => c.animate([{}, { transform: 'translateY(-110%)' }], { duration: 240, delay: i * 8, easing: 'ease-in', fill: 'both' })); await Promise.all([el?.animate([{}, { transform: 'translateZ(-700px) scale(.8)', opacity: 0 }], { duration: 380, easing: 'cubic-bezier(.5,0,.9,.6)', fill: 'forwards' }).finished, t.animate([{ opacity: 1 }, { opacity: 1, offset: .55 }, { opacity: 0 }], { duration: 380 }).finished]); }
   t.hidden = true; delete t.dataset.out; $('tour-art').replaceChildren(); $('main').inert = false; tourDone?.();
   if (keys) ($('go').disabled ? stage : $('go')).focus();
@@ -579,22 +624,23 @@ async function scan(again, after) {
   for (const g of Gallery.items) { const d = data.items.find(i => i.id === g.id); if (d && !g.disk) api.measure([g.id]).then(m => { g.disk = m?.disk || 0; if (mode === 'row' && !working && !blocked && !$('pick').hidden && !body.contains('booting') && g === Gallery.items[Gallery.index]) tell(Gallery.index); }).catch(() => {});
     if (d) Object.assign(g, { state: d.state, credit: d.credit, title: d.title, airline: d.airline, reg: d.reg || '' }); }
   if (!$('tour').hidden || document.body.classList.contains('booting')) { /* shown when the opening or the tour ends */ }
+  else if (working) { /* the progress stays on screen */ }
   else if (blocked) problem(); else if (was) enter('row'); else if (after) { /* the result stays on screen */ } else if (working === false && $('title').dataset.text !== undefined && !$('pct-odo').hidden) enter('row');
   await summary();
 }
-// A newer installer replaces this one and reopens. If that fails, this one simply carries on.
-async function renew() {
-  const size = await api.newer().catch(() => null); if (!size || working) return;
-  renewing = size; summary();
-  try { await api.renew(); } catch { renewing = 0; await summary(); }
-}
+// A newer installer is only offered; the notice or the main button fetches it.
+async function look() { newer = await api.newer().catch(() => null) || 0; if (newer) offer(); }
 // Pictures ship with the installer, so the wall stands before the release list has been read.
 const KNOWN = [['United Airlines', 'N17401'], ['United Airlines', 'N17423'], ['Corendon Dutch Airlines', 'PH-CDP'], ['Corendon Dutch Airlines', 'PH-CDR'], ['Turkish Airlines', 'TC-LYA'], ['Turkish Airlines', 'TC-LYB'], ['Aeromexico', 'N115AM'], ['Copa Airlines', 'HP-9901CMP'], ['Alaska Airlines', 'N913AK'], ['Icelandair', 'TF-ICB'], ['Icelandair', 'TF-ICD']];
 (async () => {
   Gallery.load([...KNOWN.map(([airline, reg]) => ({ id: 'livery-' + reg, kind: 'livery', airline, reg, title: `${airline} ${reg}`, credit: '', pic: reg })), { id: 'lights', kind: 'lights', airline: '', reg: '', title: 'MAX 9 lighting', credit: '', pic: 'lights' }]);
   Gallery.items.forEach(i => chosen.add(i.id));
   $('ruler').innerHTML = Gallery.items.map(i => `<button type="button" aria-label="${esc(i.title)}"><i></i></button>`).join('');
-  const tour = !keep.get('toured'), ready = scan(false); renew(); let toured = null;
+  const next = await api.resume().catch(() => []);
+  if (next.length) {                                       // straight on from the installer before this one
+    drawMark($('mark'), 1); $('boot').remove(); $('main').inert = false; body.remove('booting'); const ready = scan(false); await install(next, false, ready); ready4note = true; return offer();
+  }
+  const tour = !keep.get('toured'), ready = scan(false); look(); let toured = null;
   if (tour) { toured = openTour(true); await Promise.race([photo('s-sky')().decode?.().catch(() => {}), wait(400)]); }
   await boot(() => {
     chrome();
@@ -605,5 +651,6 @@ const KNOWN = [['United Airlines', 'N17401'], ['United Airlines', 'N17423'], ['C
   await toured; await ready;
   if (tour && data.version) keep.set('seen', data.version);
   if ($('tour').hidden && mode === 'row' && !blocked && !working) { $('title').dataset.text ||= ''; tell(Gallery.index); } else if (blocked && $('tour').hidden && $('checks').hidden) problem();
-  if (!tour && !blocked && !data.items.some(i => i.state === 'outdated')) { await wait(900); showNews(); }
+  ready4note = true; await wait(350); offer();
+  if (!tour && !blocked && !stale().length) { await wait(900); if (!newer) showNews(); }
 })();

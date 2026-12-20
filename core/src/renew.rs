@@ -31,8 +31,8 @@ pub fn check(o: &Origin, mine: &str) -> Option<Newest> {
 
 /// Downloads and checks the new installer, then puts it where `exe` is. Windows lets a running program be renamed,
 /// so the old one steps aside first and comes back if anything fails. Returns the program to start.
-pub fn install(o: &Origin, n: &Newest, exe: &Path, cache: &Path) -> Result<PathBuf> {
-    let got = o.asset(&n.asset, cache, &AtomicBool::new(false), &|_| ())?;
+pub fn install(o: &Origin, n: &Newest, exe: &Path, cache: &Path, stop: &AtomicBool, on: &dyn Fn(i64)) -> Result<PathBuf> {
+    let got = o.asset(&n.asset, cache, stop, on)?;
     let (new, old) = (beside(exe, "new"), beside(exe, "old"));
     let placed = (|| -> Result<()> {
         std::fs::copy(&got, &new)?;

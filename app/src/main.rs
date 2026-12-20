@@ -102,6 +102,8 @@ async fn scan(app: AppHandle) -> Result<Scan, String> {
 
 /// Started by the update itself: one update per start, so a wrongly numbered release can't make it restart forever.
 const UPDATED: &str = "--updated";
+/// Followed by component ids: the old installer was asked to install these, and the new one carries on with it.
+const GO: &str = "--go=";
 
 /// The size of a newer installer, if the release has one.
 #[tauri::command]
@@ -115,16 +117,35 @@ async fn newer(app: AppHandle) -> Option<u64> {
     Some(size)
 }
 
-/// Replaces this installer with the newer one and starts it.
+/// What the installer before this one was asked to install.
 #[tauri::command]
-async fn renew_self(app: AppHandle) -> Result<(), String> {
+fn resume() -> Vec<String> {
+    let a = std::env::args().find_map(|a| a.strip_prefix(GO).map(String::from)).unwrap_or_default();
+    a.split(',').filter(|i| !i.is_empty()).map(String::from).collect()
+}
+
+/// Replaces this installer with the newer one and starts it, which then installs `then`.
+#[tauri::command]
+async fn renew_self(then: Vec<String>, app: AppHandle) -> Result<(), String> {
     let busy = Busy::take(&app)?;
     off_thread(move || {
         let _busy = busy;
         let n = app.state::<App>().newer.lock().unwrap().clone().ok_or("There is no newer installer.")?;
         let exe = std::env::current_exe().map_err(|e| e.to_string())?;
-        let start = renew::install(&Origin::detect(), &n, &exe, &Env::state_dir().join("installer")).map_err(text)?;
-        std::process::Command::new(start).arg(UPDATED).spawn().map_err(|e| e.to_string())?;
+        let (h, total, done) = (app.clone(), n.asset.size, std::sync::atomic::AtomicI64::new(0));
+        let start = renew::install(&Origin::detect(), &n, &exe, &Env::state_dir().join("installer"), &app.state::<App>().stop, &move |b| {
+            let bytes = (done.fetch_add(b, Ordering::SeqCst) + b).clamp(0, total as i64) as u64;
+            let fraction = bytes as f64 / total.max(1) as f64;
+            taskbar(&h, Some(fraction));
+            let _ = h.emit("progress", install::Progress { phase: "download", fraction, bytes, total, label: String::new(), component: "installer".into() });
+        })
+        .map_err(text)?;
+        let mut next = std::process::Command::new(start);
+        next.arg(UPDATED);
+        if !then.is_empty() {
+            next.arg(format!("{GO}{}", then.join(",")));
+        }
+        next.spawn().map_err(|e| e.to_string())?;
         app.exit(0);
         Ok(())
     })
@@ -263,7 +284,7 @@ fn main() {
     std::thread::spawn(|| std::env::current_exe().map(|e| renew::tidy(&e)));
     tauri::Builder::default()
         .manage(App::default())
-        .invoke_handler(tauri::generate_handler![scan, newer, renew_self, measure, apply, cancel, remove, repair, fix_startup, sim_running, start_sim, open_community, open_project])
+        .invoke_handler(tauri::generate_handler![scan, newer, resume, renew_self, measure, apply, cancel, remove, repair, fix_startup, sim_running, start_sim, open_community, open_project])
         .on_window_event(|w, ev| {
             // closing in the middle of an install stops it cleanly first
             if let tauri::WindowEvent::CloseRequested { api, .. } = ev {

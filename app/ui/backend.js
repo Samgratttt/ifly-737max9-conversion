@@ -3,7 +3,7 @@
 const api = window.__TAURI__ ? (() => {
   const { invoke } = window.__TAURI__.core, win = window.__TAURI__.window.getCurrentWindow();
   return {
-    newer: () => invoke('newer'), renew: () => invoke('renew_self'), scan: () => invoke('scan'), measure: ids => invoke('measure', { ids }), apply: ids => invoke('apply', { ids }),
+    newer: () => invoke('newer'), renew: then => invoke('renew_self', { then }), resume: () => invoke('resume'), scan: () => invoke('scan'), measure: ids => invoke('measure', { ids }), apply: ids => invoke('apply', { ids }),
     cancel: () => invoke('cancel'), remove: () => invoke('remove'), repair: () => invoke('repair'), fixStartup: () => invoke('fix_startup'), simRunning: () => invoke('sim_running'), startSim: () => invoke('start_sim'), openCommunity: () => invoke('open_community'), openProject: () => invoke('open_project'),
     minimise: () => win.minimize(), close: () => win.close(), on: (n, f) => window.__TAURI__.event.listen(n, e => f(e.payload)),
   };
@@ -14,7 +14,11 @@ const api = window.__TAURI__ ? (() => {
   const born = performance.now(), simOpen = () => q.has('sim') && performance.now() - born < +(q.get('sim') || 9000);
   let state = q.get('state') || 'absent', stop = false, manual = q.has('manual');
   return {
-    newer: async () => { await pause(500); return q.has('renew') ? 14e6 : null; }, async renew() { await pause(4000); if (q.get('renew') === 'fail') throw 'no'; location.search = ''; },
+    newer: async () => { await pause(500); return q.has('renew') ? 14e6 : null; }, resume: async () => (q.get('go') || '').split(',').filter(Boolean),
+    async renew(then) {
+      for (let i = 0; i <= 40; i++) { on.progress?.({ phase: 'download', fraction: i / 40, component: 'installer', label: '', bytes: i * 35e4, total: 14e6 }); await pause(+q.get('step') || 60); }
+      if (q.get('renew') === 'fail') throw 'no'; location.search = `state=outdated&step=${q.get('step') || ''}${then.length ? '&go=' + then : ''}`; await pause(1e6);
+    },
     async scan() {
       await pause(900);
       const bad = q.has('bad');

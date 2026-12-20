@@ -18,7 +18,7 @@ fn main() -> Result<()> {
         ["renew", exe, version] => {
             let (o, exe) = (Origin::detect(), std::path::Path::new(exe));
             match renew::check(&o, version) {
-                Some(n) => println!("{} from {}", n.version, renew::install(&o, &n, exe, &exe.with_file_name("cache"))?.display()),
+                Some(n) => println!("{} from {}", n.version, renew::install(&o, &n, exe, &exe.with_file_name("cache"), &Default::default(), &|_| ())?.display()),
                 None => println!("nothing newer"),
             }
             renew::tidy(exe);
