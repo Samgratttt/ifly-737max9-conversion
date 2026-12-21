@@ -1683,7 +1683,7 @@ dependencies = [
 
 [[package]]
 name = "max9-helper"
-version = "1.0.1"
+version = "1.0.2"
 dependencies = [
  "sysinfo",
  "windows-sys 0.61.2",
@@ -1691,7 +1691,7 @@ dependencies = [
 
 [[package]]
 name = "max9-installer"
-version = "1.0.1"
+version = "1.0.2"
 dependencies = [
  "anyhow",
  "max9core",
@@ -1703,7 +1703,7 @@ dependencies = [
 
 [[package]]
 name = "max9core"
-version = "1.0.1"
+version = "1.0.2"
 dependencies = [
  "anyhow",
  "blake3",

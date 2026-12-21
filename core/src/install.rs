@@ -419,15 +419,30 @@ fn tablet_alive(e: &Env, ix: &Index) -> Result<()> {
     Ok(())
 }
 
+/// Puts the tablet's folder setting right if it isn't: what an older release wrote, or anything else. True if it was wrong.
+pub fn right_folder(e: &Env) -> Result<bool> {
+    let base = e.community.join(BASE_PKG);
+    let f = base.join(EFB_DIR).join("config.ini");
+    let right = format!("WorkFolder={}", win(&e.wasm.join(BASE_PKG)));
+    if !base.join(EFB_DIR).is_dir() || fs::read(&f).is_ok_and(|b| String::from_utf8_lossy(&b).lines().any(|l| l.trim() == right)) {
+        return Ok(false);
+    }
+    if let Ok(m) = fs::metadata(&f) {
+        let mut p = m.permissions();
+        if p.readonly() {
+            #[allow(clippy::permissions_set_readonly_false)]
+            p.set_readonly(false);
+            fs::set_permissions(&f, p)?;
+        }
+    }
+    tablet_config(e, &base)?;
+    write_layout(&base)?;
+    Ok(true)
+}
+
 fn finish(e: &Env, todo: &[&Component], r: &mut Receipt) -> Result<()> {
     link_work(e, r)?;
-    let base = e.community.join(BASE_PKG);
-    let cfg = fs::read_to_string(base.join(EFB_DIR).join("config.ini")).unwrap_or_default();
-    let right = format!("WorkFolder={}", win(&e.wasm.join(BASE_PKG)));
-    if base.join(EFB_DIR).is_dir() && !cfg.lines().any(|l| l.trim() == right) {
-        tablet_config(e, &base)?; // what an older release wrote
-        write_layout(&base)?;
-    }
+    right_folder(e)?;
     startup::fix(&e.exe_xml, &win(&e.max8.join(PLUGIN)), &win(&tablet(e)), helper(e).as_deref(), false)?;
     let work = e.wasm.join(MAX8_PKG).join("work");
     for p in todo.iter().filter_map(|c| c.profile.as_ref()) {

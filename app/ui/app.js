@@ -488,7 +488,7 @@ const wallOf = (pics, cols) => () => wall(pics, cols);
 const ALL = ['N17401', 'PH-CDP', 'TF-ICD', 'A6-FNA', 'N913AK', 'TC-LYA', 'HP-9901CMP', 'N115AM', 'TF-ICB', 'A6-FNB', 'PH-CDR', 'N17423', 'TC-LYB'];
 const wall = (pics = ALL, cols = 5) => { const d = document.createElement('div'); d.className = 'wall'; d.style.setProperty('--cols', cols); pics.forEach((r, i) => { const m = photo(r)(); d.append(m); move(m, [{ transform: 'translateY(120px) rotate(6deg) scale(.6)', opacity: 0 }, { transform: 'none', opacity: 1 }], S.soft, { delay: 260 + i * 45 }); }); return d; };
 // MAX 8 against MAX 9, from the two flight models and the two bodies. One slab at a time, drawn from zero to true scale.
-const VERSUS = [['Length', 39.5, 42.2, 'm'], ['Maximum takeoff weight', 82.2, 88.3, 't'], ['Empty weight, estimated', 45.1, 48.3, 't']];
+const VERSUS = [['Length', 39.5, 42.2, 'm'], ['Maximum takeoff weight', 82.2, 88.3, 't'], ['Empty weight, estimated', 45.1, 49.3, 't']];
 const versus = () => {
   const d = document.createElement('div'); d.className = 'versus';
   if (calm.matches) { d.classList.add('still'); d.innerHTML = VERSUS.map(([n, a, b, u]) => `<p><b>${n}</b>MAX 8 ${a.toFixed(1)} ${u}, MAX 9 ${b.toFixed(1)} ${u}</p>`).join(''); return d; }

@@ -1,13 +1,17 @@
-//! Started by the simulator next to iFly's plugin. Three jobs:
+//! Started by the simulator next to iFly's plugin. Four jobs:
 //! - a flight is restarted: start iFly's plugin again, or the cockpit stays dead (MAX 8 and MAX 9)
 //! - the simulator closes: close iFly's plugin and both tablet programs
 //! - then: start the installer's own copy, which shows a notification if there is an update and ends at once if not
-//! It only ever touches programs in the two iFly folders, found by their full path, and changes no files but its own log.
+//! - all the while: put the MAX 9 tablet's folder setting right, or SimBrief plans never reach the aircraft
+//! It only ever touches programs in the two iFly folders, found by their full path, and changes no files but that setting
+//! and its own log.
 #![windows_subsystem = "windows"]
 mod flights;
+mod folder;
 mod link;
 
 use flights::Flights;
+use folder::Folder;
 use link::{Link, Said};
 use std::io::Write;
 use std::path::{Path, PathBuf};
@@ -23,6 +27,7 @@ struct Places {
     tablets: [PathBuf; 2],
     log: PathBuf,
     installer: PathBuf,
+    setting: PathBuf,
 }
 
 impl Places {
@@ -33,7 +38,7 @@ impl Places {
         let max8 = community.join(r"ifly-aircraft-737max8\Data\Tool");
         let notes = std::env::var_os("MAX9_HELPER_NOTES").or(std::env::var_os("LOCALAPPDATA")).map(PathBuf::from)?.join("iFly 737 MAX 9 Conversion");
         std::fs::create_dir_all(&notes).ok()?;
-        Some(Places { plugin: max8.join("737MAX_Plugin.exe"), tablets: [tool.join(r"EFB\iFly-MAX9-EFB.exe"), max8.join(r"EFB\iFly-EFB.exe")], log: notes.join("helper.log"), installer: notes.join("737 MAX 9 Installer.exe") })
+        Some(Places { plugin: max8.join("737MAX_Plugin.exe"), tablets: [tool.join(r"EFB\iFly-MAX9-EFB.exe"), max8.join(r"EFB\iFly-EFB.exe")], log: notes.join("helper.log"), installer: notes.join("737 MAX 9 Installer.exe"), setting: tool.join(r"EFB\config.ini") })
     }
 
     fn note(&self, s: &str) {
@@ -151,8 +156,11 @@ fn main() {
     let (tx, rx) = channel();
     std::thread::spawn(move || listen(tx));
     let (mut f, mut seen, mut away, mut plugin) = (Flights::default(), false, 0, vec![]);
-    let began = Instant::now();
+    let (began, mut folder) = (Instant::now(), Folder::default());
     loop {
+        if let Some(ok) = folder.look(&p.setting) {
+            p.note(if ok { "put the tablet's WorkFolder right" } else { "the tablet's WorkFolder is wrong, but config.ini can't be written" });
+        }
         while let Ok(s) = rx.try_recv() {
             if !matches!(s, Said::Other(_)) {
                 p.note(&format!("{s:?}"))

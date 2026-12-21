@@ -186,6 +186,13 @@ def mini():
     check("iFly's plugin added too", f"{M8}\\Data\\Tool\\737MAX_Plugin.exe" in xml and "MAX9-Helper.exe" in xml and xml.count("<Launch.Addon>") == 4, xml)
     check("tablet config written", f"PackageFolder={c / BASE}\n" in cfg and f"WorkFolder={wasm / BASE}\n" in cfg, cfg)
     check("painter options written", (wasm / M8 / "work/Livery A.ini").read_text() == "[Options]\n")
+    ini = c / BASE / "Data/Tool/EFB/config.ini"
+    for how in ("folder", "repair"):
+        ini.write_text(cfg.replace(f"WorkFolder={wasm / BASE}\n", f"WorkFolder={wasm / BASE}\\work\n"))
+        ini.chmod(0o444)
+        code, out = run(w, rel, how)
+        check(f"wrong tablet folder, read-only: put right by {how}", code == 0 and ini.read_text() == cfg and layout_ok(c / BASE), out + ini.read_text())
+    check("a right tablet folder is left alone", "put right: false" in run(w, rel, "folder")[1])
     check("no leftovers", sorted(p.name for p in (w / "Packages").iterdir()) == ["Community"])
     check("status is current", run(w, rel, "status")[1].count("current") == 3)
     t = (c / BASE / "Data/new.bin").stat().st_mtime_ns

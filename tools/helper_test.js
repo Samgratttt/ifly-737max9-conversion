@@ -13,9 +13,11 @@ const msg = (kind, body) => Buffer.concat([u32(12 + body.length, 5, kind), body]
 (async () => {
   let sock, got = Buffer.alloc(0); const srv = net.createServer(s => { sock = s; s.on('data', d => got = Buffer.concat([got, d])); s.on('error', () => {}); }).listen(pipe);
   const env = { ...process.env, MAX9_HELPER_PIPE: pipe, MAX9_HELPER_SIM: 'pretendsim2024', MAX9_HELPER_NOTES: T }, go = x => spawn(x, [], { stdio: 'ignore', env }), log = () => fs.readFileSync(T + '/iFly 737 MAX 9 Conversion/helper.log', 'utf8');
+  const cfg = m9 + '/EFB/config.ini', good = '[Setting]\r\nWorkFolder=C:\\W\\ifly-mod-737max9-stretch\r\nAutoConnect=1\r\n', wrong = good.replace('stretch', 'stretch\\work'), now = () => fs.readFileSync(cfg, 'utf8'); fs.writeFileSync(cfg, wrong); fs.chmodSync(cfg, 0o444);
   const sim = go(simExe); for (const x of Object.values(exes)) go(x); let gone = false; const h = go(m9 + '/MAX9-Helper.exe'); h.on('exit', () => gone = true);
   try {
     await wait(2500); ok('connects and asks for the four events', got.length === 16 + 280 + 4 * (16 + 260) + 16 + 260 && got.readUInt32LE(8) === 0xf0000001 && got.includes('FlightLoaded'), got.length);
+    ok('wrong tablet folder put right at the start', now() === good && /WorkFolder right/.test(log()), now()); fs.writeFileSync(cfg, wrong); await wait(2500); ok('and again when it is written during the flight', now() === good, now());
     const twin = go(m9 + '/MAX9-Helper.exe'); ok('a second one leaves', await new Promise(r => { twin.on('exit', () => r(true)); setTimeout(() => r(false), 2000); }));
     ok('no notification while flying', !pids(inst).length); const first = pids(exes.plugin); sock.write(file(4, 'SimObjects\\Airplanes\\iFly 737-MAX9\\aircraft.CFG')); sock.write(file(3, 'flight.FLT')); await wait(9000);
     ok('first flight: plugin left alone', pids(exes.plugin)[0] === first[0]);

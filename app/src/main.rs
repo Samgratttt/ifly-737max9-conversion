@@ -300,7 +300,13 @@ fn main() {
     }
     std::thread::spawn(|| {
         let _ = std::env::current_exe().map(|e| renew::tidy(&e));
-        corner::settle()
+        corner::settle();
+        // the tablet's folder setting, on every start: nobody should have to know about Repair for that
+        if let Ok(e) = max9core::env::Env::detect() {
+            if !e.sim_running() && !install::receipt(&e).components.is_empty() {
+                let _ = install::right_folder(&e);
+            }
+        }
     });
     tauri::Builder::default()
         .manage(App::default())

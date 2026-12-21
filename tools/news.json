@@ -1,4 +1,6 @@
 [
+  {"version": "1.0.2", "title": "SimBrief plans arrive", "text": "The tablet checks where it saves your flight plan and puts it right by itself. Send all data and Read from SimBrief OFP now reach the aircraft.", "show": "Sent"},
+  {"version": "1.0.2", "title": "Same weight as SimBrief", "text": "The empty weight is now the one SimBrief uses for the MAX 9, so your zero fuel weight is closer to your plan.", "show": "ZFW"},
   {"version": "1.0.1", "title": "Calmer rudder", "text": "The rudder no longer moves more than you ask for at low speed. Use more pedal in a crosswind.", "show": "Yaw"},
   {"version": "1.0.1", "title": "Window blinds", "text": "The ten blinds in the longer part of the cabin open and close.", "show": "10"},
   {"version": "1.0.1", "title": "Knobs", "text": "Left click turns speed and altitude down, right click turns them up. Push SPD INTV or ALT INTV next to them.", "show": "Turn"}
