@@ -51,6 +51,9 @@ struct Todo {
     group: String,
 }
 
+const IN_USE: &str = "iFly 737-MAX9/model/iFly737Max_INTERIOR.xml";
+const SPARE: &str = "SimObjects/Airplanes/iFly 737-MAX8/VCStyle/iFly/iFly737Max_INTERIOR.xml";
+
 fn scan(root: &Path) -> Vec<Known> {
     let v: Vec<String> = walkdir::WalkDir::new(root)
         .sort_by_file_name()
@@ -104,6 +107,8 @@ fn main() -> Result<()> {
                     files.push(FileEntry { path, size: 0, hash: k.hash, src: None, blob: None });
                     continue;
                 }
+                // the cockpit file in use is made from iFly's spare copy: the one in use changes with the pilot's switch style
+                let spare = k.path.ends_with(IN_USE).then(|| by_rel.get(&SPARE.to_lowercase()).copied()).flatten();
                 if let Some(s) = by_hash.get(k.hash.as_str()) {
                     copied += k.size;
                     files.push(FileEntry { path, size: k.size, hash: k.hash, src: Some(source(s)), blob: None });
@@ -112,7 +117,7 @@ fn main() -> Result<()> {
                 let m8rel = k.path.replace("iFly 737-MAX9", "iFly 737-MAX8").replace("_MAX9/", "/").replace(TABLET, TABLET_OLD).to_lowercase();
                 let name = k.path.rsplit('/').next().unwrap().to_lowercase();
                 let near = || by_name.get(&name).and_then(|v| v.iter().max_by_key(|m| (m.size == k.size, m.size)).copied());
-                let src = by_rel.get(&m8rel).copied().or_else(near).filter(|m| m.size > 0);
+                let src = spare.or_else(|| by_rel.get(&m8rel).copied()).or_else(near).filter(|m| m.size > 0);
                 let id = match src {
                     Some(s) => hash(format!("{}+{}", s.hash, k.hash).as_bytes()),
                     None => k.hash.clone(),
@@ -189,6 +194,12 @@ fn main() -> Result<()> {
             data.extend_from_slice(c);
         }
         flush(&mut data, &mut n)?;
+    }
+
+    // a release always starts from iFly Default, whatever style this PC's own aircraft has at the moment
+    let of = |end: &str| comps.iter().flat_map(|c| &c.files).find(|f| f.path.ends_with(end)).map(|f| &f.hash);
+    if of(IN_USE) != of("iFly 737-MAX9/VCStyle/iFly/iFly737Max_INTERIOR.xml") {
+        bail!("the MAX 9 to pack isn't on iFly Default")
     }
 
     // last line of defence: nothing private by name, no file that is byte for byte iFly's

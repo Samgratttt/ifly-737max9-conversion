@@ -191,8 +191,9 @@ impl Drop for Busy {
     }
 }
 
+/// True when the MAX 8's cockpit file is one this installer doesn't know, so the switch style couldn't be copied.
 #[tauri::command]
-async fn apply(ids: Vec<String>, app: AppHandle) -> Result<(), String> {
+async fn apply(ids: Vec<String>, app: AppHandle) -> Result<bool, String> {
     let busy = Busy::take(&app)?;
     off_thread(move || {
         let _busy = busy;
@@ -204,7 +205,10 @@ async fn apply(ids: Vec<String>, app: AppHandle) -> Result<(), String> {
             taskbar(&h, Some(p.fraction));
             let _ = h.emit("progress", p);
         })
-        .map(|_| corner::settle())
+        .map(|r| {
+            corner::settle();
+            r.other_cockpit
+        })
         .map_err(text)
     })
     .await
@@ -301,10 +305,11 @@ fn main() {
     std::thread::spawn(|| {
         let _ = std::env::current_exe().map(|e| renew::tidy(&e));
         corner::settle();
-        // the tablet's folder setting, on every start: nobody should have to know about Repair for that
+        // the tablet's folder setting and the switch style, on every start: nobody should have to know about Repair for that
         if let Ok(e) = max9core::env::Env::detect() {
             if !e.sim_running() && !install::receipt(&e).components.is_empty() {
                 let _ = install::right_folder(&e);
+                let _ = install::follow_style(&e);
             }
         }
     });

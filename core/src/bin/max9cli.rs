@@ -1,4 +1,4 @@
-//! The installer without its window, for tests: max9cli status | install <all|id...> | repair | folder | startup [fix] | uninstall
+//! The installer without its window, for tests: max9cli status | install <all|id...> | repair | folder | style | startup [fix] | uninstall
 //! max9cli stamp <installer.exe> <version> <release folder>      adds the installer and installer.json to a release
 //! max9cli renew <installer.exe> <its version>                   updates that installer from the release
 use anyhow::Result;
@@ -47,6 +47,7 @@ fn main() -> Result<()> {
             };
             let r = install::apply(&e, &ix, &o, &ids, &stop, &on)?;
             println!("installed {} in {:.0} s: {:?}", r.version, t.elapsed().as_secs_f32(), r.components.keys().collect::<Vec<_>>());
+            println!("other cockpit: {}", r.other_cockpit);
         }
         Some("repair") => {
             let o = Origin::detect();
@@ -54,6 +55,7 @@ fn main() -> Result<()> {
             println!("checked {}, fixed {:?}", r.checked, r.fixed);
         }
         Some("folder") => println!("put right: {}", install::right_folder(&e)?),
+        Some("style") => println!("style: {:?}", install::follow_style(&e)?),
         Some("startup") => {
             if a.get(1).map(String::as_str) == Some("fix") {
                 install::startup_fix(&e)?

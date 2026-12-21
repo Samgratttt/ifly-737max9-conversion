@@ -387,7 +387,7 @@ $('go').onclick = () => {
 /* a newer installer goes first: it takes this one's place, reopens into the same black room and carries on at the same percentage */
 const HALF = .1;
 async function install(ids = selection(), note = false, resumed = false, from = resumed ? HALF : 0) {
-  let fine = false; const was = note || resumed || data.items.some(i => i.state === 'outdated');
+  let fine = false, odd = false; const was = note || resumed || data.items.some(i => i.state === 'outdated');
   await work(async () => {
     if (resumed) { await resumed; if (blocked) throw 'Cancelled'; }
     if (newer) {
@@ -397,8 +397,9 @@ async function install(ids = selection(), note = false, resumed = false, from = 
     }
     lampDue = ids.includes('lights') && data.items.some(i => i.id === 'lights' && i.state !== 'current');
     if (!ids.length) throw 'Cancelled';                      // an empty list would mean: remove everything
-    await api.apply(ids); fine = true;
+    odd = await api.apply(ids); fine = true;
   }, { title: was ? 'Updated' : 'Installed', text: 'In the simulator, pick iFly 737-MAX9.', ring: true }, true, resumed ? true : note ? $('note') : undefined, from);
+  if (odd) await ask({ title: 'iFly Default switches', body: 'Another add-on changed the cockpit file of your MAX 8, so its switch style couldn’t be read. The MAX 9 uses iFly Default.', yes: 'OK' });
   if (!fine || !news().length) return;
   await wait(1600); showNews();
 }

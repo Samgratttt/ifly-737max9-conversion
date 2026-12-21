@@ -121,6 +121,11 @@ def mini():
     put(m8 / "Data/Tool/EFB/iFly-EFB.exe", b"tablet" * 9000)
     put(m8 / "Data/Tool/737MAX_Plugin.exe", b"plugin")
     put(m8 / "Data/same.bin", rnd.randbytes(50_000))
+    A8, A9, X = "SimObjects/Airplanes/iFly 737-MAX8", "SimObjects/Airplanes/iFly 737-MAX9", "iFly737Max_INTERIOR.xml"
+    knobs = {"iFly": b"<left and right click>" * 3000, "MSFS": b"<drag, push and wheel>" * 3000}  # same size, like the real ones
+    for s, d in {**{f"VCStyle/{k}": v for k, v in knobs.items()}, "model": knobs["iFly"]}.items():
+        put(m8 / A8 / s / X, d)
+        put(made / BASE / A9 / s / X, d + b"<nine>" * (1 if b"drag" in d else 2))
     b = made / BASE
     put(b / "manifest.json", '{"title": "max9"}')
     put(b / "SimObjects/Airplanes/iFly 737-MAX9/model/iFly737Max.gltf", model[:400_000] + b"plug" * 500 + model[400_000:])
@@ -389,6 +394,45 @@ def mini():
     check("blocked tablet is reported", code != 0 and "antivirus" in out and "iFly-MAX9-EFB.exe" in out, out)
     code, out = run(w, rel2, "repair")
     check("repair brings the tablet back", code == 0 and (c / BASE / tab).is_file(), out)
+
+    # iFly's two switch styles: the MAX 9 has the MAX 8's, whichever it is and whenever it changes
+    ix = json.loads((rel / "index.json").read_text())
+    f = next(f for f in ix["components"][0]["files"] if f["path"].endswith(f"model/{X}"))
+    check("cockpit is built from iFly's spare copy", f["src"]["path"] == f"{A8}/VCStyle/iFly/{X}", f)
+    for first, then in (("MSFS", "iFly"), ("iFly", "MSFS")):
+        w, c = world("w-style-" + first)
+        theirs, ours = c / M8 / A8 / "model" / X, c / BASE / A9 / "model" / X
+        nine = {s: (b / A9 / "VCStyle" / s / X).read_bytes() for s in knobs}
+        put(theirs, knobs[first])
+        eight = snap(c / M8)
+        code, out = run(w, rel, "install", "all")
+        check(f"{first}: installs with it", code == 0 and ours.read_bytes() == nine[first] and layout_ok(c / BASE) and "other cockpit: false" in out, out)
+        s = snap(w)
+        code, out = run(w, rel, "repair")
+        check(f"{first}: repair finds nothing wrong", code == 0 and "fixed []" in out and snap(w) == s, out)
+        put(ours, nine[first][:-1] + b"?")
+        code, out = run(w, rel, "repair")
+        check(f"{first}: repair fixes a damaged cockpit, same style", code == 0 and out.count(X) == 1 and ours.read_bytes() == nine[first] and layout_ok(c / BASE), out)
+        code, out = run(w, rel2, "install", "all")
+        check(f"{first}: an update keeps it", code == 0 and ours.read_bytes() == nine[first] and layout_ok(c / BASE), out)
+        check(f"{first}: the MAX 8 is only read", snap(c / M8) == eight)
+        put(theirs, knobs[then])
+        with open(ours, "rb"):
+            s = snap(w)
+            code, out = run(w, rel2, "style")
+            check(f"{first} to {then}, file in use: nothing changes", code != 0 and "in use" in out and snap(w) == s, out)
+        code, out = run(w, rel2, "style")
+        check(f"{first} to {then}: follows when the installer opens", "Changed" in out and ours.read_bytes() == nine[then] and layout_ok(c / BASE), out)
+        check("and only once", "Same" in run(w, rel2, "style")[1])
+        put(theirs, knobs[first])
+        code, out = run(w, rel2, "repair")
+        check(f"{then} to {first}: repair follows too", code == 0 and out.count(X) == 1 and ours.read_bytes() == nine[first] and layout_ok(c / BASE), out)
+        put(theirs, "another add-on's cockpit")
+        s = snap(w)
+        check("a cockpit of another add-on: opening changes nothing", "Other" in run(w, rel2, "style")[1] and snap(w) == s)
+        code, out = run(w, rel, "install", "all")
+        check("and installing uses iFly Default and says so", code == 0 and ours.read_bytes() == nine["iFly"] and "other cockpit: true" in out, out)
+    refuses("changed spare cockpit", f"changed file: {A8}/VCStyle/", prepare=lambda w, c: put(c / M8 / A8 / "VCStyle/MSFS" / X, "x"))
 
     # work folder that already has something in it
     w, c = world("w3")

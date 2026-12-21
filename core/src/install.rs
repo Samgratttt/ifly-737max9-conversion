@@ -34,6 +34,9 @@ pub struct Receipt {
     pub components: BTreeMap<String, Installed>,
     /// work-folder links of the MAX 9
     pub links: Vec<PathBuf>,
+    /// the aircraft was built now, and on iFly Default because the MAX 8's cockpit file is neither of iFly's two
+    #[serde(skip)]
+    pub other_cockpit: bool,
 }
 
 #[derive(Serialize, Deserialize, Clone, Debug)]
@@ -440,9 +443,52 @@ pub fn right_folder(e: &Env) -> Result<bool> {
     Ok(true)
 }
 
-fn finish(e: &Env, todo: &[&Component], r: &mut Receipt) -> Result<()> {
+/// iFly's two switch styles are two versions of one cockpit file: iFly Manager copies the chosen one over `model/`.
+/// The MAX 9 has its own two, and uses the one that goes with the MAX 8's.
+const COCKPIT: &str = "iFly737Max_INTERIOR.xml";
+const STYLES: [&str; 2] = ["iFly", "MSFS"];
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum Cockpit {
+    /// the MAX 9 already had the MAX 8's style (or there is no MAX 9)
+    Same,
+    Changed,
+    /// the MAX 8's file is neither of the two, so another add-on changed it: nothing was done
+    Other,
+}
+
+fn cockpit_path(plane: &str, folder: &str) -> String {
+    format!("SimObjects/Airplanes/iFly 737-{plane}/{folder}/{COCKPIT}")
+}
+
+/// Gives the MAX 9 the switch style chosen for the MAX 8. The MAX 8 is only read.
+pub fn follow_style(e: &Env) -> Result<Cockpit> {
+    let base = e.community.join(BASE_PKG);
+    let live = base.join(cockpit_path("MAX9", "model"));
+    let Ok(now) = fs::read(&live) else { return Ok(Cockpit::Same) };
+    let Ok(theirs) = fs::read(e.max8.join(cockpit_path("MAX8", "model"))) else { return Ok(Cockpit::Other) };
+    let Some(style) = STYLES.iter().find(|s| fs::read(e.max8.join(cockpit_path("MAX8", &format!("VCStyle/{s}")))).is_ok_and(|d| d == theirs)) else { return Ok(Cockpit::Other) };
+    let new = base.join(cockpit_path("MAX9", &format!("VCStyle/{style}")));
+    let new = fs::read(&new).with_context(|| format!("Couldn't read {}", win(&new)))?;
+    if new == now {
+        return Ok(Cockpit::Same);
+    }
+    // written beside it first, so a full disk or a crash can't leave half a cockpit
+    let tmp = live.with_extension("tmp");
+    let placed = fs::write(&tmp, &new).and_then(|_| fs::rename(&tmp, &live));
+    if placed.is_err() {
+        let _ = fs::remove_file(&tmp);
+    }
+    placed.with_context(|| format!("{} is in use. Close the simulator, then try again.", win(&live)))?;
+    write_layout(&base)?;
+    Ok(Cockpit::Changed)
+}
+
+fn finish(e: &Env, todo: &[&Component], r: &mut Receipt) -> Result<Cockpit> {
     link_work(e, r)?;
     right_folder(e)?;
+    let cockpit = follow_style(e)?;
+    r.other_cockpit = cockpit == Cockpit::Other && todo.iter().any(|c| c.packages.iter().any(|p| p == BASE_PKG));
     startup::fix(&e.exe_xml, &win(&e.max8.join(PLUGIN)), &win(&tablet(e)), helper(e).as_deref(), false)?;
     let work = e.wasm.join(MAX8_PKG).join("work");
     for p in todo.iter().filter_map(|c| c.profile.as_ref()) {
@@ -451,7 +497,7 @@ fn finish(e: &Env, todo: &[&Component], r: &mut Receipt) -> Result<()> {
             fs::write(f, &p.text)?
         }
     }
-    Ok(())
+    Ok(cockpit)
 }
 
 fn win(p: &Path) -> String {
@@ -547,12 +593,21 @@ pub fn repair(e: &Env, ix: &Index, o: &Origin, stop: &AtomicBool, on: &(dyn Fn(P
             };
         }
     };
+    // the cockpit file may be either of the MAX 9's two styles
+    let slot = format!("{BASE_PKG}/{}", cockpit_path("MAX9", "model"));
+    let styles: Vec<&FileEntry> = all.iter().map(|(_, f)| *f).filter(|f| STYLES.iter().any(|s| f.path == format!("{BASE_PKG}/{}", cockpit_path("MAX9", &format!("VCStyle/{s}"))))).collect();
     let bad: Vec<(&Component, &FileEntry)> = pool
         .install(|| {
             all.par_iter()
                 .map(|(c, f)| {
                     check_stop(stop)?;
-                    let ok = good(&e.community.join(&f.path), f)?;
+                    let p = e.community.join(&f.path);
+                    let mut ok = good(&p, f)?;
+                    if !ok && f.path == slot {
+                        for s in &styles {
+                            ok = ok || good(&p, s)?
+                        }
+                    }
                     m.add(f.size as i64, &c.title, &c.id);
                     Ok((!ok).then_some((*c, *f)))
                 })
@@ -635,7 +690,9 @@ pub fn repair(e: &Env, ix: &Index, o: &Origin, stop: &AtomicBool, on: &(dyn Fn(P
         let mut r = receipt(e);
         let post = finish(e, &mine, &mut r);
         save_receipt(e, &r)?;
-        post?;
+        if post? == Cockpit::Changed && !bad.iter().any(|(_, f)| f.path == slot) {
+            lists.push(slot.clone())
+        }
         tablet_alive(e, ix)
     };
     let done = work();

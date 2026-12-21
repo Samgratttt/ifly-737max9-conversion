@@ -1,4 +1,5 @@
 [
+  {"version": "1.0.3", "title": "Both switch styles", "text": "Installs with iFly Default or MSFS Style, and the MAX 9 uses the same one as your MAX 8. If you switch later, close the simulator and open this installer once.", "show": "Click"},
   {"version": "1.0.2", "title": "SimBrief plans arrive", "text": "The tablet checks where it saves your flight plan and puts it right by itself. Send all data and Read from SimBrief OFP now reach the aircraft.", "show": "Sent"},
   {"version": "1.0.2", "title": "Same weight as SimBrief", "text": "The empty weight is now the one SimBrief uses for the MAX 9, so your zero fuel weight is closer to your plan.", "show": "ZFW"},
   {"version": "1.0.1", "title": "Calmer rudder", "text": "The rudder no longer moves more than you ask for at low speed. Use more pedal in a crosswind.", "show": "Yaw"},
