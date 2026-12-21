@@ -22,13 +22,18 @@ for name in ("templates\\js\\Performance\\performance.js", "templates\\js\\Perfo
     for k, v in checks.items():
         print(("ok  " if v else "FAIL"), name.split("\\")[-1], k)
         ok &= v
+# Features the sim's tablet browser lacks (iFly's own code avoids them too) must not be in our code.
+code = efb_max9.takeoff_code()
+for feat in (".finally(", "globalThis", "?.", "??", "Object.fromEntries", ".flat(", ".flatMap(", "matchAll", "replaceAll"):
+    v = feat not in code
+    print(("ok  " if v else "FAIL"), "sim engine: no", feat); ok &= v
 # The sim's tablet browser has no globalThis: the MAX 9 code must still load there, and iFly's code after it must run
 # even if ours throws (otherwise the Performance app fails with "function is not a constructor").
 js = r"""
 const vm = require('vm'), fs = require('fs');
 const code = fs.readFileSync(process.argv[1], 'utf8');
 const run = extra => { const ctx = {}; ctx.window = ctx; vm.createContext(ctx);
-  vm.runInContext('delete globalThis.globalThis;' + extra, ctx); vm.runInContext(code + '\nwindow.after = 1;', ctx); return ctx; };
+  vm.runInContext('delete globalThis.globalThis; delete Promise.prototype.finally;' + extra, ctx); vm.runInContext(code + '\nwindow.after = 1;', ctx); return ctx; };
 const a = run('');
 const b = run('Object.defineProperty(window, "M9TO_ACAP", { set() { throw new Error("boom"); } });');
 console.log(JSON.stringify({ loads: typeof a.M9TO === 'object' && !!a.M9TO.page && !!a.M9TO_ACAP, after: a.after === 1, afterOnError: b.after === 1 }));

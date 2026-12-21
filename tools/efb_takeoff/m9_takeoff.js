@@ -43,7 +43,7 @@
         const out = { v1: num(r.speeds_v1), vr: num(r.speeds_vr), v2: num(r.speeds_v2),
             maxKg: Math.round(num(r.max_weight) * k), plannedKg: Math.round(num(c.planned_weight) * k), tempC: num(c.temperature),
             flaps: num(r.flap_setting) };
-        if (!Object.values(out).every(Number.isFinite)) return null;
+        if (!Object.keys(out).every(k => Number.isFinite(out[k]))) return null;
         const th = String(r.thrust_setting || '').toUpperCase();   // e.g. TO, TO1, TO-2, D-TO2
         const m = th.match(/TO-?([12])?$/);
         out.rating = m && m[1] ? Number(m[1]) : 0;

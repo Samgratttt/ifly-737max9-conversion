@@ -1,6 +1,7 @@
 /* MAX 9 takeoff page glue (browser only): when iFly says a weight is too heavy, finds the heaviest it accepts and any
    flap setting that works; otherwise adds SimBrief and the Boeing runway check to iFly's own result table.
-   Needs window.M9TO (m9_takeoff.js) and window.M9TO_ACAP. No globalThis: the sim's tablet browser lacks it. */
+   Needs window.M9TO (m9_takeoff.js) and window.M9TO_ACAP. The sim's tablet browser is old: no global-this
+   object and no Promise finally (iFly's code avoids both), so neither is used here. */
 (function () {
     const M = window.M9TO;
     if (!M) return;
@@ -121,8 +122,8 @@
             if (page.currentTab !== 'takeOff') return false;
             if (busy) return true;
             busy = true;
-            run(page).catch(() => page.showCalculationErrorPopup(-1, 'Calculation failed'))
-                .finally(() => { busy = false; });
+            const free = () => { busy = false; };
+            run(page).catch(() => page.showCalculationErrorPopup(-1, 'Calculation failed')).then(free, free);
             return true;
         }
     };

@@ -22,7 +22,7 @@ function setup({ refuseAbove = 1e9, simbrief = null, units = 'kg', accept = null
     }, TICK);
     ticker.unref();
     const ctx = {
-        console, setTimeout, Promise, Object, Math, String, Number, Array, JSON, Date, encodeURIComponent,
+        console, setTimeout, Object, Math, String, Number, Array, JSON, Date, encodeURIComponent,
         addEventListener: (type, fn) => { if (type === 'iflyDataUpdated') handlers.push(fn); },
         document: {
             querySelector: s => s.includes('.perf-result') ? area : fields[s] || null,
@@ -39,7 +39,10 @@ function setup({ refuseAbove = 1e9, simbrief = null, units = 'kg', accept = null
     listener.getErrorDescription = (code, m) => (m && m.trim() !== '') ? m.trim() : 'DEFAULT';
     ctx.Toast = { info: m => notes.push(m) };
     ctx.window = ctx; ctx.globalThis = ctx; ctx.perfResultListener = listener;
-    for (const f of ['m9_takeoff.js', 'm9_takeoff_page.js']) vm.runInNewContext(fs.readFileSync(path.join(__dirname, f), 'utf8'), ctx);
+    // the sim's tablet browser has no Promise.prototype.finally (iFly's code avoids it too)
+    vm.createContext(ctx);
+    vm.runInContext('delete Promise.prototype.finally;', ctx);
+    for (const f of ['m9_takeoff.js', 'm9_takeoff_page.js']) vm.runInContext(fs.readFileSync(path.join(__dirname, f), 'utf8'), ctx);
     ctx.M9TO_ACAP = require('./acap_max9.json');
     const page = {
         currentTab: 'takeOff',
