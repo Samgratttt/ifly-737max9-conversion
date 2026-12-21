@@ -1,6 +1,6 @@
 [package]
 name = "max9core"
-version = "1.0.0"
+version = "1.0.1"
 edition = "2021"
 description = "Builds a 737 MAX 9 from the user's own iFly 737 MAX 8"
 

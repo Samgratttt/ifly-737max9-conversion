@@ -8,7 +8,7 @@ Turns your iFly 737 MAX 8 into a 737 MAX 9 in Microsoft Flight Simulator 2024.
 - **MAX 9 handling:** its own weights, balance and flap lift, so it flies and flares like the longer jet
 - **Moving engines** that sway on their mounts with bumps and touchdowns
 - **New lighting**, outside and in the cabin, fitted to the new length
-- **A 737-9 cockpit:** the FMC and tablet use MAX 9 figures, and the speed and altitude knobs push in
+- **A 737-9 cockpit:** the FMC and tablet use MAX 9 figures
 - **A takeoff calculator for MAX 9 weights:** when a weight is too heavy for the runway, the tablet works out the heaviest one that works and which flaps do; it also compares with your SimBrief plan and Boeing's MAX 9 runway chart
 - **Calmer nose-wheel steering** with rudder pedals or a joystick while taxiing
 - **Restart a flight without trouble:** the cockpit comes back by itself, and the iFly programs close together with the simulator

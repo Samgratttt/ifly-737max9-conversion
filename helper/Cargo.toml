@@ -1,6 +1,6 @@
 [package]
 name = "max9-helper"
-version = "1.0.0"
+version = "1.0.1"
 edition = "2021"
 description = "Runs next to the simulator: reconnects iFly's plugin after a flight restart and closes the iFly programs with the simulator"
 

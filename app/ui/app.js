@@ -524,7 +524,7 @@ const TOUR = [
   ['178 seats', 'The extra rows, windows and bins line up with the rest of the cabin, and the cabin lights run its full length.', pair('cabin', 'cabin-blue')],
   ['Engine sway', 'They sway on their mounts with bumps and touchdowns. You can see it from outside and from a window seat.', photo('wobble')],
   ['New lights', 'Wing and landing lights are placed for the longer body, and the engine fin casts a shadow.', () => { const d = pair('shadow', 'shadow')(); d.firstChild.replaceWith(Bulb.page()); return d; }],
-  ['737-9 inside', 'The FMC and tablet use MAX 9 weights. Left-click the speed and altitude knobs to push them.', photo('cockpit')],
+  ['737-9 inside', 'The FMC and tablet use MAX 9 weights.', photo('cockpit')],
   ['Firmer flare', 'Weights, balance and flap lift are the MAX 9’s own. Watch the tail when you rotate.', photo('PH-CDP')],
   ['13 liveries', 'From eight airlines, refitted to the longer body.', () => wall()],
 ];
