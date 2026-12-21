@@ -39,10 +39,11 @@ function drawMark(svg) { svg.innerHTML = MARK.map(d => `<path fill-rule="evenodd
 
 /* Motion blur: a smear along one direction, as strong as the thing is fast. */
 function smear(el) {
-  const ns = 'http://www.w3.org/2000/svg', f = document.createElementNS(ns, 'filter'), g = document.createElementNS(ns, 'feGaussianBlur'), id = 'smear' + document.getElementById('smears').childElementCount; let on = false;
+  const ns = 'http://www.w3.org/2000/svg', f = document.createElementNS(ns, 'filter'), g = document.createElementNS(ns, 'feGaussianBlur'), id = 'smear' + (smear.n = (smear.n || 0) + 1); let on = false;
   f.id = id; for (const [k, v] of [['x', '-20%'], ['y', '-30%'], ['width', '140%'], ['height', '160%'], ['color-interpolation-filters', 'sRGB']]) f.setAttribute(k, v);
   f.append(g); document.getElementById('smears').append(f);
-  return (x, y) => { const want = x > .4 || y > .4; if (want) g.setAttribute('stdDeviation', `${x.toFixed(1)} ${y.toFixed(1)}`); if (want !== on) { on = want; el.style.filter = on ? `url(#${id})` : ''; } };
+  const blur = (x, y) => { const want = x > .4 || y > .4; if (want) g.setAttribute('stdDeviation', `${x.toFixed(1)} ${y.toFixed(1)}`); if (want !== on) { on = want; el.style.filter = on ? `url(#${id})` : ''; } };
+  blur.gone = () => f.remove(); return blur;
 }
 /** Pull something into focus (or out of it). */
 const focus = (el, from, to, ms, ease = 'cubic-bezier(.2,.7,.1,1)', opt = {}) => calm.matches ? Promise.resolve() : el.animate([{ filter: `blur(${from[0]}px)`, transform: `scale(${from[1]})`, opacity: from[2] ?? 1 }, { filter: `blur(${to[0]}px)`, transform: `scale(${to[1]})`, opacity: to[2] ?? 1 }], { duration: ms, easing: ease, fill: 'backwards', ...opt }).finished.catch(() => {});

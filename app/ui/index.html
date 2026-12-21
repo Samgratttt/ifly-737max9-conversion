@@ -9,6 +9,7 @@
 <body class="booting">
 <svg width="0" height="0" aria-hidden="true" style="position:absolute">
   <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4.5 4.5"/></symbol>
+  <symbol id="i-back" viewBox="0 0 24 24"><path d="M20 12H5m6-6.5L4.5 12l6.5 6.5"/></symbol>
   <symbol id="i-x" viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18"/></symbol>
   <symbol id="i-min" viewBox="0 0 24 24"><path d="M6 12h12"/></symbol>
   <symbol id="i-grid" viewBox="0 0 24 24"><path d="M4.5 5h6v5h-6zM13.5 5h6v5h-6zM4.5 14h6v5h-6zM13.5 14h6v5h-6z"/></symbol>
@@ -36,12 +37,18 @@
 <main id="main" inert>
   <section class="stage" id="stage" tabindex="0" aria-label="Liveries. Use the left and right arrow keys."></section>
   <div class="cells" id="cells" hidden></div>
+  <section class="regs" id="regs" aria-label="Registrations" hidden>
+    <button class="reg-exit" id="reg-exit" type="button"><svg aria-hidden="true"><use href="#i-back"/></svg><span id="reg-exit-text"></span></button>
+    <i class="reg-fly" id="reg-fly" aria-hidden="true" hidden></i>
+    <div class="reg-side"><label class="find"><svg aria-hidden="true"><use href="#i-search"/></svg><input id="reg-in" type="text" placeholder="Find a registration" aria-label="Find a registration" spellcheck="false" autocomplete="off"></label>
+    <div class="reg-list" id="reg-scroll"><div id="reg-boxes" aria-hidden="true"></div><div class="reg-cells" id="reg-list"></div></div></div>
+  </section>
 
   <section class="low" id="low">
     <h1 class="big" id="title" aria-live="polite"></h1>
     <div class="meta" id="meta">
       <button class="pick" id="pick" type="button" role="switch" aria-checked="true"><span class="sw"><i></i></span><span id="pick-label">Included</span></button>
-      <p id="sub"></p>
+      <button class="link" id="reg-open" type="button" hidden></button><p id="sub"></p><button class="link" id="reg-all" type="button" hidden></button>
     </div>
     <div class="checks" id="checks" hidden></div>
     <div class="count" id="count" hidden>
@@ -63,6 +70,7 @@
   <div class="sr" id="live" role="status" aria-live="polite"></div>
 </main>
 
+<canvas class="paint" id="paint" aria-hidden="true" hidden></canvas>
 <div class="now" id="now" aria-hidden="true" hidden></div>
 <div class="big odo" id="pct-odo" aria-hidden="true" hidden></div>
 
@@ -82,11 +90,15 @@
 <canvas class="boot" id="boot" aria-hidden="true"></canvas>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs id="smears"></defs></svg>
 <script src="motion.js"></script>
+<script src="regs.js"></script>
 <script src="backend.js"></script>
 <script src="gallery.js"></script>
+<script src="plane.js"></script>
 <script src="flow.js"></script>
 <script src="bulb.js"></script>
 <script src="boot.js"></script>
+<script src="paint.js"></script>
+<script src="boxes.js"></script>
 <script src="app.js"></script>
 </body>
 </html>

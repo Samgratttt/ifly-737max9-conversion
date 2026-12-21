@@ -35,6 +35,8 @@ struct Scan {
     items: Vec<Item>,
     /// the aircraft is in Community, whoever put it there
     installed: bool,
+    /// liveries on this PC that have another name in this release
+    moved: Vec<max9core::bundle::Moved>,
     news: Vec<max9core::bundle::News>,
     /// what the simulator starts by itself
     startup: max9core::startup::Startup,
@@ -78,11 +80,13 @@ async fn scan(app: AppHandle) -> Result<Scan, String> {
         match ix {
             Ok(ix) => {
                 let st = env.as_ref().map(|e| install::status(e, &ix)).unwrap_or_default();
+                s.moved = env.as_ref().map(|e| install::moves(e, &ix)).unwrap_or_default();
                 s.version = ix.version.clone();
                 s.news = ix.news.clone();
                 s.items = ix
                     .components
                     .iter()
+                    .filter(|c| c.kind != "set")
                     .map(|c| Item {
                         id: c.id.clone(),
                         kind: c.kind.clone(),
@@ -155,10 +159,15 @@ async fn renew_self(then: Vec<String>, app: AppHandle) -> Result<(), String> {
 }
 
 #[tauri::command]
-fn measure(ids: Vec<String>, app: State<App>) -> Option<Size> {
-    let g = app.index.lock().unwrap();
-    let (download, disk) = install::sizes(g.as_ref()?, &ids, &Origin::detect());
-    Some(Size { download, disk })
+async fn measure(ids: Vec<String>, app: AppHandle) -> Option<Size> {
+    tauri::async_runtime::spawn_blocking(move || {
+        let a = app.state::<App>();
+        let g = a.index.lock().unwrap();
+        let (download, disk) = install::cost(Env::detect().ok().as_ref(), g.as_ref()?, &ids, &Origin::detect());
+        Some(Size { download, disk })
+    })
+    .await
+    .ok()?
 }
 
 /// Progress on the taskbar button, so it can be followed with the window minimised.

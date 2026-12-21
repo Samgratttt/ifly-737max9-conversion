@@ -14,10 +14,10 @@ const Gallery = (() => {
     uv = p + .5;
   }`;
   const FS = `#version 300 es
-  precision highp float; in vec2 uv; uniform sampler2D tex; uniform vec2 size; uniform float flip, alpha, ready, time, round_, dark; out vec4 c;
+  precision highp float; in vec2 uv; uniform sampler2D tex; uniform vec2 size; uniform vec3 view; uniform float flip, alpha, ready, time, round_, dark; out vec4 c;
   void main() {
     vec2 t = uv; if (flip > .5) t.x = 1. - t.x;
-    vec3 col = texture(tex, t).rgb;
+    vec3 col = texture(tex, view.xy + t * view.z).rgb;
     float shine = smoothstep(.22, 0., abs(fract(time * .7) * 1.8 - .4 - uv.x + uv.y * .12));
     vec3 bone = mix(vec3(.925), vec3(.97), shine); bone = mix(bone, vec3(.14) + shine * .05, dark);
     col = mix(bone, col, ready);
@@ -33,7 +33,7 @@ const Gallery = (() => {
     if (!gl) return;
     const sh = (t, s) => { const o = gl.createShader(t); gl.shaderSource(o, s); gl.compileShader(o); if (!gl.getShaderParameter(o, gl.COMPILE_STATUS)) console.error(gl.getShaderInfoLog(o)); return o; };
     prog = gl.createProgram(); gl.attachShader(prog, sh(gl.VERTEX_SHADER, VS)); gl.attachShader(prog, sh(gl.FRAGMENT_SHADER, FS)); gl.linkProgram(prog); gl.useProgram(prog);
-    for (const n of ['res', 'size', 'pos', 'ry', 'bend', 'persp', 'oy', 'tex', 'flip', 'alpha', 'ready', 'time', 'round_', 'dark']) U[n] = gl.getUniformLocation(prog, n);
+    for (const n of ['res', 'size', 'pos', 'ry', 'bend', 'persp', 'oy', 'tex', 'flip', 'alpha', 'ready', 'time', 'round_', 'dark', 'view']) U[n] = gl.getUniformLocation(prog, n);
     const X = 28, Y = 12, v = [];
     for (let j = 0; j < Y; j++) for (let i = 0; i < X; i++) for (const [a, b] of [[0, 0], [1, 0], [0, 1], [1, 0], [1, 1], [0, 1]]) v.push((i + a) / X - .5, (j + b) / Y - .5);
     count = v.length / 2;
@@ -43,8 +43,10 @@ const Gallery = (() => {
   }
   // a picture that moves: painted on a canvas, sent to the GPU whenever it has changed
   function live(it, dt, i) {
+    if (it.live.wait) return false;                           // its picture is still loading
     const on = G.chosen(it.id) && (G.mode !== 'row' || (i === index && Math.abs(G.pos - i) < .3));
-    if (!it.live.step(dt, on && !document.body.classList.contains('booting'), G.mode === 'row' ? G.speed * .5 : 0) && it.tex) return false;
+    const did = it.live.step(dt, on && !document.body.classList.contains('booting'), G.mode === 'row' ? G.speed * .5 : 0);
+    if (it.tex && (!did || did === 'view')) return !!did;     // moving in needs no new picture, only another part of it
     if (!gl) return false;
     if (!it.tex) { it.tex = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, it.tex); for (const w of [gl.TEXTURE_WRAP_S, gl.TEXTURE_WRAP_T]) gl.texParameteri(gl.TEXTURE_2D, w, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR); }
     gl.bindTexture(gl.TEXTURE_2D, it.tex); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, it.live.cv); gl.generateMipmap(gl.TEXTURE_2D); return true;
@@ -65,6 +67,7 @@ const Gallery = (() => {
     if (cv.width !== Math.round(vw * dpr) || cv.height !== Math.round(vh * dpr)) { cv.width = Math.round(vw * dpr); cv.height = Math.round(vh * dpr); gl?.viewport(0, 0, cv.width, cv.height); }
     const room = vh - 60 - low - 22, W = Math.min(vw * .62, room * 16 / 9), H = W * 9 / 16;
     G.box = { vw, vh, low, W, H, x: (vw - W) / 2, y: 64 + (room - H) / 2, cy: 64 + room / 2 };
+    const sw = Math.min(vw * .56 - 34, room * 16 / 9); G.side = { x: 34, y: 64 + (room - sw * 9 / 16) / 2, W: sw, H: sw * 9 / 16 };
     wake();
   }
   /** Cells of the "all" view for n pictures, as screen rectangles of the picture itself. */
@@ -82,6 +85,12 @@ const Gallery = (() => {
       const R = W * 1.9, th = (i - G.pos) * (W * 1.055) / R;
       if (Math.abs(th) > 1.25) return { x: Math.sign(th) * R, y: 0, z: 0, w: W, ry: th, bend: 1 / R, a: 0 };
       return { x: R * Math.sin(th), y: 0, z: R * (1 - Math.cos(th)), w: W, ry: th, bend: 1 / R, a: 1 };
+    }
+    if (G.mode === 'side') {                                  // beside the list of registrations
+      const b = G.side, off = i - G.pos;
+      const c = G.apart, k = c ? c.ids.indexOf(it.id) : -1;
+      if (k >= 0 && it.id !== c.hero) { const o = c.at[k], h = c.at[c.ids.indexOf(c.hero)] || o, dx = o.x - h.x, dy = o.y - h.y, d = Math.hypot(dx, dy) || 1; return { x: o.x + o.w / 2 - vw / 2 + dx / d * W * .9, y: o.y + o.h / 2 - cy + dy / d * W * .6, z: -W * .5, w: o.w, ry: dx / d * 1.3, bend: 0, a: 0 }; }   // the others scatter, away from the one that was chosen
+      return { x: b.x + b.W / 2 - vw / 2 + off * (vw + b.W), y: b.y + b.H / 2 - cy, z: 0, w: b.W, ry: 0, bend: 0, a: Math.abs(off) < .5 ? 1 : 0 };
     }
     if (G.mode === 'grid') {
       const k = G.show ? G.show.indexOf(it.id) : i, c = k >= 0 && G.cells[k];
@@ -122,6 +131,7 @@ const Gallery = (() => {
       const to = place(it, i), m = calm.matches ? 1 : ease(Math.max(0, t - it.t0));
       if (t - it.t0 < S.soft.end) busy = true;
       for (const k of KEYS) it.v[k] = it.from[k] + (to[k] - it.from[k]) * (k === 'a' ? Math.min(1, Math.max(0, (t - it.t0) * 3)) : m);
+      if (it.turn && m < 1) { const q = Math.sin(Math.PI * Math.max(0, m)); it.v.bend += it.turn * q * 1.1 / it.v.w; it.v.z += q * 200; }   // the chosen one bends as it comes about
       if (it.tex && it.ready < 1) { it.ready = Math.min(1, it.ready + dt * 2.4); busy = true; } else if (!it.tex) busy = true;
       if (it.v.a > .003) { list.push(it); if (it.live && live(it, dt, i)) busy = true; }
     });
@@ -137,7 +147,7 @@ const Gallery = (() => {
       const v = it.v, h = v.w * 9 / 16;
       gl.uniform2f(U.size, v.w, h); gl.uniform3f(U.pos, v.x, v.y, v.z); gl.uniform1f(U.ry, v.ry); gl.uniform1f(U.bend, v.bend);
       gl.uniform1f(U.flip, Math.cos(v.ry) < 0 ? 1 : 0); gl.uniform1f(U.alpha, v.a); gl.uniform1f(U.ready, it.ready * it.ready * (3 - 2 * it.ready)); gl.uniform1f(U.round_, Math.min(10, v.w * .025));
-      if (it.tex) gl.bindTexture(gl.TEXTURE_2D, it.tex);
+      gl.uniform3fv(U.view, it.live?.view || [0, 0, 1]); if (it.tex) gl.bindTexture(gl.TEXTURE_2D, it.tex);
       gl.drawArrays(gl.TRIANGLES, 0, count);
     }
   }
@@ -149,10 +159,10 @@ const Gallery = (() => {
     set(mode, opt = {}) {
       Object.assign(G, opt); G.mode = mode; if (mode === 'grid') G.cells = cells(G.show ? G.show.length : G.items.length);
       changed = performance.now() / 1000; G.zoomTo = 1; if (mode === 'ring') G.spinV = calm.matches ? 0 : 3;
-      G.items.forEach((it, i) => { it.from = { ...it.v }; const far = mode === 'grid' ? (G.show ? Math.max(0, G.show.indexOf(it.id)) : i) : Math.abs(i - G.pos); it.t0 = changed + (opt.delay || 0) + far * .032; });
+      G.items.forEach((it, i) => { it.from = { ...it.v }; const far = mode === 'grid' ? (G.show ? Math.max(0, G.show.indexOf(it.id)) : i) : Math.abs(i - G.pos); it.t0 = changed + (opt.delay || 0) + (it.id === opt.hero ? 0 : far * .032); it.turn = it.id === opt.hero && !calm.matches ? opt.turn : 0; if (it.turn) it.from.ry -= it.turn * Math.PI * 2; });
       wake();
     },
-    go(i, jump) { G.goal = Math.max(0, Math.min(G.items.length - 1, i)); if (jump || calm.matches) { G.pos = G.goal; G.v = 0; } wake(); },
+    go(i, jump) { G.goal = Math.max(0, Math.min(G.items.length - 1, i)); if (jump || calm.matches) { G.pos = G.goal; G.v = 0; const d = Math.sign(G.goal - index); if (d) { index = G.goal; G.onIndex?.(index, d); } } wake(); },
     pointer(x, y, on) { ptr.x = x; ptr.y = y; ptr.want = on && !calm.matches ? 1 : 0; ptr.moved = true; wake(); },
     closer(d) { G.zoomTo = Math.max(1, Math.min(4, G.zoomTo * (d < 0 ? 1.35 : 1 / 1.35))); if (G.zoomTo < 1.05) G.zoomTo = 1; wake(); },
     grab(x) { drag = { x, pos: G.pos, at: performance.now(), v: 0, moved: 0 }; wake(); },

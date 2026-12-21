@@ -9,7 +9,7 @@ const api = window.__TAURI__ ? (() => {
   };
 })() : (() => {
   const q = new URLSearchParams(location.search), on = {}, pause = ms => new Promise(r => setTimeout(r, ms));
-  const L = [['United Airlines', 'N17401', 'Jviation'], ['United Airlines', 'N17423', 'Jviation'], ['Corendon Dutch Airlines', 'PH-CDP', 'HA'], ['Corendon Dutch Airlines', 'PH-CDR', 'HA'], ['Turkish Airlines', 'TC-LYA', 'HUES'], ['Turkish Airlines', 'TC-LYB', 'HUES'], ['Aeromexico', 'N115AM', 'iFlysimsoft'], ['Copa Airlines', 'HP-9901CMP', 'CloudBrush Liveries'], ['Alaska Airlines', 'N913AK', 'Jviation'], ['Icelandair', 'TF-ICB', 'Jviation'], ['Icelandair', 'TF-ICD', 'Jviation'], ['flydubai', 'A6-FNA', 'hex_'], ['flydubai', 'A6-FNB', 'hex_']];
+  const L = FLEETS.flatMap(f => f.regs.map(r => [f.airline, r, 'Painter', f.first === r]));
   const NEWS = [{ version: '1.1.0', title: 'Repair', text: 'It checks every installed file and makes only the broken ones again.', items: [], show: '100%' }, { version: '1.1.0', title: 'Waits for you', text: 'Press Install with the simulator open, and it starts by itself once you close it.', items: [], show: 'Zzz' }, { version: '1.1.0', title: 'Icelandair', text: 'Two liveries with every window outline in place.', items: ['livery-TF-ICB', 'livery-TF-ICD'] }, { version: '1.0.0', title: 'Old', text: 'Never shown.', items: [] }];
   const born = performance.now(), simOpen = () => q.has('sim') && performance.now() - born < +(q.get('sim') || 9000);
   let state = q.get('state') || 'absent', stop = false, manual = q.has('manual');
@@ -27,10 +27,10 @@ const api = window.__TAURI__ ? (() => {
       return {
         checks: [{ id: 'sim', ok: true, blocking: true, title: 'Flight Simulator 2024', detail: 'D:\\MSFS mods\\Community' }, { id: 'max8', ok: !bad, blocking: true, title: 'iFly 737 MAX 8', detail: bad ? 'Not found in your Community folder. This conversion is built from your own copy of the iFly 737 MAX 8, so install that first.' : 'Version 1.1.0.3' }, { id: 'closed', ok: !simOpen(), blocking: true, title: 'Simulator closed', detail: simOpen() ? 'Close Flight Simulator before installing.' : 'Ready' }],
         free: 220e9, version: '1.1.0', news: q.has('news') ? NEWS : [], installed: state !== 'absent', startup: { plugin: !manual, tablet: true, helper: true }, release_error: q.has('offline') ? "Couldn't reach GitHub. Check your internet connection, then try again." : null,
-        items: q.has('offline') ? [] : [{ id: 'aircraft', kind: 'aircraft', title: '737 MAX 9', credit: 'Samgratttt', state }, { id: 'lights', kind: 'lights', title: 'MAX 9 lighting', credit: 'xhvxuvx and Ashton Sweet', state }, ...L.map(l => ({ id: 'livery-' + l[1], kind: 'livery', title: l[0] + ' ' + l[1], airline: l[0], reg: l[1], credit: l[2], state }))],
+        items: q.has('offline') ? [] : [{ id: 'aircraft', kind: 'aircraft', title: '737 MAX 9', credit: 'Samgratttt', state }, { id: 'lights', kind: 'lights', title: 'MAX 9 lighting', credit: 'xhvxuvx and Ashton Sweet', state }, ...L.map(l => ({ id: 'livery-' + l[1], kind: 'livery', title: l[0] + ' ' + l[1], airline: l[0], reg: l[1], credit: l[2], state: l[3] ? state : 'absent' }))],
       };
     },
-    measure: async ids => ({ download: ids.length * 160e6, disk: ids.length * 720e6 }),
+    measure: async ids => ({ download: ids.length * 160e6, disk: ids.length * 51e6 + (ids.some(i => i.startsWith('livery')) ? 9e8 : 0) }),
     async apply(ids) {
       stop = false;
       for (let i = 0; i <= 100; i++) {

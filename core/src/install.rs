@@ -43,6 +43,9 @@ pub struct Receipt {
 pub struct Installed {
     pub fingerprint: String,
     pub packages: Vec<String>,
+    /// written by an installer that knows sets; without it, an id means the livery it was before 1.1.0
+    #[serde(default)]
+    pub sets: bool,
 }
 
 #[derive(Serialize, Clone, Debug)]
@@ -81,7 +84,35 @@ pub fn fingerprint(c: &Component) -> String {
     hash(serde_json::to_string(&(&c.packages, files)).unwrap().as_bytes())
 }
 
+/// Liveries of an earlier release still on this PC that this release has under another name.
+pub fn moves(e: &Env, ix: &Index) -> Vec<Moved> {
+    let r = receipt(e);
+    let old = |m: &&Moved| r.components.get(&m.from).is_some_and(|i| !i.sets && i.packages.iter().any(|p| e.community.join(p).is_dir()));
+    ix.moved.iter().filter(old).cloned().collect()
+}
+
+/// What the pilot sees: a livery is only as new as the set it needs, and one that moved shows under its new name.
 pub fn status(e: &Env, ix: &Index) -> Vec<Status> {
+    let own = own_status(e, ix);
+    let mv = moves(e, ix);
+    let of = |id: &str| own.iter().find(|s| s.id == id).map_or("absent", |s| s.state);
+    let seen = |c: &Component| {
+        if mv.iter().any(|m| m.to == c.id) && of(&c.id) == "absent" {
+            return "outdated";
+        }
+        if mv.iter().any(|m| m.from == c.id) {
+            return "absent";
+        }
+        match of(&c.id) {
+            "current" if c.needs.iter().any(|n| of(n) != "current") => "outdated",
+            s => s,
+        }
+    };
+    ix.components.iter().map(|c| Status { id: c.id.clone(), state: seen(c) }).collect()
+}
+
+/// Each component by itself: whether its own packages are there, and from this release.
+fn own_status(e: &Env, ix: &Index) -> Vec<Status> {
     let r = receipt(e);
     ix.components
         .iter()
@@ -104,7 +135,15 @@ fn cache(e: &Env) -> PathBuf {
     e.packages.join("_max9-downloads")
 }
 
-/// Bytes a selection downloads and takes on disk.
+/// Bytes a selection still has to download and put on disk, with the sets it needs.
+pub fn cost(e: Option<&Env>, ix: &Index, ids: &[String], o: &Origin) -> (u64, u64) {
+    let own = e.map(|e| own_status(e, ix)).unwrap_or_default();
+    let here = |i: &String| ix.component(i).is_some_and(|c| c.kind == "set") && own.iter().any(|s| s.id == *i && s.state == "current");
+    let ids: Vec<String> = ix.with_sets(ids).into_iter().filter(|i| !here(i)).collect();
+    sizes(ix, &ids, o)
+}
+
+/// Bytes these components download and take on disk.
 pub fn sizes(ix: &Index, ids: &[String], o: &Origin) -> (u64, u64) {
     let dl = match o {
         Origin::Folder(_) => 0,
@@ -152,8 +191,17 @@ fn read_blob(files: &[Option<File>], ix: &Index, id: &str) -> Result<Vec<u8>> {
 }
 
 /// One finished file, checked against the release.
-fn make(e: &Env, ix: &Index, files: &[Option<File>], f: &FileEntry) -> Result<Vec<u8>> {
+/// `new` is where finished packages wait: a set installed together with its liveries is still there.
+fn make(e: &Env, ix: &Index, files: &[Option<File>], f: &FileEntry, new: &Path) -> Result<Vec<u8>> {
     let old = match &f.src {
+        Some(s) if s.set => {
+            let fresh = new.join(&s.path);
+            let d = fs::read(if fresh.is_file() { fresh } else { e.community.join(&s.path) }).unwrap_or_default();
+            if d.len() as u64 != s.size || hash(&d) != s.hash {
+                bail!("A shared livery file is damaged or missing: {}. Press Repair, then try again.", s.path);
+            }
+            Some(d)
+        }
         Some(s) => {
             let d = fs::read(e.max8.join(&s.path)).with_context(|| format!("Couldn't read {} from your iFly MAX 8", s.path))?;
             if d.len() as u64 != s.size || hash(&d) != s.hash {
@@ -236,9 +284,13 @@ pub fn apply(e: &Env, ix: &Index, o: &Origin, want: &[String], stop: &AtomicBool
     if let Some(x) = want.iter().find(|w| ix.component(w).is_none()) {
         bail!("Unknown component: {x}")
     }
-    let st = status(e, ix);
+    let want = ix.with_sets(&want);
+    let st = own_status(e, ix);
     let state = |c: &Component| st.iter().find(|s| s.id == c.id).map_or("absent", |s| s.state);
     let todo: Vec<&Component> = ix.components.iter().filter(|c| want.contains(&c.id) && state(c) != "current").collect();
+    // sets first: the liveries are made from them
+    let (sets, rest): (Vec<_>, Vec<_>) = todo.into_iter().partition(|c| c.kind == "set");
+    let todo = [sets, rest].concat();
     let gone: Vec<&Component> = ix.components.iter().filter(|c| !want.contains(&c.id) && state(c) != "absent").collect();
     let ids: Vec<String> = todo.iter().map(|c| c.id.clone()).collect();
     let (dl, disk) = sizes(ix, &ids, o);
@@ -290,7 +342,7 @@ fn run(e: &Env, ix: &Index, o: &Origin, todo: &[&Component], gone: &[&Component]
     fs::create_dir_all(stage.join("new"))?;
     let one = |c: &Component, f: &FileEntry| -> Result<()> {
         check_stop(stop)?;
-        let d = make(e, ix, &files, f)?;
+        let d = make(e, ix, &files, f, &stage.join("new"))?;
         let to = stage.join("new").join(&f.path);
         fs::create_dir_all(to.parent().unwrap())?;
         fs::write(&to, &d).with_context(|| format!("Couldn't write {}", f.path))?;
@@ -365,7 +417,7 @@ fn run(e: &Env, ix: &Index, o: &Origin, todo: &[&Component], gone: &[&Component]
     let mut r = receipt(e);
     r.version = ix.version.clone();
     for c in todo {
-        r.components.insert(c.id.clone(), Installed { fingerprint: fingerprint(c), packages: c.packages.clone() });
+        r.components.insert(c.id.clone(), Installed { fingerprint: fingerprint(c), packages: c.packages.clone(), sets: true });
     }
     for id in gone.iter().map(|c| &c.id).chain(old.keys()) {
         r.components.remove(id);
@@ -644,7 +696,7 @@ pub fn repair(e: &Env, ix: &Index, o: &Origin, stop: &AtomicBool, on: &(dyn Fn(P
                 check_stop(stop)?;
                 let to = stage.join("new").join(&f.path);
                 fs::create_dir_all(to.parent().unwrap())?;
-                fs::write(&to, make(e, ix, &files, f)?).with_context(|| format!("Couldn't write {}", f.path))?;
+                fs::write(&to, make(e, ix, &files, f, &stage.join("new"))?).with_context(|| format!("Couldn't write {}", f.path))?;
                 m.add(f.size as i64, &c.title, &c.id);
             }
         }

@@ -18,6 +18,8 @@ struct Plan {
     components: Vec<Part>,
     #[serde(default)]
     news: Vec<News>,
+    #[serde(default)]
+    moved: Vec<Moved>,
 }
 
 #[derive(Deserialize)]
@@ -32,6 +34,11 @@ struct Part {
     #[serde(default)]
     credit: String,
     packages: Vec<String>,
+    /// where they are, if not in `community`
+    #[serde(default)]
+    root: Option<PathBuf>,
+    #[serde(default)]
+    needs: Vec<String>,
     #[serde(default)]
     profile: Option<Profile>,
     /// data files are grouped by this, so a pair of sister liveries shares one download
@@ -46,7 +53,7 @@ struct Known {
 
 struct Todo {
     blob: String,
-    src: Option<String>,
+    src: Option<PathBuf>,
     file: PathBuf,
     group: String,
 }
@@ -91,18 +98,22 @@ fn main() -> Result<()> {
     let mut comps = vec![];
     let mut todo: Vec<Todo> = vec![];
     let mut seen: HashMap<String, usize> = HashMap::new();
+    // the files of every set, by id: "<package>/<path>", and where the set's package is
+    let mut sets: HashMap<String, (PathBuf, Vec<Known>)> = HashMap::new();
     let (mut copied, mut patched, mut stored) = (0u64, 0u64, 0u64);
     for p in &plan.components {
         let mut files = vec![];
+        let home = p.root.as_ref().unwrap_or(&plan.community);
+        let near_set = |n: &str| p.needs.iter().filter_map(|s| sets.get(s)).find_map(|(r, v)| v.iter().find(|k| k.path.rsplit('/').next().unwrap().eq_ignore_ascii_case(n)).map(|k| (r, k)));
         for pkg in &p.packages {
-            let root = plan.community.join(pkg);
+            let root = home.join(pkg);
             let list = scan(&root);
             if list.is_empty() {
                 bail!("{pkg} is empty or missing")
             }
             for k in list.into_iter().filter(|k| k.path != "layout.json") {
                 let path = format!("{pkg}/{}", k.path);
-                let source = |s: &Known| Source { path: s.path.clone(), size: s.size, hash: s.hash.clone() };
+                let source = |s: &Known| Source { path: s.path.clone(), set: false, size: s.size, hash: s.hash.clone() };
                 if k.size == 0 {
                     files.push(FileEntry { path, size: 0, hash: k.hash, src: None, blob: None });
                     continue;
@@ -112,6 +123,23 @@ fn main() -> Result<()> {
                 if let Some(s) = by_hash.get(k.hash.as_str()) {
                     copied += k.size;
                     files.push(FileEntry { path, size: k.size, hash: k.hash, src: Some(source(s)), blob: None });
+                    continue;
+                }
+                let last = k.path.rsplit('/').next().unwrap();
+                if let Some((r, s)) = near_set(last).filter(|(_, s)| s.size > 0) {
+                    let src = Some(Source { path: s.path.clone(), set: true, size: s.size, hash: s.hash.clone() });
+                    if s.hash == k.hash {
+                        copied += k.size;
+                        files.push(FileEntry { path, size: k.size, hash: k.hash, src, blob: None });
+                        continue;
+                    }
+                    let id = hash(format!("{}+{}", s.hash, k.hash).as_bytes())[..24].to_string();
+                    patched += k.size;
+                    if !seen.contains_key(&id) {
+                        seen.insert(id.clone(), todo.len());
+                        todo.push(Todo { blob: id.clone(), src: Some(r.join(&s.path)), file: root.join(&k.path), group: p.group.clone() });
+                    }
+                    files.push(FileEntry { path, size: k.size, hash: k.hash, src, blob: Some(id) });
                     continue;
                 }
                 let m8rel = k.path.replace("iFly 737-MAX9", "iFly 737-MAX8").replace("_MAX9/", "/").replace(TABLET, TABLET_OLD).to_lowercase();
@@ -133,11 +161,17 @@ fn main() -> Result<()> {
                     Some(_) => {}
                     None => {
                         seen.insert(id.clone(), todo.len());
-                        todo.push(Todo { blob: id.clone(), src: src.map(|s| s.path.clone()), file: root.join(&k.path), group: p.group.clone() })
+                        todo.push(Todo { blob: id.clone(), src: src.map(|s| plan.max8.join(&s.path)), file: root.join(&k.path), group: p.group.clone() })
                     }
                 }
                 files.push(FileEntry { path, size: k.size, hash: k.hash, src: src.map(source), blob: Some(id) });
             }
+        }
+        if p.kind == "set" {
+            let v = files.iter().map(|f: &FileEntry| Known { path: f.path.clone(), size: f.size, hash: f.hash.clone() }).collect();
+            sets.insert(p.id.clone(), (home.clone(), v));
+        } else if let Some(n) = p.needs.iter().find(|n| !sets.contains_key(*n)) {
+            bail!("{} needs {n}, which has to come before it", p.id)
         }
         comps.push(Component {
             id: p.id.clone(),
@@ -148,10 +182,11 @@ fn main() -> Result<()> {
             credit: p.credit.clone(),
             packages: p.packages.clone(),
             files,
+            needs: p.needs.clone(),
             profile: p.profile.clone(),
         });
     }
-    println!("{} data items; {:.2} GB copied from the MAX 8, {:.2} GB patched, {:.2} GB stored", todo.len(), copied as f64 / 1e9, patched as f64 / 1e9, stored as f64 / 1e9);
+    println!("{} data items; {:.2} GB copied from the MAX 8 and the sets, {:.2} GB patched, {:.2} GB stored", todo.len(), copied as f64 / 1e9, patched as f64 / 1e9, stored as f64 / 1e9);
 
     let mut groups: BTreeMap<String, Vec<&Todo>> = BTreeMap::new();
     for t in &todo {
@@ -160,7 +195,7 @@ fn main() -> Result<()> {
     let pack = |t: &&Todo| -> Result<(String, Vec<u8>)> {
         let d = fs::read(&t.file)?;
         let c = match &t.src {
-            Some(s) => make_patch(&fs::read(plan.max8.join(s))?, &d, plan.level)?,
+            Some(s) => make_patch(&fs::read(s)?, &d, plan.level)?,
             None => compress(&d, plan.level)?,
         };
         Ok((t.blob.clone(), c))
@@ -213,7 +248,7 @@ fn main() -> Result<()> {
         }
     }
     let ifly_version = man["package_version"].as_str().context("no MAX 8 version")?.to_string();
-    let ix = Index { format: FORMAT, version: plan.version, ifly_version, assets, blobs, components: comps, news: plan.news };
+    let ix = Index { format: FORMAT, version: plan.version, ifly_version, assets, blobs, components: comps, moved: plan.moved, news: plan.news };
     let t = serde_json::to_string(&ix)?;
     Index::parse(&t)?;
     fs::write(out.join("index.json"), t)?;

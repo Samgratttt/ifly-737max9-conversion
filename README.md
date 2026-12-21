@@ -12,14 +12,14 @@ Turns your iFly 737 MAX 8 into a 737 MAX 9 in Microsoft Flight Simulator 2024.
 - **A takeoff calculator for MAX 9 weights:** when a weight is too heavy for the runway, the tablet works out the heaviest one that works and which flaps do; it also compares with your SimBrief plan and Boeing's MAX 9 runway chart
 - **Calmer nose-wheel steering** with rudder pedals or a joystick while taxiing
 - **Restart a flight without trouble:** the cockpit comes back by itself, and the iFly programs close together with the simulator
-- **Thirteen liveries** redone for the longer body: United, Alaska, Icelandair, Corendon, Turkish, Aeromexico, Copa and flydubai
+- **319 registrations** from eight airlines, redone for the longer body. Pick any you like, and sister aircraft share their textures to save space: United, Alaska, Icelandair, Corendon, Turkish, Aeromexico, Copa and flydubai
 
 ## Install
 
 1. Install the iFly 737 MAX 8 and load it once in the simulator.
 2. Close the simulator.
 3. Download `737-MAX-9-Installer.exe` from [Releases](../../releases/latest) and open it.
-4. Pick your liveries and press **Install**.
+4. Open an airline, pick your registrations and press **Install**.
 
 It then shows up in the aircraft list as iFly 737-MAX9. The download is about 0.5 GB and the full set takes about 11 GB on disk. If Windows says the publisher is unknown, choose **More info**, then **Run anyway**.
 
@@ -31,6 +31,7 @@ You only download the installer once. When an update is out, a small notificatio
 - **737 MAX 8:** iFly
 - **Lighting:** xhvxuvx and Ashton Sweet
 - **United, Alaska and Icelandair liveries:** Jviation
+- **Icelandair TF-ICA livery:** Icelandair Virtual
 - **Corendon liveries:** Jip
 - **Turkish Airlines liveries:** VALEXYO, HUES by horizon
 - **Aeromexico livery:** iFlysimsoft

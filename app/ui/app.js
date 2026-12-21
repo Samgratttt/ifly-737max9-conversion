@@ -11,10 +11,18 @@ let data = null, chosen = new Set(), working = false, query = '', mode = 'row', 
 let keys = false;                                            // was the keyboard used last?
 addEventListener('keydown', () => { keys = true; }, true); addEventListener('pointerdown', () => { keys = false; }, true);
 const items = kind => data.items.filter(i => i.kind === kind);
+/* a card is an airline with its registrations, or the lighting; what gets installed are the parts behind it */
+const partsOf = it => it.ids || [it.id], picked = it => partsOf(it).filter(i => chosen.has(i));
+const part4 = id => data?.items.find(i => i.id === id), regOf = id => id.slice(7);
+function include(it, on) {
+  if (on) for (const i of it.was?.length ? it.was : it.ids ? ['livery-' + it.live.reg] : [it.id]) chosen.add(i);
+  else { it.was = picked(it); it.was.forEach(i => chosen.delete(i)); }
+}
 
 /* ---------- giant type: each letter rolls through its own slot ---------- */
-function roll(el, text, dir = 1) {
+function roll(el, text, dir = 1, same = false) {
   if (el.dataset.text === text) return;
+  const was = el.dataset.text || '', stays = i => same && was.length === text.length && was[i] === text[i];
   el.dataset.text = text; el.setAttribute('aria-label', text);
   const line = document.createElement('div'); line.className = 'line'; line.setAttribute('aria-hidden', 'true');
   line.innerHTML = [...text].map(c => `<span><i>${esc(c)}</i></span>`).join('');
@@ -24,10 +32,10 @@ function roll(el, text, dir = 1) {
   if (calm.matches) return old.forEach(o => o.remove());
   old.forEach(o => {
     const l = o.querySelectorAll('i');
-    l.forEach((c, i) => c.animate([{ filter: 'blur(0px)' }, { transform: `translateY(${-105 * dir}%)`, filter: 'blur(14px)' }], { duration: 300, delay: i * 12, easing: 'cubic-bezier(.6,0,.9,.5)', fill: 'both' }));
+    l.forEach((c, i) => stays(i) ? c.style.visibility = 'hidden' : c.animate([{ filter: 'blur(0px)' }, { transform: `translateY(${-105 * dir}%)`, filter: 'blur(14px)' }], { duration: 300, delay: i * 12, easing: 'cubic-bezier(.6,0,.9,.5)', fill: 'both' }));
     setTimeout(() => o.remove(), 320 + l.length * 12);
   });
-  line.querySelectorAll('i').forEach((c, i) => c.animate([{ transform: `translateY(${110 * dir}%) scaleY(1.35)`, filter: 'blur(18px)' }, { filter: 'blur(0px)', offset: .42 }, { transform: 'none', filter: 'blur(0px)' }], { duration: S.soft.duration * 1.1, delay: (old.length ? 130 : 0) + i * 26, easing: S.soft.easing, fill: 'backwards' }));
+  line.querySelectorAll('i').forEach((c, i) => stays(i) || c.animate([{ transform: `translateY(${110 * dir}%) scaleY(1.35)`, filter: 'blur(18px)' }, { filter: 'blur(0px)', offset: .42 }, { transform: 'none', filter: 'blur(0px)' }], { duration: S.soft.duration * 1.1, delay: (old.length ? 130 : 0) + i * 26, easing: S.soft.easing, fill: 'backwards' }));
 }
 /* letters under the pointer go light */
 function react(el) {
@@ -94,26 +102,27 @@ function cursor() {
   curRaf = Math.abs(vx) + Math.abs(vy) > .1 || Math.abs(kt - ks) > .004 ? requestAnimationFrame(cursor) : 0;
 }
 const cursorTo = (x, y, size) => { if (kt === 0 && ks < .05) { kx = x; ky = y; } cx = x; cy = y; if (size !== undefined) kt = calm.matches ? 0 : size; curRaf ||= requestAnimationFrame(cursor); };
-const hint = e => { const t = Gallery.dragging ? 'Drag' : mode === 'ring' ? 'Spin' : mode === 'open' ? 'Close' : onPhoto(e) ? 'Open' : e.clientX > innerWidth / 2 ? 'Next' : 'Back'; if ($('cursor-text').textContent !== t) $('cursor-text').textContent = t; };
+const hint = e => { const t = Gallery.dragging ? 'Drag' : mode === 'ring' ? 'Spin' : mode === 'open' ? 'Close' : onPhoto(e) ? Gallery.items[Gallery.index]?.ids ? 'Choose' : 'Open' : e.clientX > innerWidth / 2 ? 'Next' : 'Back'; if ($('cursor-text').textContent !== t) $('cursor-text').textContent = t; };
 const onPhoto = e => { const b = Gallery.box; return e.clientX > b.x && e.clientX < b.x + b.W && e.clientY > b.y && e.clientY < b.y + b.H; };
 stage.addEventListener('pointermove', e => {
-  if (mode !== 'grid' && !blocked && !working) { hint(e); cursorTo(e.clientX, e.clientY, Gallery.dragging ? .62 : 1); }
+  if (mode !== 'grid' && mode !== 'regs' && !blocked && !working) { hint(e); cursorTo(e.clientX, e.clientY, Gallery.dragging ? .62 : 1); }
   if (Gallery.dragging) Gallery.pull(e.clientX);
   Gallery.pointer(e.clientX, e.clientY, mode === 'row' && onPhoto(e));
 });
 stage.addEventListener('pointerleave', e => { cursorTo(e.clientX, e.clientY, 0); Gallery.pointer(e.clientX, e.clientY, false); });
 stage.addEventListener('pointerdown', e => {
   if (working || blocked) return;
-  if (mode === 'grid' || Gallery.zoomTo > 1) return;
+  if (mode === 'grid' || mode === 'regs' || Gallery.zoomTo > 1) return;
   stage.setPointerCapture(e.pointerId); Gallery.grab(e.clientX); cursorTo(e.clientX, e.clientY, .62);
 });
 const drop = e => {
   if (!Gallery.dragging) { if (mode === 'open' && Gallery.zoomTo > 1 && e.type === 'pointerup') enter('row'); return; }
   if (!Gallery.release() && e.type === 'pointerup') {
     if (mode === 'ring' || mode === 'open') enter('row');
-    else if (onPhoto(e)) enter('open');
+    else if (onPhoto(e)) enter(Gallery.items[Gallery.index].ids ? 'regs' : 'open');
     else Gallery.go(Gallery.index + (e.clientX > innerWidth / 2 ? 1 : -1));
   }
+  if (mode === 'grid' || mode === 'regs') return cursorTo(e.clientX, e.clientY, 0);
   hint(e); cursorTo(e.clientX, e.clientY, 1);
 };
 stage.addEventListener('pointerup', drop); stage.addEventListener('pointercancel', drop);
@@ -121,10 +130,10 @@ let wheelAt = 0;
 addEventListener('wheel', e => { if ((mode !== 'row' && mode !== 'open') || blocked || working || !$('tour').hidden || $('ask').open) return; const d = Math.abs(e.deltaX) > Math.abs(e.deltaY) ? e.deltaX : e.deltaY; if (Math.abs(d) < 8 || performance.now() - wheelAt < 150) return; wheelAt = performance.now(); if (mode === 'open') return Gallery.closer(d); Gallery.go(Gallery.goal + Math.sign(d)); }, { passive: true });
 addEventListener('keydown', e => {
   if (working || !$('tour').hidden || $('ask').open || !data || e.target.tagName === 'INPUT') return;
-  if (mode === 'grid') { if (e.key === 'Escape') enter('row'); return; }
+  if (mode === 'grid' || mode === 'regs') { if (e.key === 'Escape') enter(mode === 'regs' ? regFrom : 'row'); return; }
   if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') { if (mode === 'ring') enter('row'); Gallery.go(Gallery.goal + (e.key === 'ArrowRight' ? 1 : -1)); }
   if (mode === 'open' && e.key === 'Escape') return enter('row');
-  if (e.key === 'Enter' && e.target === stage && !blocked) enter(mode === 'row' ? 'open' : 'row');
+  if (e.key === 'Enter' && e.target === stage && !blocked) enter(mode === 'row' ? Gallery.items[Gallery.index].ids ? 'regs' : 'open' : 'row');
   if (e.key === ' ' && e.target === stage && mode === 'row') { e.preventDefault(); $('pick').click(); }
 });
 Gallery.onIndex = (i, d) => { if ((mode === 'row' || mode === 'open') && !working && !blocked && !panning) tell(i, d); };
@@ -134,19 +143,29 @@ Gallery.onFrame = g => {
   [...$('ruler').children].forEach((b, i) => b.firstElementChild.style.setProperty('--k', Math.max(0, 1 - Math.abs(i - g.pos) / 1.6).toFixed(3)));
   if (mode === 'row' && !calm.matches) $('title').style.fontVariationSettings = Math.abs(g.speed) > .06 ? `"wght" ${Math.round(700 - Math.min(420, Math.abs(g.speed) * 75))}` : '';
 };
-Gallery.chosen = id => chosen.has(id);
+Gallery.chosen = id => { const it = Gallery.items.find(i => i.id === id); return !!it && partsOf(it).some(i => chosen.has(i)); };
 function tell(i, d = 1) {
   const it = Gallery.items[i]; if (!it) return;
   if ($('pick').hidden && mode === 'row') parts('row');
-  roll($('title'), shortName(it), d); retext($('sub'), it.kind === 'lights' ? `By ${it.credit}` : it.reg + fact(it)); pickState(false);
+  roll($('title'), shortName(it), d); retext($('sub'), it.kind === 'lights' ? `By ${it.credit}` : which(it) + fact(it)); pickState(false);
+  $('reg-open').hidden = !it.ids || mode !== 'row'; $('reg-all').hidden = mode !== 'regs'; if (it.ids) $('reg-open').textContent = `Choose from ${it.ids.length}`;
   if (mode === 'open') retext($('brand'), it.title);
 }
 /* what each livery costs in space, or that it's already there */
+const which = it => { const l = picked(it).map(regOf), a = l.includes(it.live.reg) ? it.live.reg : l[0] || it.live.reg; return l.length > 1 ? `${a} and ${l.length - 1} more` : a; };
+/* a card's state and space, from the registrations picked in it */
+async function weigh(it) {
+  const l = picked(it), st = l.map(i => part4(i)?.state), run = it.run = (it.run || 0) + 1;
+  it.state = l.length && st.every(s => s === 'current') ? 'current' : st.includes('outdated') ? 'outdated' : 'absent';
+  const m = await api.measure(l.length ? l.filter(i => part4(i)?.state !== 'current') : partsOf(it).slice(0, 1)).catch(() => null); if (run !== it.run) return; it.disk = m?.disk || 0;
+  if (mode === 'row' && !working && !blocked && !$('pick').hidden && !body.contains('booting') && it === Gallery.items[Gallery.index]) tell(Gallery.index);
+  if (mode === 'regs') regFacts();
+}
 const fact = it => it.state === 'current' ? ', installed' : it.state === 'outdated' ? ', update ready' : it.disk ? ', ' + gb(it.disk) : '';
 function pickState(anim) {
   const it = Gallery.items[Gallery.index]; if (!it) return;
-  const on = chosen.has(it.id), was = $('pick').getAttribute('aria-checked') === 'true';
-  $('pick').setAttribute('aria-checked', on); $('pick').setAttribute('aria-label', `Include ${it.title}`); $('pick-label').textContent = on ? 'Included' : 'Left out';
+  const one = mode === 'regs', on = one ? chosen.has('livery-' + it.live.reg) : picked(it).length > 0, was = $('pick').getAttribute('aria-checked') === 'true';
+  $('pick').setAttribute('aria-checked', on); $('pick').setAttribute('aria-label', `Include ${one ? it.live.reg : it.title}`); $('pick-label').textContent = on ? 'Included' : 'Left out';
   if (anim || on !== was) knob($('pick').firstElementChild, on, 22);
 }
 /* toggle squash */
@@ -155,29 +174,36 @@ function knob(sw, on, far) {
   move(k, [{ transform: `translateX(${on ? 0 : far - 9}px)`, width: w + 9 + 'px' }, { transform: `translateX(${b}px) scale(.74,1.2)`, width: w + 'px', offset: .5 }, { transform: `translateX(${b}px) scale(1.08,.94)`, width: w + 'px', offset: .75 }, { transform: `translateX(${b}px)`, width: w + 'px' }], { duration: 460, easing: 'cubic-bezier(.3,0,.2,1)' });
   move(sw, [{ transform: 'none' }, { transform: `translateX(${on ? 3 : -3}px) scale(1.07,.92)`, offset: .45 }, { transform: 'none' }], { duration: 460, easing: 'ease-out' });
 }
-function flip(id) { const on = !chosen.has(id); on ? chosen.add(id) : chosen.delete(id); Gallery.wake(); summary(); return on; }
-$('pick').onclick = () => { const it = Gallery.items[Gallery.index]; if (it && !working) { flip(it.id); pickState(true); } };
+function flip(it) { const on = !picked(it).length; include(it, on); Gallery.wake(); summary(); weigh(it); return on; }
+$('pick').onclick = () => { const it = Gallery.items[Gallery.index]; if (!it || working) return; if (mode === 'regs') return pickReg(it.live.reg); flip(it); pickState(true); tell(Gallery.index); };
 
 /* ---------- views ---------- */
-const UI = { row: ['title', 'meta'], open: ['title', 'meta'], grid: ['count'], ring: ['title', 'meta'], run: ['pct-odo', 'now', 'meta'], bad: ['title', 'checks'] };
-function parts(name) { for (const id of ['title', 'meta', 'count', 'pct-odo', 'now', 'checks']) $(id).hidden = !UI[name].includes(id); $('pick').hidden = name !== 'row'; }
+const UI = { row: ['title', 'meta'], open: ['title', 'meta'], regs: ['title', 'meta'], grid: ['count'], ring: ['title', 'meta'], run: ['pct-odo', 'now', 'meta'], bad: ['title', 'checks'] };
+function parts(name) { for (const id of ['title', 'meta', 'count', 'pct-odo', 'now', 'checks']) $(id).hidden = !UI[name].includes(id); $('pick').hidden = name !== 'row' && name !== 'regs'; $('reg-open').hidden = name !== 'row' || !Gallery.items[Gallery.index]?.ids; $('reg-all').hidden = name !== 'regs'; }
 function enter(m, opt = {}) {
-  const from = mode; mode = m;
-  for (const c of ['row', 'grid', 'ring', 'open']) body.toggle(c, c === m);
+  const from = mode; mode = m; if (m === 'regs' && from !== 'regs') regFrom = from === 'grid' ? 'grid' : 'row';
+  for (const c of ['row', 'grid', 'ring', 'open', 'regs']) body.toggle(c, c === m);
   const shut = m === 'grid' || m === 'open', at = Gallery.items[Gallery.index]; retext($('brand'), m === 'open' ? at.title : '737 MAX 9');
   $('view').classList.toggle('on', shut); $('view').setAttribute('aria-pressed', shut); retext($('view-label'), shut ? 'Close' : 'All liveries');
-  if (m !== 'row') { if (m === 'grid') cursorTo(cx, cy, 0); $('title').style.fontVariationSettings = ''; }
+  if (m !== 'row') { if (m === 'grid' || m === 'regs') cursorTo(cx, cy, 0); $('title').style.fontVariationSettings = ''; }
   if (m !== 'grid') { $('cells').hidden = true; if ($('search').classList.contains('open')) search(false, true); }
-  Gallery.set(m, { show: m === 'grid' ? matches() : null, ...opt });
-  if (from !== m && !calm.matches && !body.contains('booting')) $('gl').animate([{ filter: 'blur(0px)' }, { filter: 'blur(16px)', offset: .3 }, { filter: 'blur(0px)' }], { duration: 520, easing: 'ease-out' });
+  const back = from === 'regs' && m !== 'regs' && !calm.matches; if (from === 'regs' && m !== 'regs') closeRegs(at); for (const g of Gallery.items) if (g.ids) back && g === at ? setTimeout(() => mode !== 'regs' && g.live.look(false), EXIT) : g.live.look(m === 'regs' && g === at);
+  if (m === 'regs' && from !== 'regs') Gallery.apart = from === 'grid' ? { ids: Gallery.show || Gallery.items.map(i => i.id), at: Gallery.cells, hero: at.id } : null;
+  Gallery.set(m === 'regs' ? 'side' : m, { show: m === 'grid' ? matches() : null, ...(m === 'regs' || back ? { hero: at.id, turn: back ? -1 : 1, delay: back ? EXIT / 1000 : 0 } : {}), ...opt });
+  if (from !== m && m !== 'regs' && from !== 'regs' && !calm.matches && !body.contains('booting')) $('gl').animate([{ filter: 'blur(0px)' }, { filter: 'blur(16px)', offset: .3 }, { filter: 'blur(0px)' }], { duration: 520, easing: 'ease-out' });
   if (working) return;
   parts(blocked ? 'bad' : m);
   if (m === 'row' && !blocked) { $('title').dataset.text = ''; $('title').replaceChildren(); tell(Gallery.index, 1); }
-  if (m === 'grid') { cells(true); count(); move($('count'), [{ opacity: 0, transform: 'translateY(40px)' }, { opacity: 1, transform: 'none' }], S.soft, { delay: 120 }); }
+  if (m === 'regs') { if (from === 'grid') $('sub').textContent = ''; openRegs(at); }
+  if (m === 'grid') { cells(true, back ? EXIT : 0); count(); move($('count'), [{ opacity: 0, transform: 'translateY(40px)' }, { opacity: 1, transform: 'none' }], S.soft, { delay: 120 }); }
 }
 $('view').onclick = () => { if (!working && data?.items.length) enter(mode === 'grid' || mode === 'open' ? 'row' : 'grid'); };
-const matches = () => { const q = query.trim().toLowerCase(); return Gallery.items.filter(i => !q || (i.title + ' ' + i.credit).toLowerCase().includes(q)).map(i => i.id); };
-function cells(enterNow) {
+const matches = () => { const q = query.trim().toLowerCase(); 
+  return Gallery.items.filter(i => {
+    if (!q || (i.title + ' ' + i.credit).toLowerCase().includes(q)) return true;
+    const r = i.regs?.find(r => r.toLowerCase().includes(q)); if (r) i.live.show(r); return !!r;       // the picture shows the one that was found
+  }).map(i => i.id); };
+function cells(enterNow, late = 0) {
   const box = $('cells'), ids = Gallery.show, pos = Gallery.cells; box.hidden = false;
   const had = new Map([...box.querySelectorAll('.cell')].map(c => [c.dataset.id, c]));
   box.querySelector('.empty')?.remove();
@@ -186,28 +212,99 @@ function cells(enterNow) {
   ids.forEach((id, k) => {
     const it = Gallery.items.find(i => i.id === id), p = pos[k]; let c = had.get(id); const isNew = !c;
     if (isNew) {
-      c = document.createElement('button'); c.type = 'button'; c.className = 'cell row'; c.dataset.id = id; c.setAttribute('role', 'switch');
-      c.innerHTML = `<span class="cap"><span><b>${esc(shortName(it))}</b><small>${esc((it.reg || 'All aircraft') + fact(it))}</small></span><span class="sw"><i></i></span></span>`;
+      c = document.createElement('div'); c.className = 'cell row'; c.dataset.id = id;
+      c.innerHTML = `<button class="cap" type="button"><span><b>${esc(shortName(it))}</b><small></small></span></button><button class="pic" type="button" tabindex="-1" aria-hidden="true"></button><button class="flip" type="button" role="switch"><span class="sw"><i></i></span></button>`;
     }
     box.append(c);
-    c.setAttribute('aria-checked', chosen.has(id)); c.setAttribute('aria-label', it.title);
+    cellState(c, it);
     const old = c.style.left ? [parseFloat(c.style.left), parseFloat(c.style.top)] : null;
     Object.assign(c.style, { left: p.x + 'px', top: p.y + 'px', width: p.w + 'px', height: p.h + p.cap + 'px' });
-    if (enterNow || isNew) move(c.firstElementChild, [{ opacity: 0, transform: 'translateY(18px)' }, { opacity: 1, transform: 'none' }], S.soft, { delay: 300 + k * 34 });
+    if (enterNow || isNew) move(c.firstElementChild, [{ opacity: 0, transform: 'translateY(18px)' }, { opacity: 1, transform: 'none' }], S.soft, { delay: late + 300 + k * 34 }), move(c.lastElementChild, [{ opacity: 0, transform: 'translateY(18px)' }, { opacity: 1, transform: 'none' }], S.soft, { delay: late + 330 + k * 34 });
     else if (old) move(c, [{ transform: `translate(${old[0] - p.x}px,${old[1] - p.y}px)` }, { transform: 'none' }], S.soft, { delay: k * 32 });
   });
 }
-$('cells').onclick = e => { const c = e.target.closest('.cell'); if (!c) return; const on = flip(c.dataset.id); c.setAttribute('aria-checked', on); knob(c.querySelector('.sw'), on, 18); count(); };
+function cellState(c, it) {
+  const on = picked(it).length > 0, b = c.querySelector('.flip'); b.setAttribute('aria-checked', on); b.setAttribute('aria-label', `Include ${it.title}`); c.querySelector('.cap').setAttribute('aria-label', it.ids ? `Choose ${it.title} registrations` : it.title);
+  c.querySelector('small').textContent = !it.ids ? 'All aircraft' : on ? `${picked(it).length} of ${it.ids.length}` : `${it.ids.length} registration${it.ids.length > 1 ? 's' : ''}`; return on;
+}
+$('cells').onclick = e => {
+  const c = e.target.closest('.cell'), it = c && Gallery.items.find(i => i.id === c.dataset.id); if (!it) return;
+  if (it.ids && !e.target.closest('.flip')) { Gallery.go(Gallery.items.indexOf(it), true); return enter('regs', { find: query.trim() }); }
+  flip(it); knob(c.querySelector('.sw'), cellState(c, it), 18); count();
+};
 $('cells').addEventListener('pointermove', e => Gallery.pointer(e.clientX, e.clientY, true)); $('cells').addEventListener('pointerout', e => { if (!e.relatedTarget?.closest?.('.cell')) Gallery.pointer(e.clientX, e.clientY, false); });
-$('cells').addEventListener('pointerdown', e => { const c = e.target.closest('.cell'); if (!c || calm.matches) return; const on = c.getAttribute('aria-checked') === 'true', a = c.querySelector('.sw i').animate([{}, { width: '26px', transform: `translateX(${on ? 10 : 0}px)` }], { duration: 130, easing: 'ease-out', fill: 'forwards' }); for (const n of ['pointerup', 'pointercancel']) addEventListener(n, () => a.cancel(), { once: true }); });
+$('cells').addEventListener('pointerdown', e => { const c = e.target.closest('.flip'); if (!c || calm.matches) return; const on = c.getAttribute('aria-checked') === 'true', a = c.querySelector('.sw i').animate([{}, { width: '26px', transform: `translateX(${on ? 10 : 0}px)` }], { duration: 130, easing: 'ease-out', fill: 'forwards' }); for (const n of ['pointerup', 'pointercancel']) addEventListener(n, () => a.cancel(), { once: true }); });
 function count() {
   const l = items('livery'), n = l.filter(i => chosen.has(i.id)).length;
-  countOdo.to(n); $('pick-count').textContent = `of ${l.length} liveries`; $('count').setAttribute('aria-label', `${n} of ${l.length} liveries`); $('pick-toggle').textContent = n === l.length ? 'Clear all' : 'Select all';
+  countOdo.to(n); $('pick-count').textContent = `of ${l.length} registrations`; $('count').setAttribute('aria-label', `${n} of ${l.length} registrations`); $('pick-toggle').textContent = n ? 'Clear all' : 'One of each';
 }
 $('pick-toggle').onclick = () => {
-  const l = items('livery'), on = !l.every(i => chosen.has(i.id));
-  l.forEach((i, k) => setTimeout(() => { on ? chosen.add(i.id) : chosen.delete(i.id); Gallery.wake(); const c = $('cells').querySelector(`[data-id="${i.id}"]`); if (c && (c.getAttribute('aria-checked') === 'true') !== on) { c.setAttribute('aria-checked', on); knob(c.querySelector('.sw'), on, 18); } count(); if (k === l.length - 1) summary(); }, calm.matches ? 0 : k * 30));
+  const l = Gallery.items.filter(i => i.ids), on = !l.some(i => picked(i).length);
+  l.forEach((it, k) => setTimeout(() => { if (on !== picked(it).length > 0) { if (on) it.was = null; include(it, on); weigh(it); } Gallery.wake(); const c = $('cells').querySelector(`[data-id="${it.id}"]`); if (c && (c.querySelector('.flip').getAttribute('aria-checked') === 'true') !== on) { cellState(c, it); knob(c.querySelector('.sw'), on, 18); } count(); if (k === l.length - 1) summary(); }, calm.matches ? 0 : k * 30));
 };
+
+/* ---------- one airline's registrations: point at one and the aircraft wears it, press it and it comes along ---------- */
+let regWait = 0, regFrom = 'row', regRun = 0; const regCells = () => [...$('reg-list').children];
+const regAt = () => Gallery.items[Gallery.index];
+function regFacts() {
+  const it = regAt(), n = picked(it).length; retext($('sub'), `${n} of ${it.ids.length} picked${n ? fact(it) : ''}`); $('reg-all').textContent = n ? 'Clear' : it.ids.length > 1 ? `Pick all ${it.ids.length}` : 'Pick';
+}
+function wear(r, now) {
+  clearTimeout(regWait);
+  regWait = setTimeout(() => { if (mode !== 'regs') return; const it = regAt(); it.live.show(r); roll($('title'), r, 1, true); pickState(false); Boxes.at(regCells().find(b => b.dataset.r === r)); }, now ? 0 : 70);
+}
+function openRegs(it) {
+  regRun++; $('regs').hidden = false; $('regs').inert = false; $('regs').getAnimations({ subtree: true }).forEach(a => a.cancel()); exitSpot(); $('reg-exit-text').textContent = `Exit ${it.title}`;
+  const l = $('reg-list'), have = picked(it).map(regOf); if (have.length && !have.includes(it.live.reg)) it.live.show(have[0]);
+  l.innerHTML = it.regs.map(r => `<button type="button" role="checkbox" data-r="${esc(r)}">${esc(r)}</button>`).join(''); $('reg-scroll').scrollTop = 0; l.style.setProperty('--n', it.regs[0].length > 7 ? 2 : 3);
+  $('reg-in').value = Gallery.find && it.regs.some(r => r.toLowerCase().includes(Gallery.find.toLowerCase())) ? Gallery.find : ''; Gallery.find = ''; document.querySelector('.find').hidden = it.regs.length < 12; Boxes.clear(); sift(); marks('open');
+  $('title').dataset.text = ''; $('title').replaceChildren(); $('reg-scroll').style.visibility = calm.matches ? '' : 'hidden'; wear(it.live.reg, true); regFacts();
+  regCells().find(b => b.dataset.r === it.live.reg)?.scrollIntoView({ block: 'nearest' }); if (!calm.matches) unfold(it, regRun); if (keys) (it.regs.length < 12 ? l.firstElementChild : $('reg-in')).focus();
+}
+/* the registration comes off the tail as a black box, stretches into the whole list, and lets go of it cell by cell: what stays black is picked */
+const listRect = () => { const e = $('reg-scroll'), r = e.getBoundingClientRect(), n = +$('reg-list').style.getPropertyValue('--n'), rows = Math.min(Math.ceil(regCells().filter(b => !b.hidden).length / n) || 1, Math.ceil(r.height / 42)); return { n, rows, x: r.left, y: r.top, w: e.clientWidth, h: Math.min(r.height, rows * 42) }; };
+const tailRect = it => { const p = Gallery.side, q = it.live.spot; return { x: p.x + q.x * p.W, y: p.y + q.y * p.H, w: q.w * p.W, h: q.h * p.H }; };
+function reach(a, b, ms) {                                    // the edge in front leaves first and the one behind catches up
+  const el = $('reg-fly'), blur = el.smear ??= smear(el), run = el.run = (el.run || 0) + 1, io = t => t < .5 ? 4 * t ** 3 : 1 - (2 - 2 * t) ** 3 / 2, lead = t => io(Math.min(1, t / .72)), lag = t => io(Math.max(0, (t - .28) / .72)), right = b.x > a.x; el.hidden = false;
+  return new Promise(done => {
+    const t0 = performance.now(); let was = null; const step = now => {
+      if (el.run !== run) return done(false); const t = Math.min(1, Math.max(0, now - t0) / ms), mix = (p, q, k) => p + (q - p) * k;
+      const L = mix(a.x, b.x, right ? lag(t) : lead(t)), R = mix(a.x + a.w, b.x + b.w, right ? lead(t) : lag(t)), T = mix(a.y, b.y, lead(t)), B = mix(a.y + a.h, b.y + b.h, lag(t)), c = [(L + R) / 2, (T + B) / 2];
+      Object.assign(el.style, { transform: `translate(${L.toFixed(1)}px,${T.toFixed(1)}px)`, width: Math.max(2, R - L) + 'px', height: Math.max(2, B - T) + 'px' }); if (was) blur(Math.min(26, Math.abs(c[0] - was[0]) * .5), Math.min(26, Math.abs(c[1] - was[1]) * .5)); was = c;
+      if (t < 1) requestAnimationFrame(step); else { blur(0, 0); done(true); }
+    }; requestAnimationFrame(step);
+  });
+}
+const FOLD = { easing: 'cubic-bezier(.2,.8,.1,1)' };
+async function unfold(it, run) {
+  move($('reg-exit'), [{ clipPath: 'inset(0 100% 100% 0)' }, { clipPath: 'inset(0 0 0 0)' }], { ...FOLD, duration: 420 }, { delay: 420 });
+  move(document.querySelector('.find'), [{ clipPath: 'inset(0 100% 0 0)' }, { clipPath: 'inset(0 0 0 0)' }], { ...FOLD, duration: 520 }, { delay: 480 });
+  $('reg-fly').hidden = true; await wait(230); if (run !== regRun) return; const r = listRect(); if (!await reach(tailRect(it), r, 430) || run !== regRun) return;
+  $('reg-scroll').style.visibility = ''; Boxes.veil(true, r.n, r.rows, Math.floor($('reg-scroll').scrollTop / 42) * 42); $('reg-fly').hidden = true;
+}
+const EXIT = 400;                                             // from here the wall waits this long before it takes the picture back
+async function closeRegs(it) {
+  const el = $('regs'), run = ++regRun, end = () => { if (run === regRun) { el.hidden = true; $('reg-fly').hidden = true; } }; el.inert = true; clearTimeout(regWait); if (calm.matches) return end();
+  const t = { duration: 180, easing: 'cubic-bezier(.5,0,.9,.3)', fill: 'forwards' }, r = listRect();
+  $('reg-exit').animate([{ clipPath: 'inset(0 0 0 0)' }, { clipPath: 'inset(0 100% 100% 0)' }], t); document.querySelector('.find').animate([{ clipPath: 'inset(0 0 0 0)' }, { clipPath: 'inset(0 100% 0 0)' }], t);
+  if ($('reg-scroll').style.visibility !== 'hidden') { await Boxes.veil(false, r.n, r.rows, Math.floor($('reg-scroll').scrollTop / 42) * 42); if (run !== regRun) return; }
+  $('reg-scroll').style.visibility = 'hidden'; await reach(r, tailRect(it), 250); end();
+}
+const exitSpot = () => { const s = Gallery.side; $('regs').style.setProperty('--sx', s.x + 'px'); $('regs').style.setProperty('--sy', s.y + 'px'); };
+function marks(how = 'pick') { const l = regCells(), on = r => chosen.has('livery-' + r); for (const b of l) b.setAttribute('aria-checked', on(b.dataset.r)); Boxes.sync(l, on, how); }
+function sift(how) {
+  const q = $('reg-in').value.trim().toLowerCase(), l = [...$('reg-list').querySelectorAll('button')]; let first = null;
+  for (const b of l) { b.hidden = !!q && !b.dataset.r.toLowerCase().includes(q); if (!b.hidden) first ||= b; }
+  $('reg-scroll').classList.toggle('none', !first); if (!first) Boxes.at(null); if (how) { marks('sift'); wear(q && first ? first.dataset.r : regAt().live.reg); } else if (q && first) wear(first.dataset.r);
+}
+function pickReg(r) { const i = 'livery-' + r, it = regAt(); chosen.has(i) ? chosen.delete(i) : chosen.add(i); it.was = null; marks(); wear(r, true); setTimeout(() => pickState(true)); Gallery.wake(); regFacts(); weigh(it); summary(); }
+$('reg-list').onclick = e => { const b = e.target.closest('button'); if (b && !working) pickReg(b.dataset.r); };
+$('reg-list').addEventListener('pointerover', e => { const b = e.target.closest('button'); if (b) wear(b.dataset.r); }); $('reg-list').addEventListener('focusin', e => { if (keys) wear(e.target.dataset.r); });
+$('reg-in').oninput = () => sift(true);
+$('reg-exit').onclick = () => enter(regFrom);
+$('reg-in').onkeydown = e => { if (e.key === 'Escape') { e.stopPropagation(); if (!e.target.value) return enter(regFrom); e.target.value = ''; sift(true); } if (e.key === 'Enter') { const b = $('reg-list').querySelector('button:not([hidden])'); if (b) pickReg(b.dataset.r); } };
+$('reg-open').onclick = () => { if (!working) enter('regs'); };
+$('reg-all').onclick = () => { const it = regAt(), on = !picked(it).length; for (const i of it.ids) on ? chosen.add(i) : chosen.delete(i); it.was = null; marks('all'); pickState(true); Gallery.wake(); regFacts(); weigh(it); summary(); };
 function search(open, quiet) {
   const s = $('search'); s.classList.toggle('open', open); $('search-open').classList.toggle('on', open);
   $('search-open').setAttribute('aria-expanded', open); $('search-open').setAttribute('aria-label', open ? 'Close search' : 'Search liveries'); $('search-in').tabIndex = open ? 0 : -1;
@@ -219,7 +316,7 @@ $('search-open').onclick = () => search(!$('search').classList.contains('open'))
 $('search-in').oninput = e => { query = e.target.value; find(); };
 $('search-in').onkeydown = e => { if (e.key === 'Escape') { e.stopPropagation(); search(false); } };
 $('ruler').onclick = e => { const b = e.target.closest('button'); if (b) Gallery.go([...$('ruler').children].indexOf(b)); };
-addEventListener('resize', () => { Gallery.measure(); if (mode === 'grid') { Gallery.set('grid'); cells(); } frameTour(); });
+addEventListener('resize', () => { Gallery.measure(); if (mode === 'grid') { Gallery.set('grid'); cells(); } if (mode === 'regs') { Gallery.set('side'); exitSpot(); marks('sift'); Boxes.at(regCells().find(b => b.dataset.r === regAt().live.reg)); } frameTour(); });
 
 /* ---------- what will happen, in one line and one button ---------- */
 const selection = () => data.items.filter(i => i.kind === 'aircraft' || chosen.has(i.id)).map(i => i.id);
@@ -294,14 +391,21 @@ function onProgress(p) {
   if (p.phase === 'place' || p.phase === 'done') { $('cancel').hidden = true; if ($('ask').open) $('ask-no').click(); }
   if ((p.component === part && p.phase === phase) || Bulb.busy) return;                     // the bulb has the room to itself
   part = p.component; phase = p.phase;
-  if (lampDue && (p.phase === 'build' || p.phase === 'verify') && p.component && p.component !== 'aircraft') { lampDue = false; cutAt = 0; cut('Lighting'); say('Building MAX 9 lighting'); part = ''; if (Bulb.show()) return; }
-  const i = data.items.find(x => x.id === p.component), k = Gallery.items.findIndex(x => x.id === p.component);
+  if (lampDue && (p.phase === 'build' || p.phase === 'verify') && p.component && p.component !== 'aircraft') { lampDue = false; Painter.stop(); cutAt = 0; cut('Lighting'); say('Building MAX 9 lighting'); part = ''; if (Bulb.show()) return; }
+  const i = data.items.find(x => x.id === p.component), set = Gallery.items.find(x => 'set-' + x.code === p.component), k = Gallery.items.findIndex(x => x === set || partsOf(x).includes(p.component)); if (k >= 0 && !set && Gallery.items[k].ids) Gallery.items[k].live.show(regOf(p.component));
   if (k >= 0) Gallery.go(k, true);
   if (p.component === 'installer') { cut('Installer'); return say('Downloading the new installer'); }
-  cut(p.phase === 'place' || p.phase === 'done' ? 'Finishing' : i && i.kind !== 'aircraft' ? shortName(i) : 'MAX 9');
-  say(p.phase === 'place' ? 'Moving into place' : p.phase === 'done' ? 'Finishing' : `${PHASE[p.phase] || 'Working on'} ${i ? i.title : 'the MAX 9'}`);
+  const making = (p.phase === 'download' || p.phase === 'build'), coat = set ? lookOf(set, set.ids.find(x => chosen.has(x)) || set.ids[0]) : i?.kind === 'livery' ? lookOf(Gallery.items[k], i.id) : '';
+  if (making && coat) {
+    Painter.show(coat); clearTimeout(cutNext); cutName = ''; for (const o of $('now').children) carry(o, {}, { x: -innerWidth * 1.1 }, 260, EASE.in).then(() => o.remove());
+    return say(`${p.phase === 'download' ? 'Downloading' : 'Painting'} ${set ? set.title : i.title}`);
+  }
+  if (making && Painter.on) return say(`${PHASE[p.phase]} ${i ? i.title : 'the MAX 9'}`);
+  Painter.stop(); cut(p.phase === 'place' || p.phase === 'done' ? 'Finishing' : set ? shortName(set) : i && i.kind !== 'aircraft' ? shortName(i) : 'MAX 9');
+  say(p.phase === 'place' ? 'Moving into place' : p.phase === 'done' ? 'Finishing' : `${PHASE[p.phase] || 'Working on'} ${set ? set.title : i ? i.title : 'the MAX 9'}`);
 }
 /* every new part is a cut: its name whips in, a slanted slab crosses the room, and whatever it crosses flips colour */
+const lookOf = (it, id) => it.at ? it.code : regOf(id);
 let lampDue = false, cutAt = 0, cutNext = 0, cutName = '';
 function cut(name, quiet) {
   if (name === cutName) return; clearTimeout(cutNext); const box = $('now'), rest = 950 - (performance.now() - cutAt);
@@ -352,6 +456,7 @@ async function work(job, done, stoppable, from, start = 0) {
   working = true; const began = performance.now(); span = [start, 1]; target = drawn = start; part = phase = ''; const go = $('go');
   $('remove').hidden = $('repair').hidden = true; $('sum').innerHTML = ''; go.disabled = true; leave(from);
   if (mode !== 'row') enter('row');
+  Painter.plan([...new Set(Gallery.items.filter(i => i.ids).flatMap(i => picked(i).map(x => lookOf(i, x))))]);
   parts('run'); Gallery.set('core'); body.add('dark'); go.classList.add('busy'); $('cancel').hidden = !stoppable; cursorTo(cx, cy, 0); stage.style.cursor = 'default'; say('Getting ready'); $('now').replaceChildren(); cutName = ''; cut('Starting', true);
   pctOdo.put(Math.floor(start * 100 + .2)); flood(true, from); focus($('gl'), [0, 1], [34, 1.08], 420, 'cubic-bezier(.4,0,.8,.6)');
   move($('pct-odo'), [{ transform: 'scale(2.1)', filter: 'blur(40px)', opacity: 0 }, { filter: 'blur(0px)', opacity: 1, offset: .45 }, { transform: 'none', filter: 'blur(0px)', opacity: 1 }], S.soft, { delay: 170 });
@@ -363,7 +468,7 @@ async function work(job, done, stoppable, from, start = 0) {
   if (!error && typeof done === 'function') done = done(result);
   const took = Math.round((performance.now() - began) / 1000);
   cancelAnimationFrame(raf); $('cancel').hidden = true; Flow.stop();
-  clearTimeout(cutNext); for (const o of $('now').children) carry(o, {}, { x: -innerWidth * 1.1 }, 300, EASE.in);
+  Painter.stop(); clearTimeout(cutNext); for (const o of $('now').children) carry(o, {}, { x: -innerWidth * 1.1 }, 300, EASE.in);
   if (!error) await rise(); else {
     if (!calm.matches) await $('pct-odo').animate([{ filter: 'blur(0px)', opacity: 1 }, { filter: 'blur(30px)', opacity: 0 }], { duration: 240, easing: 'ease-in' }).finished;
     $('pct-odo').hidden = $('now').hidden = true; $('sub').textContent = ''; Gallery.set('row'); focus($('gl'), [30, 1.06, 0], [0, 1], 800); $('go-label').textContent = ''; body.remove('dark'); await flood(false);
@@ -389,7 +494,10 @@ const HALF = .1;
 async function install(ids = selection(), note = false, resumed = false, from = resumed ? HALF : 0) {
   let fine = false, odd = false; const was = note || resumed || data.items.some(i => i.state === 'outdated');
   await work(async () => {
-    if (resumed) { await resumed; if (blocked) throw 'Cancelled'; }
+    if (resumed) {
+      await resumed; if (blocked) throw 'Cancelled';
+      const mv = data.moved || []; if (ids.length) ids = [...new Set([...ids.filter(i => !mv.some(m => m.from === i)), ...mv.map(m => m.to)])];   // the installer before this one knew them by their old names
+    }
     if (newer) {
       span = [0, ids.length ? HALF : 1];
       try { await api.renew(ids); await new Promise(() => {}); }
@@ -486,8 +594,8 @@ const compare = () => {
 };
 function wide(on) { const a = $('tour-art'); a.classList.add('move'); a.classList.toggle('wide', on); frameTour(); }
 const wallOf = (pics, cols) => () => wall(pics, cols);
-const ALL = ['N17401', 'PH-CDP', 'TF-ICD', 'A6-FNA', 'N913AK', 'TC-LYA', 'HP-9901CMP', 'N115AM', 'TF-ICB', 'A6-FNB', 'PH-CDR', 'N17423', 'TC-LYB'];
-const wall = (pics = ALL, cols = 5) => { const d = document.createElement('div'); d.className = 'wall'; d.style.setProperty('--cols', cols); pics.forEach((r, i) => { const m = photo(r)(); d.append(m); move(m, [{ transform: 'translateY(120px) rotate(6deg) scale(.6)', opacity: 0 }, { transform: 'none', opacity: 1 }], S.soft, { delay: 260 + i * 45 }); }); return d; };
+const ALL = ['N17401', 'PH-CDP', 'TF-ICD', 'A6-FNA', 'N918AK', 'TC-LYA', 'HP-9901CMP', 'N115AM', 'TF-ICB'];
+const wall = (pics = ALL, cols = 3) => { const d = document.createElement('div'); d.className = 'wall'; d.style.setProperty('--cols', cols); pics.forEach((r, i) => { const m = photo(r)(); d.append(m); move(m, [{ transform: 'translateY(120px) rotate(6deg) scale(.6)', opacity: 0 }, { transform: 'none', opacity: 1 }], S.soft, { delay: 260 + i * 45 }); }); return d; };
 // MAX 8 against MAX 9, from the two flight models and the two bodies. One slab at a time, drawn from zero to true scale.
 const VERSUS = [['Length', 39.5, 42.2, 'm'], ['Maximum takeoff weight', 82.2, 88.3, 't'], ['Empty weight, estimated', 45.1, 49.3, 't']];
 const versus = () => {
@@ -527,8 +635,15 @@ const TOUR = [
   ['New lights', 'Wing and landing lights are placed for the longer body, and the engine fin casts a shadow.', () => { const d = pair('shadow', 'shadow')(); d.firstChild.replaceWith(Bulb.page()); return d; }],
   ['737-9 inside', 'The FMC and tablet use MAX 9 weights.', photo('cockpit')],
   ['Firmer flare', 'Weights, balance and flap lift are the MAX 9’s own. Watch the tail when you rotate.', photo('PH-CDP')],
-  ['13 liveries', 'From eight airlines, refitted to the longer body.', () => wall()],
+  ['8 airlines', 'Their standard liveries, refitted to the longer body.', () => wall()],
+  ['319 jets', 'Pick any registration of an airline, as many as you like. Sisters share their textures, so each one takes little space.', tails],
 ];
+// One tail, and the fleet goes past on it.
+function tails() {
+  const f = FLEETS[0], p = Plane(f, true), el = p.cv; p.look(true); el.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;object-fit:cover';
+  let k = 0, last = performance.now(), t = 0; const step = now => { const dt = Math.min(.05, (now - last) / 1000); last = now; t += dt; if (t > (calm.matches ? 3 : .42)) { t = 0; k = (k + 37) % f.regs.length; p.show(f.regs[k]); } if (!p.wait) p.step(dt); if (el.isConnected) requestAnimationFrame(step); };
+  setTimeout(() => requestAnimationFrame(step), 30); return el;
+}
 // After an update: only what the versions since the last install brought.
 const later = (a, b) => { const [x, y] = [a, b].map(v => v.split('.').map(Number)); for (let i = 0; i < 3; i++) if ((x[i] || 0) !== (y[i] || 0)) return (x[i] || 0) > (y[i] || 0); return false; };
 // the mark on black: its halves come in along the cut and shut
@@ -541,7 +656,7 @@ const plate = text => () => { const d = document.createElement('div'), b = docum
 const seen = () => keep.get('seen-launch') || (keep.get('toured') ? '1.0.0' : '');
 function news() {
   const had = seen();
-  return (data.news || []).filter(n => had && later(n.version, had) && !later(n.version, data.version)).map(n => { const pics = n.items.map(id => Gallery.items.find(g => g.id === id)?.pic).filter(Boolean); return [n.title, n.text, !pics.length ? n.show === 'compare' ? compare : n.show === 'Bulb' ? Bulb.page : n.show === 'Logo' ? logo : plate(n.show || n.version) : pics.length === 1 ? photo(pics[0]) : wallOf(pics, pics.length < 5 ? 2 : pics.length < 10 ? 3 : 4)]; });
+  return (data.news || []).filter(n => had && later(n.version, had) && !later(n.version, data.version)).map(n => { const pics = n.items; return [n.title, n.text, !pics.length ? n.show === 'compare' ? compare : n.show === 'Bulb' ? Bulb.page : n.show === 'Logo' ? logo : n.show === 'Regs' ? tails : n.show === 'Fleet' ? () => wall() : plate(n.show || n.version) : pics.length === 1 ? photo(pics[0]) : wallOf(pics, pics.length < 5 ? 2 : pics.length < 10 ? 3 : 4)]; });
 }
 let pages = TOUR, step = -1, playing = true, timer = null, tourDone = null;
 function frameTour() { const b = Gallery.box, a = $('tour-art'); if (b && a.classList.contains('wide')) { const w = Math.min(b.vw, (b.vh - 60) * 16 / 9), h = w * 9 / 16; return Object.assign(a.style, { left: (b.vw - w) / 2 + 'px', top: 60 + (b.vh - 60 - h) / 2 + 'px', width: w + 'px', height: h + 'px' }); } if (b) Object.assign($('tour-art').style, { left: b.x + 'px', top: b.y + 'px', width: b.W + 'px', height: b.H + 'px' }); }
@@ -561,7 +676,7 @@ function slide(n) {
 function play(on) { playing = on; $('tour-play').classList.toggle('on', !on); $('tour-play').setAttribute('aria-label', on ? 'Pause' : 'Play'); if (timer && timer.playState !== 'finished') on ? timer.play() : timer.pause(); }
 function openTour(hold, show = TOUR) {
   pages = show; $('tour-art').classList.remove('move', 'wide');
-  $('tour').hidden = false; $('main').inert = true; $('low').style.visibility = document.querySelector('.act').style.visibility = 'hidden'; $('cells').hidden = true; body.add('touring'); body.remove('row', 'grid', 'ring', 'open');
+  $('tour').hidden = false; $('main').inert = true; $('low').style.visibility = document.querySelector('.act').style.visibility = 'hidden'; $('cells').hidden = true; body.add('touring'); body.remove('row', 'grid', 'ring', 'open', 'regs'); $('regs').hidden = true; for (const g of Gallery.items) if (g.ids) g.live.look(false);
   Gallery.set('stack'); frameTour(); step = -1; $('tour-title').replaceChildren(); $('tour-title').dataset.text = ''; $('tour-art').replaceChildren(); play(!calm.matches);
   if (hold !== true) { slide(0); move($('tour-art').firstElementChild, [{ transform: 'translateY(70%) translateZ(-500px) rotateX(-50deg)', opacity: 0 }, { transform: 'none', opacity: 1 }], S.soft); (keys ? $('tour-next') : $('tour-title')).focus(); }
   return new Promise(r => { tourDone = r; });
@@ -603,7 +718,7 @@ function chrome() {
 function problem() {
   const bad = data.checks.filter(c => !c.ok && c.id !== 'closed'); if (data.release_error) bad.push({ id: 'net', title: 'The livery list didn’t load', detail: data.release_error });
   const first = bad.find(b => b.blocking) || bad[0], say1 = { max8: /version/i.test(first.detail) && !/not found/i.test(first.detail) ? 'Wrong version' : 'No MAX 8', closed: 'Sim is open', sim: 'No simulator', net: 'No connection' }[first.id] || 'Not ready';
-  for (const c of ['grid', 'ring', 'open']) body.remove(c);
+  for (const c of ['grid', 'ring', 'open', 'regs']) body.remove(c); $('regs').hidden = true;
   mode = 'row'; Gallery.set('row', { show: null }); parts('bad'); $('title').replaceChildren(); $('title').dataset.text = ''; roll($('title'), say1);
   $('checks').innerHTML = bad.map(c => `<div class="check">${bad.length > 1 ? `<b>${esc(c.title)}.</b> ` : ''}${esc(c.detail)}</div>`).join('');
 }
@@ -612,9 +727,12 @@ async function scan(again, after) {
   const first = !data, was = blocked;
   try { data = await api.scan(); } catch (e) { data = { checks: [{ ok: false, blocking: true, title: 'Installer', detail: String(e) }], items: [], free: 0, version: '', installed: false }; }
   blocked = data.checks.some(c => c.id !== 'closed' && c.blocking && !c.ok) || !data.items.length; body.toggle('blocked', blocked);
-  if (data.items.length && (first || !chosen.size || after)) { const have = data.items.filter(i => i.state !== 'absent'); if (!after) chosen = new Set((have.length ? have : data.items.filter(i => i.kind === 'aircraft' || Gallery.items.some(g => g.id === i.id))).map(i => i.id)); }
-  for (const g of Gallery.items) { const d = data.items.find(i => i.id === g.id); if (d && !g.disk) api.measure([g.id]).then(m => { g.disk = m?.disk || 0; if (mode === 'row' && !working && !blocked && !$('pick').hidden && !body.contains('booting') && g === Gallery.items[Gallery.index]) tell(Gallery.index); }).catch(() => {});
-    if (d) Object.assign(g, { state: d.state, credit: d.credit, title: d.title, airline: d.airline, reg: d.reg || '' }); }
+  if (data.items.length && (first || !chosen.size || after)) { const have = data.items.filter(i => i.state !== 'absent'); if (!after) chosen = new Set((have.length ? have : data.items.filter(i => i.kind !== 'livery' || FLEETS.some(f => i.id === 'livery-' + f.first))).map(i => i.id)); }
+  for (const g of Gallery.items) {
+    const d = partsOf(g).map(part4).find(Boolean); if (!d) continue;
+    if (!g.ids) Object.assign(g, { credit: d.credit, title: d.title }); else { g.credit = d.credit; const l = picked(g).map(regOf); if (l.length && !l.includes(g.live.reg)) g.live.show(l[0]); }
+    weigh(g);
+  }
   if (!$('tour').hidden || document.body.classList.contains('booting')) { /* shown when the opening or the tour ends */ }
   else if (working) { /* the progress stays on screen */ }
   else if (blocked) problem(); else if (was) enter('row'); else if (after) { /* the result stays on screen */ } else if (working === false && $('title').dataset.text !== undefined && !$('pct-odo').hidden) enter('row');
@@ -649,10 +767,9 @@ function cornered(c) {
 // A newer installer is only offered; the notice or the main button fetches it.
 async function look() { newer = await api.newer().catch(() => null) || 0; if (newer) offer(); }
 // Pictures ship with the installer, so the wall stands before the release list has been read.
-const KNOWN = [['United Airlines', 'N17401'], ['United Airlines', 'N17423'], ['Corendon Dutch Airlines', 'PH-CDP'], ['Corendon Dutch Airlines', 'PH-CDR'], ['Turkish Airlines', 'TC-LYA'], ['Turkish Airlines', 'TC-LYB'], ['Aeromexico', 'N115AM'], ['Copa Airlines', 'HP-9901CMP'], ['Alaska Airlines', 'N913AK'], ['Icelandair', 'TF-ICB'], ['Icelandair', 'TF-ICD'], ['flydubai', 'A6-FNA'], ['flydubai', 'A6-FNB']];
 (async () => {
-  Gallery.load([...KNOWN.map(([airline, reg]) => ({ id: 'livery-' + reg, kind: 'livery', airline, reg, title: `${airline} ${reg}`, credit: '', pic: reg })), { id: 'lights', kind: 'lights', airline: '', reg: '', title: 'MAX 9 lighting', credit: '', live: Bulb.card() }]);
-  Gallery.items.forEach(i => chosen.add(i.id));
+  Gallery.load([...FLEETS.map(f => ({ ...f, id: 'fleet-' + f.code, kind: 'livery', reg: '', title: f.airline, credit: '', ids: f.regs.map(r => 'livery-' + r), live: Plane(f) })), { id: 'lights', kind: 'lights', airline: '', reg: '', title: 'MAX 9 lighting', credit: '', live: Bulb.card() }]);
+  Gallery.items.forEach(i => chosen.add(i.ids ? 'livery-' + i.first : i.id));
   $('ruler').innerHTML = Gallery.items.map(i => `<button type="button" aria-label="${esc(i.title)}"><i></i></button>`).join('');
   let next = await api.resume().catch(() => []), from = HALF; const c = await api.corner().catch(() => null);
   if (c) { const seen = scan(false), n = api.newer().catch(() => 0); await cornered(c); newer = await n || 0; await seen; next = stale().length ? owned() : []; from = 0; }
