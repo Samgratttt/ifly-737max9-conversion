@@ -41,7 +41,9 @@ fn home(e: &Env) -> PathBuf {
 pub fn settle() {
     let (Ok(e), Ok(me)) = (Env::detect(), std::env::current_exe()) else { return };
     let (installed, to) = (!install::receipt(&e).components.is_empty(), home(&e));
-    let mark = to.with_extension("version");
+    // Version numbers restarted at 1.0.0 at launch; the old mark (".version", up to 1.1.7) would make every launch
+    // release look older than the copy, so the copy would never be replaced. A new name leaves the old mark unread.
+    let mark = to.with_extension("release");
     let kept = std::fs::read_to_string(&mark).unwrap_or_default();
     let mine = env!("CARGO_PKG_VERSION");
     if !installed || (to.is_file() && (kept == mine || renew::is_newer(&kept, mine))) {

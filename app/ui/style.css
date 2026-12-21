@@ -110,7 +110,8 @@ body.grid .ruler, body.ring .ruler, body.touring .ruler, body.touring .tool { op
 .cmp b { position: absolute; top: 5%; font: 700 clamp(26px, 3.6vw, 54px)/1 var(--font); letter-spacing: -.045em; color: #000; white-space: nowrap; } .cmp .l { right: calc(100% - var(--x) + 22px); } .cmp .r { left: calc(var(--x) + 22px); }
 /* a change without a picture of its own */
 .plate { background: #000; color: #fff; display: grid; place-items: center; overflow: hidden; } .plate b { font: 700 clamp(120px, 21vw, 330px)/1 var(--font); letter-spacing: .015em; white-space: nowrap; display: flex; } .plate b i { font-style: normal; display: block; }
-.wall { display: grid; grid-template-columns: repeat(4, 1fr); align-content: center; gap: 6px; background: #fff; } .wall > * { width: 100%; aspect-ratio: 16 / 9; border-radius: 4px; }
+/* rows of --cols pictures; a short last row is centred */
+.wall { display: flex; flex-wrap: wrap; justify-content: center; align-content: center; gap: 6px; background: #fff; } .wall > * { width: calc((100% - (var(--cols, 4) - 1) * 6px) / var(--cols, 4)); aspect-ratio: 16 / 9; border-radius: 4px; }
 .cut { container-type: size; } .cut > img { width: 100%; height: 100%; } .piece { position: absolute; will-change: transform; } .piece img { position: absolute; inset: 0; width: 100%; height: 100%; } .cut b { position: absolute; transform: translate(-50%, 0); background: #000; color: #fff; font: 600 17px var(--font); padding: 6px 12px; white-space: nowrap; }
 
 dialog { border: 0; padding: 40px var(--pad) 34px; width: 100vw; max-width: none; margin: auto 0 0; background: #000; color: #fff; } dialog::backdrop { background: rgba(255, 255, 255, .7); } body.dark dialog { background: #fff; color: #000; } body.dark dialog::backdrop { background: rgba(0, 0, 0, .7); }

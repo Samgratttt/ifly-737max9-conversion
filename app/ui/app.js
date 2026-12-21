@@ -402,7 +402,7 @@ async function install(ids = selection(), note = false, resumed = false, from = 
   if (!fine || !news().length) return;
   await wait(1600); showNews();
 }
-function showNews() { const n = news(); if (n.length && !working && !waiting && $('tour').hidden && !$('ask').open) { keep.set('seen', data.version); openTour(false, n); } }
+function showNews() { const n = news(); if (n.length && !working && !waiting && $('tour').hidden && !$('ask').open) { keep.set('seen-launch', data.version); openTour(false, n); } }
 /* the simulator is open: be quiet, and begin when it has really gone */
 async function waitForSim(then = install) {
   waiting = true; summary();
@@ -484,9 +484,9 @@ const compare = () => {
   return d;
 };
 function wide(on) { const a = $('tour-art'); a.classList.add('move'); a.classList.toggle('wide', on); frameTour(); }
-const wallOf = (pics, cols) => () => { const d = wall(pics); d.style.gridTemplateColumns = `repeat(${cols}, 1fr)`; return d; };
-const ALL = ['N17401', 'PH-CDP', 'TF-ICD', 'N913AK', 'TC-LYA', 'HP-9901CMP', 'N115AM', 'TF-ICB', 'PH-CDR', 'N17423', 'TC-LYB'];
-const wall = (pics = ALL) => { const d = document.createElement('div'); d.className = 'wall'; pics.forEach((r, i) => { const m = photo(r)(); d.append(m); move(m, [{ transform: 'translateY(120px) rotate(6deg) scale(.6)', opacity: 0 }, { transform: 'none', opacity: 1 }], S.soft, { delay: 260 + i * 45 }); }); return d; };
+const wallOf = (pics, cols) => () => wall(pics, cols);
+const ALL = ['N17401', 'PH-CDP', 'TF-ICD', 'A6-FNA', 'N913AK', 'TC-LYA', 'HP-9901CMP', 'N115AM', 'TF-ICB', 'A6-FNB', 'PH-CDR', 'N17423', 'TC-LYB'];
+const wall = (pics = ALL, cols = 5) => { const d = document.createElement('div'); d.className = 'wall'; d.style.setProperty('--cols', cols); pics.forEach((r, i) => { const m = photo(r)(); d.append(m); move(m, [{ transform: 'translateY(120px) rotate(6deg) scale(.6)', opacity: 0 }, { transform: 'none', opacity: 1 }], S.soft, { delay: 260 + i * 45 }); }); return d; };
 // MAX 8 against MAX 9, from the two flight models and the two bodies. One slab at a time, drawn from zero to true scale.
 const VERSUS = [['Length', 39.5, 42.2, 'm'], ['Maximum takeoff weight', 82.2, 88.3, 't'], ['Empty weight, estimated', 45.1, 48.3, 't']];
 const versus = () => {
@@ -526,7 +526,7 @@ const TOUR = [
   ['New lights', 'Wing and landing lights are placed for the longer body, and the engine fin casts a shadow.', () => { const d = pair('shadow', 'shadow')(); d.firstChild.replaceWith(Bulb.page()); return d; }],
   ['737-9 inside', 'The FMC and tablet use MAX 9 weights. Left-click the speed and altitude knobs to push them.', photo('cockpit')],
   ['Firmer flare', 'Weights, balance and flap lift are the MAX 9’s own. Watch the tail when you rotate.', photo('PH-CDP')],
-  ['11 liveries', 'From seven airlines, refitted to the longer body.', () => wall()],
+  ['13 liveries', 'From eight airlines, refitted to the longer body.', () => wall()],
 ];
 // After an update: only what the versions since the last install brought.
 const later = (a, b) => { const [x, y] = [a, b].map(v => v.split('.').map(Number)); for (let i = 0; i < 3; i++) if ((x[i] || 0) !== (y[i] || 0)) return (x[i] || 0) > (y[i] || 0); return false; };
@@ -536,7 +536,8 @@ const logo = () => {
   [...s.children].forEach((h, i) => move(h, [{ transform: i ? 'translate(-190px,84.6px)' : 'translate(190px,-84.6px)' }, { transform: 'none' }], S.snappy, { delay: 620, fill: 'backwards' })); return d;
 };
 const plate = text => () => { const d = document.createElement('div'), b = document.createElement('b'); d.className = 'plate'; b.innerHTML = [...text].map(c => `<i>${esc(c)}</i>`).join(''); d.append(b); [...b.children].forEach((c, i) => move(c, [{ transform: `translateY(${i % 2 ? -140 : 140}%) rotate(${i % 2 ? -20 : 20}deg)` }, { transform: 'none' }], S.bouncy, { delay: 240 + i * 70 })); return d; };
-const seen = () => keep.get('seen') || (keep.get('toured') ? '1.0.0' : '');
+// 'seen-launch': numbers restarted at 1.0.0, so what a tester saw up to 1.1.7 ('seen') would hide news until 1.1.8.
+const seen = () => keep.get('seen-launch') || (keep.get('toured') ? '1.0.0' : '');
 function news() {
   const had = seen();
   return (data.news || []).filter(n => had && later(n.version, had) && !later(n.version, data.version)).map(n => { const pics = n.items.map(id => Gallery.items.find(g => g.id === id)?.pic).filter(Boolean); return [n.title, n.text, !pics.length ? n.show === 'compare' ? compare : n.show === 'Bulb' ? Bulb.page : n.show === 'Logo' ? logo : plate(n.show || n.version) : pics.length === 1 ? photo(pics[0]) : wallOf(pics, pics.length < 5 ? 2 : pics.length < 10 ? 3 : 4)]; });
@@ -647,7 +648,7 @@ function cornered(c) {
 // A newer installer is only offered; the notice or the main button fetches it.
 async function look() { newer = await api.newer().catch(() => null) || 0; if (newer) offer(); }
 // Pictures ship with the installer, so the wall stands before the release list has been read.
-const KNOWN = [['United Airlines', 'N17401'], ['United Airlines', 'N17423'], ['Corendon Dutch Airlines', 'PH-CDP'], ['Corendon Dutch Airlines', 'PH-CDR'], ['Turkish Airlines', 'TC-LYA'], ['Turkish Airlines', 'TC-LYB'], ['Aeromexico', 'N115AM'], ['Copa Airlines', 'HP-9901CMP'], ['Alaska Airlines', 'N913AK'], ['Icelandair', 'TF-ICB'], ['Icelandair', 'TF-ICD']];
+const KNOWN = [['United Airlines', 'N17401'], ['United Airlines', 'N17423'], ['Corendon Dutch Airlines', 'PH-CDP'], ['Corendon Dutch Airlines', 'PH-CDR'], ['Turkish Airlines', 'TC-LYA'], ['Turkish Airlines', 'TC-LYB'], ['Aeromexico', 'N115AM'], ['Copa Airlines', 'HP-9901CMP'], ['Alaska Airlines', 'N913AK'], ['Icelandair', 'TF-ICB'], ['Icelandair', 'TF-ICD'], ['flydubai', 'A6-FNA'], ['flydubai', 'A6-FNB']];
 (async () => {
   Gallery.load([...KNOWN.map(([airline, reg]) => ({ id: 'livery-' + reg, kind: 'livery', airline, reg, title: `${airline} ${reg}`, credit: '', pic: reg })), { id: 'lights', kind: 'lights', airline: '', reg: '', title: 'MAX 9 lighting', credit: '', live: Bulb.card() }]);
   Gallery.items.forEach(i => chosen.add(i.id));
@@ -667,7 +668,7 @@ const KNOWN = [['United Airlines', 'N17401'], ['United Airlines', 'N17423'], ['C
   });
   if (!tour) $('main').inert = false;
   await toured; await ready;
-  if (tour && data.version) keep.set('seen', data.version);
+  if (tour && data.version) keep.set('seen-launch', data.version);
   if ($('tour').hidden && mode === 'row' && !blocked && !working) { $('title').dataset.text ||= ''; tell(Gallery.index); } else if (blocked && $('tour').hidden && $('checks').hidden) problem();
   ready4note = true; await wait(350); offer();
   if (!tour && !blocked && !stale().length) { await wait(900); if (!newer) showNews(); }

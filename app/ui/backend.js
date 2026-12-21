@@ -9,13 +9,13 @@ const api = window.__TAURI__ ? (() => {
   };
 })() : (() => {
   const q = new URLSearchParams(location.search), on = {}, pause = ms => new Promise(r => setTimeout(r, ms));
-  const L = [['United Airlines', 'N17401', 'Jviation'], ['United Airlines', 'N17423', 'Jviation'], ['Corendon Dutch Airlines', 'PH-CDP', 'HA'], ['Corendon Dutch Airlines', 'PH-CDR', 'HA'], ['Turkish Airlines', 'TC-LYA', 'HUES'], ['Turkish Airlines', 'TC-LYB', 'HUES'], ['Aeromexico', 'N115AM', 'iFlysimsoft'], ['Copa Airlines', 'HP-9901CMP', 'CloudBrush Liveries'], ['Alaska Airlines', 'N913AK', 'Jviation'], ['Icelandair', 'TF-ICB', 'Jviation'], ['Icelandair', 'TF-ICD', 'Jviation']];
+  const L = [['United Airlines', 'N17401', 'Jviation'], ['United Airlines', 'N17423', 'Jviation'], ['Corendon Dutch Airlines', 'PH-CDP', 'HA'], ['Corendon Dutch Airlines', 'PH-CDR', 'HA'], ['Turkish Airlines', 'TC-LYA', 'HUES'], ['Turkish Airlines', 'TC-LYB', 'HUES'], ['Aeromexico', 'N115AM', 'iFlysimsoft'], ['Copa Airlines', 'HP-9901CMP', 'CloudBrush Liveries'], ['Alaska Airlines', 'N913AK', 'Jviation'], ['Icelandair', 'TF-ICB', 'Jviation'], ['Icelandair', 'TF-ICD', 'Jviation'], ['flydubai', 'A6-FNA', 'hex_'], ['flydubai', 'A6-FNB', 'hex_']];
   const NEWS = [{ version: '1.1.0', title: 'Repair', text: 'It checks every installed file and makes only the broken ones again.', items: [], show: '100%' }, { version: '1.1.0', title: 'Waits for you', text: 'Press Install with the simulator open, and it starts by itself once you close it.', items: [], show: 'Zzz' }, { version: '1.1.0', title: 'Icelandair', text: 'Two liveries with every window outline in place.', items: ['livery-TF-ICB', 'livery-TF-ICD'] }, { version: '1.0.0', title: 'Old', text: 'Never shown.', items: [] }];
   const born = performance.now(), simOpen = () => q.has('sim') && performance.now() - born < +(q.get('sim') || 9000);
   let state = q.get('state') || 'absent', stop = false, manual = q.has('manual');
   return {
     newer: async () => { await pause(500); return q.has('renew') ? 14e6 : null; }, resume: async () => (q.get('go') || '').split(',').filter(Boolean),
-    corner: async () => q.has('corner') ? { version: '1.1.7', slab: { x: innerWidth - 420, y: innerHeight - 136, w: 400, h: 116 }, app: { x: 90, y: 40, w: innerWidth - 180, h: innerHeight - 80 } } : null,
+    corner: async () => q.has('corner') ? { version: '1.0.0', slab: { x: innerWidth - 420, y: innerHeight - 136, w: 400, h: 116 }, app: { x: 90, y: 40, w: innerWidth - 180, h: innerHeight - 80 } } : null,
     cornerShow: async () => {}, cornerOpen: async () => {}, cornerFill: async () => {}, cornerDone: async () => {}, cornerClose() { document.title = 'closed'; },
     async renew(then) {
       for (let i = 0; i <= 40; i++) { on.progress?.({ phase: 'download', fraction: i / 40, component: 'installer', label: '', bytes: i * 35e4, total: 14e6 }); await pause(+q.get('step') || 60); }

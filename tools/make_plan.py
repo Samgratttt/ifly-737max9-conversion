@@ -9,7 +9,7 @@ sys.path.insert(0, sys.argv[1])
 import livery_convert as LC  # noqa: E402
 
 AIRLINES = {"UAL": "United Airlines", "COR": "Corendon Dutch Airlines", "THY": "Turkish Airlines", "AMX": "Aeromexico",
-            "CMP": "Copa Airlines", "ASA": "Alaska Airlines", "ICE": "Icelandair"}
+            "CMP": "Copa Airlines", "ASA": "Alaska Airlines", "ICE": "Icelandair", "FDB": "flydubai"}
 
 parts = [
     dict(id="aircraft", kind="aircraft", title="737 MAX 9", credit="Samgratttt, based on the 737 MAX 8 by iFly",

@@ -1,17 +1,1 @@
-[
-  {"version": "1.1.7", "title": "SimBrief", "text": "MAX 9 flight plans now load in the tablet without a warning, also in a browser or on a second screen.", "show": "Plan"},
-  {"version": "1.1.6", "title": "New opening", "text": "The logo is new, and a MAX 9 cuts it in two when the installer opens.", "show": "Logo"},
-  {"version": "1.1.6", "title": "Lights on", "text": "The lighting has its own light bulb. It switches on and off with the toggle, and lights up the screen while it installs.", "show": "Bulb"},
-  {"version": "1.1.5", "title": "One click", "text": "When an update is out, it says so at the top. Click it and everything is updated in one go.", "show": "1"},
-  {"version": "1.1.5", "title": "It tells you", "text": "After you close the simulator, a small notification shows when an update is out. Click it to update.", "show": "Ping"},
-  {"version": "1.1.4", "title": "New Corendon", "text": "PH-CDP wears the current Corendon paint, and PH-CDR takes the place of PH-CDQ.", "show": "New"},
-  {"version": "1.1.4", "title": "New pictures", "text": "Every livery has a new picture, here and in the simulator.", "show": "11"},
-  {"version": "1.1.3", "title": "Restart a flight", "text": "The cockpit comes back by itself after a restart, and the iFly programs close together with the simulator.", "show": "Again"},
-  {"version": "1.1.2", "title": "Tap to open", "text": "The cockpit tablet now waits for your tap, so you get to see its start animation.", "show": "Tap"},
-  {"version": "1.1.1", "title": "Tablet start", "text": "The MAX 9 tablet has its own start animation. When you see it in the cockpit, the tablet is connected.", "show": "9"},
-  {"version": "1.1.1", "title": "Starts by itself", "text": "iFly’s plugin and the tablet now open with the simulator. If one stops doing that, press Fix startup.", "show": "Auto"},
-  {"version": "1.1.0", "title": "Side by side", "text": "Drag across the picture to turn the MAX 8 into the MAX 9.", "show": "compare"},
-  {"version": "1.1.0", "title": "Repair", "text": "It checks every installed file and makes only the broken ones again.", "show": "100%"},
-  {"version": "1.1.0", "title": "Waits for you", "text": "Press Install with the simulator open, and it starts by itself once you close it.", "show": "Zzz"},
-  {"version": "1.1.0", "title": "One button", "text": "When everything is up to date, the big button starts the simulator.", "show": "Fly"}
-]
+[]
