@@ -5,7 +5,12 @@
     const M = window.M9TO;
     if (!M) return;
     const sleep = ms => new Promise(r => setTimeout(r, ms));
-    const WAIT_MS = 160, POLL_MS = 40, GIVE_UP_MS = 1500, SB_KEEP_MS = 60000;
+    // iFly's answer comes with the tablet's data updates (about every 125 ms), usually the 2nd one after the command;
+    // nothing in it says which command it answers. So wait for FRESH_TICKS updates after sending, then read it
+    // (or MAX_WAIT_MS if no updates are seen). iFly's own code reads after 160 ms, often still the old answer.
+    const FRESH_TICKS = 3, POLL_MS = 20, MAX_WAIT_MS = 1500, SB_KEEP_MS = 60000;
+    let ticks = 0;
+    if (window.addEventListener) window.addEventListener('iflyDataUpdated', () => { ticks++; });
     let sb = { at: 0, ofp: null }, busy = false;
 
     async function simbriefOfp() {
@@ -23,28 +28,23 @@
         return ofp;
     }
 
-    async function newResult(L) {
-        await sleep(WAIT_MS);
-        for (let waited = WAIT_MS; waited < GIVE_UP_MS; waited += POLL_MS) {
-            const t = L.currentPerfData && L.currentPerfData.takeoff;
-            if (t && t.lastError !== undefined) return Object.assign({}, t);
-            await sleep(POLL_MS);
-        }
-        return null;
+    /** iFly's takeoff answer, read after FRESH_TICKS data updates from now. */
+    async function freshResult() {
+        const since = ticks, t0 = Date.now();
+        while (ticks - since < FRESH_TICKS && Date.now() - t0 < MAX_WAIT_MS) await sleep(POLL_MS);
+        const L = window.perfResultListener;
+        const t = L && L.currentPerfData && L.currentPerfData.takeoff;
+        return Object.assign({}, t || { lastError: -1 });
     }
 
     const FLAPS = [1, 5, 10, 15, 25];
 
     /** Asks iFly with the same inputs except weight and flaps; true when it gives a result. */
     async function accepts(page, cmd, kg, flaps) {
-        const L = window.perfResultListener;
         const c = Object.assign({}, cmd, { values: cmd.values.slice() });
         c.values[13] = kg; c.values[9] = flaps;
-        L.currentPerfData.takeoff.lastError = undefined;
         if (!(await page.calculator.sendCommand(c))) throw new Error('send failed');
-        const t = await newResult(L);
-        if (!t) throw new Error('no answer');
-        return page.isNullPerfError(t.lastError);
+        return page.isNullPerfError((await freshResult()).lastError);
     }
 
     /** The too-heavy message: heaviest weight with these flaps, and flap settings that work at this weight. */
@@ -85,18 +85,21 @@
         return `${String(v).replace(/\B(?=(\d{3})+(?!\d))/g, ',')} ${lbs ? 'lbs' : 'kg'}`;
     }
 
-    async function run(page, t) {
+    async function run(page) {
+        const t = await freshResult();
         const cmd = page._m9cmd;
         const v = cmd && cmd.type === 'JS2WASM_PERF_TAKEOFF' ? cmd.values : null;
         if (M.isRefusal(t.lastError)) {
             const heavy = v && M.isHeavyRefusal(t.lastError, v[13]);
-            if (heavy && window.Toast && window.Toast.info) window.Toast.info('Too heavy as entered. Working out the heaviest weight that works…');
+            if (heavy && window.Toast && window.Toast.info) window.Toast.info('Too heavy as entered. Working out the heaviest weight that works (about 5 seconds)…');
             const msg = heavy ? await tooHeavy(page, cmd) : null;
             // iFly's popup swaps in its own text when the description equals the text given; the description is the
             // given text trimmed, so a trailing space keeps ours.
             page.showCalculationErrorPopup(t.lastError, msg ? msg + ' ' : (t.lastErrorMessage || 'Calculation failed'));
             return;
         }
+        if (t.lastError === 27) { page.displayTakeoffResultsWithWarning(t); return; }
+        if (!page.isNullPerfError(t.lastError)) { page.showCalculationErrorPopup(t.lastError, t.lastErrorMessage || 'Calculation failed'); return; }
         let res = Object.assign({}, t);
         const val = sel => { const e = document.querySelector(sel); return e ? String(e.value || '').trim() : ''; };
         const sbRwy = M.tlrRunway(await simbriefOfp(), val('#icao'), val('#runway-id'));
@@ -111,13 +114,14 @@
         addLines(page, lines);
     }
 
-    /** Called by the patched performance.js for every takeoff result; true when this file shows it. */
+    /** Called by the patched performance.js with the takeoff result iFly's own code read (possibly the old one);
+        true when this file takes over: it waits for the fresh answer and shows it the way iFly would. */
     M.page = {
         handle(page, t) {
+            if (page.currentTab !== 'takeOff') return false;
             if (busy) return true;
-            if (!(page.isNullPerfError(t.lastError) || M.isRefusal(t.lastError))) return false;
             busy = true;
-            run(page, t).catch(() => page.showCalculationErrorPopup(t.lastError || -1, t.lastErrorMessage || 'Calculation failed'))
+            run(page).catch(() => page.showCalculationErrorPopup(-1, 'Calculation failed'))
                 .finally(() => { busy = false; });
             return true;
         }
