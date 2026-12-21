@@ -184,13 +184,15 @@ def mini():
     check("startup entry added, others kept", f"{BASE}\\Data\\Tool\\EFB\\iFly-MAX9-EFB.exe" in xml and "<Name>Other</Name>" in xml)
     cfg = (c / BASE / "Data/Tool/EFB/config.ini").read_text()
     check("iFly's plugin added too", f"{M8}\\Data\\Tool\\737MAX_Plugin.exe" in xml and "MAX9-Helper.exe" in xml and xml.count("<Launch.Addon>") == 4, xml)
-    check("tablet config written", str(c / BASE) in cfg and str(wasm / BASE / "work") in cfg, cfg)
+    check("tablet config written", f"PackageFolder={c / BASE}\n" in cfg and f"WorkFolder={wasm / BASE}\n" in cfg, cfg)
     check("painter options written", (wasm / M8 / "work/Livery A.ini").read_text() == "[Options]\n")
     check("no leftovers", sorted(p.name for p in (w / "Packages").iterdir()) == ["Community"])
     check("status is current", run(w, rel, "status")[1].count("current") == 3)
     t = (c / BASE / "Data/new.bin").stat().st_mtime_ns
     put(wasm / M8 / "work/Livery A.ini", "mine")
+    put(c / BASE / "Data/Tool/EFB/config.ini", cfg.replace(str(wasm / BASE), str(wasm / BASE / "work")))  # as 1.1.7 wrote it
     code, out = run(w, rel, "install", "b")
+    check("the tablet's old folder setting is put right", (c / BASE / "Data/Tool/EFB/config.ini").read_text() == cfg and layout_ok(c / BASE))
     check("removing one livery", code == 0 and not (c / LV[0]).exists() and (c / LV[1]).exists(), out)
     check("untouched parts aren't rebuilt", (c / BASE / "Data/new.bin").stat().st_mtime_ns == t)
     code, out = run(w, rel, "install", "a", "b")

@@ -421,6 +421,13 @@ fn tablet_alive(e: &Env, ix: &Index) -> Result<()> {
 
 fn finish(e: &Env, todo: &[&Component], r: &mut Receipt) -> Result<()> {
     link_work(e, r)?;
+    let base = e.community.join(BASE_PKG);
+    let cfg = fs::read_to_string(base.join(EFB_DIR).join("config.ini")).unwrap_or_default();
+    let right = format!("WorkFolder={}", win(&e.wasm.join(BASE_PKG)));
+    if base.join(EFB_DIR).is_dir() && !cfg.lines().any(|l| l.trim() == right) {
+        tablet_config(e, &base)?; // what an older release wrote
+        write_layout(&base)?;
+    }
     startup::fix(&e.exe_xml, &win(&e.max8.join(PLUGIN)), &win(&tablet(e)), helper(e).as_deref(), false)?;
     let work = e.wasm.join(MAX8_PKG).join("work");
     for p in todo.iter().filter_map(|c| c.profile.as_ref()) {
@@ -652,11 +659,13 @@ fn with_boot_gif(ini: &str) -> String {
     out
 }
 
+/// The tablet adds `work` to WorkFolder by itself. Releases up to 1.1.7 wrote it with `work` already in it, so a flight
+/// plan sent from the tablet went where the aircraft never looks, and the aircraft loaded the one from before.
 fn tablet_config(e: &Env, pkg: &Path) -> Result<()> {
     let cfg = format!(
         "[Setting]\nPackageFolder={}\nWorkFolder={}\nAutoConnect=1\nDelayTime=3\nReadDefaultAirport=1\nReadAddonAirport=1\n",
         win(&e.community.join(BASE_PKG)),
-        win(&e.wasm.join(BASE_PKG).join("work"))
+        win(&e.wasm.join(BASE_PKG))
     );
     Ok(fs::write(pkg.join(EFB_DIR).join("config.ini"), cfg)?)
 }
