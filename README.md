@@ -34,6 +34,7 @@ You only download the installer once. When an update is out, a small notificatio
 - **737 MAX 8:** iFly
 - **Lighting:** xhvxuvx and Ashton Sweet
 - **United, Alaska and Icelandair liveries:** Jviation
+- **United Wavy Gold and Alaska West Coast Wonders liveries:** alxcpt
 - **Icelandair TF-ICA livery:** Icelandair Virtual
 - **Corendon liveries:** Jip
 - **Turkish Airlines liveries:** VALEXYO, HUES by horizon
