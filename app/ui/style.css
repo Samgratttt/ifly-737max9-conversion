@@ -37,6 +37,8 @@ svg { fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round
 .ruler i { width: 3px; height: calc(9px + var(--k, 0) * 19px); background: var(--ink); opacity: calc(.28 + var(--k, 0) * .72); }
 
 /* the update notice: a slab in the bar, never over a picture */
+.loads { font: 500 14px var(--font); color: var(--grey); font-variant-numeric: tabular-nums; white-space: nowrap; margin-left: 7px; padding-left: 18px; position: relative; } .loads::before { content: ""; position: absolute; left: 0; top: 50%; width: 1px; height: 16px; margin-top: -8px; background: currentColor; opacity: .45; } body.open .loads, body.dark .loads, body.touring .loads { opacity: 0; } .loads { transition: opacity .3s; }
+@media (max-width: 1080px) { body.noted .loads { display: none; } }
 .note { position: absolute; top: 0; left: 50%; width: 400px; height: 60px; margin-left: -200px; background: #000; color: #fff; isolation: isolate; z-index: 1; outline-offset: -6px; } .note::before { content: ""; position: absolute; left: 0; right: 0; bottom: 100%; height: 160px; background: #000; }
 .note-ink { position: absolute; inset: 0; background: #fff; box-shadow: inset 0 0 0 2px #000; transform: scaleY(0); transform-origin: top; transition: transform .45s cubic-bezier(.6, 0, .1, 1); } .note:hover:not(:disabled) .note-ink { transform: none; }
 .note-text { position: relative; display: flex; flex-direction: column; align-items: center; line-height: 1.2; color: #fff; mix-blend-mode: difference; } .note-text b { font: 700 19px/1.2 var(--font); letter-spacing: -.02em; } .note-text span { font-size: 13px; font-weight: 500; }

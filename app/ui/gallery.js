@@ -14,10 +14,19 @@ const Gallery = (() => {
     uv = p * s / size + .5;
   }`;
   const FS = `#version 300 es
-  precision highp float; in vec2 uv; uniform sampler2D tex; uniform vec2 size; uniform vec3 view; uniform vec4 mo; uniform float flip, alpha, ready, time, round_, dark; out vec4 c;
+  precision highp float; in vec2 uv; uniform sampler2D tex; uniform vec2 size; uniform vec3 view; uniform vec4 mo; uniform float flip, alpha, ready, time, round_, dark, coat; uniform sampler2D was; out vec4 c;
+  // the new paint runs over the jet from nose to tail: what lies ahead of its edge is still the old one, and only the edge itself is out of focus
+  vec3 repaint(vec2 t, float soft) {
+    vec2 at = view.xy + t * view.z; float edge = mix(-.1, 1.25, coat), d = at.x + at.y * .22 - .11 - edge, near = exp(-d * d / .012) * smoothstep(0., .15, coat) * (1. - smoothstep(.85, 1., coat));
+    float grain = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(.06711056, .00583715)))); vec3 sum = vec3(0.);
+    for (int i = 0; i < 18; i++) { float k = (float(i) + grain) / 18. - .5, a = float(i) * 2.399963 + grain * 6.283; vec2 o = near * (vec2(k * .11, 0.) + sqrt((float(i) + .5) / 18.) * .011 * vec2(cos(a), 1.78 * sin(a)));
+      float n = 1. - smoothstep(-.045, .045, d + o.x); vec2 q = at + o; sum += mix(textureLod(was, q, soft + near * 2.2).rgb, textureLod(tex, q + vec2(.02 * near, 0.), soft + near * 2.2).rgb, n); }
+    return sum / 18. + vec3(.10) * exp(-d * d / .0011);
+  }
   vec4 tap(vec2 uv, float soft) {
     vec2 t = clamp(uv, 0., 1.); if (flip > .5) t.x = 1. - t.x;
     vec3 col = texture(tex, view.xy + t * view.z, soft).rgb;
+    if (coat < 1.) col = repaint(t, soft);
     float shine = smoothstep(.22, 0., abs(fract(time * .7) * 1.8 - .4 - uv.x + uv.y * .12));
     vec3 bone = mix(vec3(.925), vec3(.97), shine); bone = mix(bone, vec3(.14) + shine * .05, dark);
     col = mix(bone, col, ready);
@@ -40,7 +49,7 @@ const Gallery = (() => {
     if (!gl) return;
     const sh = (t, s) => { const o = gl.createShader(t); gl.shaderSource(o, s); gl.compileShader(o); if (!gl.getShaderParameter(o, gl.COMPILE_STATUS)) console.error(gl.getShaderInfoLog(o)); return o; };
     prog = gl.createProgram(); gl.attachShader(prog, sh(gl.VERTEX_SHADER, VS)); gl.attachShader(prog, sh(gl.FRAGMENT_SHADER, FS)); gl.linkProgram(prog); gl.useProgram(prog);
-    for (const n of ['res', 'size', 'pos', 'ry', 'bend', 'persp', 'oy', 'tex', 'flip', 'alpha', 'ready', 'time', 'round_', 'dark', 'view', 'mo', 'pad']) U[n] = gl.getUniformLocation(prog, n);
+    for (const n of ['res', 'size', 'pos', 'ry', 'bend', 'persp', 'oy', 'tex', 'flip', 'alpha', 'ready', 'time', 'round_', 'dark', 'view', 'mo', 'pad', 'coat', 'was']) U[n] = gl.getUniformLocation(prog, n);
     const X = 28, Y = 12, v = [];
     for (let j = 0; j < Y; j++) for (let i = 0; i < X; i++) for (const [a, b] of [[0, 0], [1, 0], [0, 1], [1, 0], [1, 1], [0, 1]]) v.push((i + a) / X - .5, (j + b) / Y - .5);
     count = v.length / 2;
@@ -55,6 +64,7 @@ const Gallery = (() => {
     const did = it.live.step(dt, on && !document.body.classList.contains('booting'), G.mode === 'row' ? G.speed * .5 : 0);
     if (it.tex && (!did || did === 'view')) return !!did;     // moving in needs no new picture, only another part of it
     if (!gl) return false;
+    if (it.live.fresh) { if (it.was) gl.deleteTexture(it.was); it.was = it.tex; it.tex = null; }     // the old paint stays until the new one has run over it
     if (!it.tex) { it.tex = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, it.tex); for (const w of [gl.TEXTURE_WRAP_S, gl.TEXTURE_WRAP_T]) gl.texParameteri(gl.TEXTURE_2D, w, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR); }
     gl.bindTexture(gl.TEXTURE_2D, it.tex); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, it.live.cv); gl.generateMipmap(gl.TEXTURE_2D); return true;
   }
@@ -163,7 +173,7 @@ const Gallery = (() => {
       const v = it.v, h = v.w * 9 / 16;
       gl.uniform2f(U.size, v.w, h); gl.uniform3f(U.pos, v.x, v.y, v.z); gl.uniform1f(U.ry, v.ry); gl.uniform1f(U.bend, v.bend);
       gl.uniform1f(U.flip, Math.cos(v.ry) < 0 ? 1 : 0); gl.uniform1f(U.alpha, v.a); gl.uniform1f(U.ready, it.ready * it.ready * (3 - 2 * it.ready)); gl.uniform1f(U.round_, Math.min(10, v.w * .025)); const o = it.mo || [0, 0, 0, 0]; gl.uniform4fv(U.mo, o); gl.uniform1f(U.pad, Math.ceil(Math.hypot(o[0], o[1]) / 2 + Math.abs(o[2]) * v.w / 4 + o[3]));
-      gl.uniform3fv(U.view, it.live?.view || [0, 0, 1]); if (it.tex) gl.bindTexture(gl.TEXTURE_2D, it.tex);
+      gl.uniform3fv(U.view, it.live?.view || [0, 0, 1]); const co = it.was ? it.live.coat : 1; gl.uniform1f(U.coat, co * co * (3 - 2 * co)); gl.uniform1i(U.was, 1); if (it.was) { if (co < 1) { gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, it.was); gl.activeTexture(gl.TEXTURE0); } else { gl.deleteTexture(it.was); it.was = null; } } if (it.tex) gl.bindTexture(gl.TEXTURE_2D, it.tex);
       gl.drawArrays(gl.TRIANGLES, 0, count);
     }
   }

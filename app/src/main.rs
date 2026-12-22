@@ -128,6 +128,12 @@ async fn newer(app: AppHandle) -> Option<u64> {
 }
 
 /// What the installer before this one was asked to install.
+/// The installer's downloads on GitHub, for the top of the window.
+#[tauri::command]
+async fn downloads() -> Option<u64> {
+    tauri::async_runtime::spawn_blocking(max9core::fetch::downloads).await.ok().flatten()
+}
+
 #[tauri::command]
 fn resume() -> Vec<String> {
     let a = std::env::args().find_map(|a| a.strip_prefix(GO).map(String::from)).unwrap_or_default();
@@ -347,7 +353,7 @@ fn main() {
             }
             Ok(())
         })
-        .invoke_handler(tauri::generate_handler![scan, newer, resume, renew_self, measure, apply, cancel, remove, repair, fix_startup, sim_running, start_sim, open_community, open_project, open_simbrief, corner::corner, corner::corner_show, corner::corner_open, corner::corner_fill, corner::corner_done, corner::corner_close])
+        .invoke_handler(tauri::generate_handler![scan, newer, downloads, resume, renew_self, measure, apply, cancel, remove, repair, fix_startup, sim_running, start_sim, open_community, open_project, open_simbrief, corner::corner, corner::corner_show, corner::corner_open, corner::corner_fill, corner::corner_done, corner::corner_close])
         .on_window_event(|w, ev| {
             // closing in the middle of an install stops it cleanly first
             if let tauri::WindowEvent::CloseRequested { api, .. } = ev {

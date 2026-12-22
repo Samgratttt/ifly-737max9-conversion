@@ -728,6 +728,15 @@ function openTour(hold, show = TOUR) {
   if (hold !== true) { slide(0); move($('tour-art').firstElementChild, [{ transform: 'translateY(70%) translateZ(-500px) rotateX(-50deg)', opacity: 0 }, { transform: 'none', opacity: 1 }], S.soft); (keys ? $('tour-next') : $('tour-title')).focus(); }
   return new Promise(r => { tourDone = r; });
 }
+// how often the installer was downloaded from GitHub; without an answer nothing is shown
+async function loads() {
+  const n = await Promise.resolve(api.downloads()).catch(() => null), el = $('loads'); if (!n) return;
+  while (document.body.classList.contains('booting')) await new Promise(r => setTimeout(r, 120));
+  const say = v => { el.textContent = `${Math.round(v).toLocaleString('en-US')} ${n === 1 ? 'download' : 'downloads'}`; };
+  say(n); el.hidden = false; if (calm.matches) return;
+  el.animate([{ transform: 'translateX(-14px)', filter: 'blur(6px)', opacity: 0 }, { transform: 'none', filter: 'blur(0)', opacity: 1 }], { duration: 700, easing: 'cubic-bezier(.2, .8, .2, 1)' });
+  const t0 = performance.now(), tick = t => { const k = Math.min(1, (t - t0) / 1300); say(n * (1 - (1 - k) ** 4)); if (k < 1) requestAnimationFrame(tick); }; requestAnimationFrame(tick);
+}
 async function endTour() {
   const t = $('tour'); if (t.hidden || t.dataset.out) return; t.dataset.out = 1; timer?.cancel(); keep.set('toured', '1');
   const el = $('tour-art').lastElementChild; body.remove('touring');
@@ -772,6 +781,7 @@ function problem() {
 async function scan(again, after) {
   if (again) { $('go').disabled = true; retext($('go-label'), 'Checking'); }
   const first = !data, was = blocked;
+  loads();
   try { data = await api.scan(); } catch (e) { data = { checks: [{ ok: false, blocking: true, title: 'Installer', detail: String(e) }], items: [], free: 0, version: '', installed: false }; }
   blocked = data.checks.some(c => c.id !== 'closed' && c.blocking && !c.ok) || !data.items.length; body.toggle('blocked', blocked);
   if (data.items.length && (first || !chosen.size || after)) { const have = data.items.filter(i => i.state !== 'absent'); if (!after) chosen = new Set((have.length ? have : data.items.filter(i => i.kind !== 'livery' || FLEETS.some(f => i.id === 'livery-' + f.first))).map(i => i.id)); }

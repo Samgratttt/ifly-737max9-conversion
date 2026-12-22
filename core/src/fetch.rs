@@ -21,6 +21,30 @@ fn agent() -> ureq::Agent {
         .build()
 }
 
+/// How often the installer was downloaded from GitHub, all versions together. `None` when GitHub can't be asked.
+pub fn downloads() -> Option<u64> {
+    let r = agent().get("https://api.github.com/repos/Samgratttt/ifly-737max9-conversion/releases?per_page=100").set("Accept", "application/vnd.github+json").call().ok()?;
+    let mut s = String::new();
+    r.into_reader().take(16 << 20).read_to_string(&mut s).ok()?;
+    count_installers(&s)
+}
+
+fn count_installers(releases: &str) -> Option<u64> {
+    let v: serde_json::Value = serde_json::from_str(releases).ok()?;
+    let assets = v.as_array()?.iter().filter_map(|r| r["assets"].as_array()).flatten();
+    Some(assets.filter(|a| a["name"].as_str().is_some_and(|n| n.ends_with(".exe"))).filter_map(|a| a["download_count"].as_u64()).sum())
+}
+
+#[cfg(test)]
+mod download_count {
+    #[test]
+    fn adds_up_only_the_installers() {
+        let j = r#"[{"assets":[{"name":"737-MAX-9-Installer.exe","download_count":15},{"name":"index.json","download_count":900}]},{"assets":[{"name":"737-MAX-9-Installer.exe","download_count":76}]},{"assets":[]}]"#;
+        assert_eq!(super::count_installers(j), Some(91));
+        assert_eq!(super::count_installers(r#"{"message":"API rate limit exceeded"}"#), None);
+    }
+}
+
 impl Origin {
     /// `MAX9_SOURCE`, else a "release" folder beside the program, else GitHub.
     pub fn detect() -> Origin {
