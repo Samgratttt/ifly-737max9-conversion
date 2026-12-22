@@ -155,8 +155,9 @@ body:is(.grid, .regs) :is(#repair, #remove) { display: none; } body.tight:is(.gr
 .reg-list { flex: 1; min-height: 0; overflow: hidden auto; scrollbar-width: thin; scrollbar-color: #000 transparent; position: relative; isolation: isolate; background: #fff; }
 .reg-cells { display: grid; grid-template-columns: repeat(var(--n, 3), 1fr); grid-auto-rows: 42px; mix-blend-mode: difference; }
 .reg-cells button { font: 600 17px var(--font); font-variant-numeric: tabular-nums; text-align: left; padding: 0 8px; color: #fff; outline-color: #fff; outline-offset: -3px; }
+.reg-cells .coat { grid-column: 1 / -1; display: flex; align-items: center; gap: 12px; box-shadow: inset 0 -2px #fff; } .reg-cells .coat[hidden] { display: none; } .coat b { font-weight: 700; } .coat small { font: 500 15px var(--font); margin-left: auto; } .coat svg { width: 20px; height: 20px; transform: rotate(-90deg); transition: transform .35s var(--spring); } .coat[aria-expanded=true] svg { transform: rotate(90deg); }
 .box { position: absolute; left: 0; top: 0; width: var(--w); height: 42px; background: #000; }
 .box.at { background: none; box-shadow: inset 0 0 0 2px #000; }
-.reg-list.none::after { content: "No registration like that. Special and Star Alliance jets aren’t in the list."; display: block; color: var(--grey); padding: 8px; }
+.reg-list.none::after { content: "No registration like that. Star Alliance jets aren’t in the list."; display: block; color: var(--grey); padding: 8px; }
 .cell .cap { position: absolute; left: 0; right: 52px; bottom: 0; width: auto; text-align: left; } .cell .pic { position: absolute; inset: 0 0 42px; } .cell .flip { position: absolute; right: 0; bottom: 6px; height: 36px; display: grid; align-items: center; }
 .cell .flip[aria-checked=true] .sw { background: var(--ink); } .cell .flip[aria-checked=true] .sw i { transform: translateX(18px); }

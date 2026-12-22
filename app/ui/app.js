@@ -215,12 +215,12 @@ for (const id of ['reg-sieve', 'all-sieve']) $(id).onclick = e => {
   sieve($(id), id === 'reg-sieve' ? regAt().regs : ALLREGS); $(id).querySelector(`[data-k="${k}"]`)?.focus({ preventScroll: true });
   if (id === 'reg-sieve') { sift(true); regFacts(); } else { find(); count(); }
 };
-const ALLREGS = FLEETS.flatMap(f => f.regs), fitting = (it, q = query.trim().toLowerCase()) => (it.regs || []).filter(r => Spec.fits(r, filter) && (!q || (it.title + ' ' + r).toLowerCase().includes(q)));
+const ALLREGS = FLEETS.flatMap(f => f.regs), fitting = (it, q = query.trim().toLowerCase()) => (it.regs || []).filter(r => Spec.fits(r, filter) && (!q || (it.title + ' ' + (it.paints ? paintOf(it, r).name + ' ' : '') + r).toLowerCase().includes(q)));
 const matches = () => { const q = query.trim().toLowerCase(); 
   return Gallery.items.filter(i => {
     if (filtering()) { const l = fitting(i); if (l.length && !l.includes(i.live.reg)) i.live.show(l[0]); return l.length > 0; }
     if (!q || (i.title + ' ' + i.credit).toLowerCase().includes(q)) return true;
-    const r = i.regs?.find(r => r.toLowerCase().includes(q)); if (r) i.live.show(r); return !!r;       // the picture shows the one that was found
+    const r = i.regs?.find(r => r.toLowerCase().includes(q)) || i.paints?.find(p => p.name.toLowerCase().includes(q))?.regs[0]; if (r) i.live.show(r); return !!r;       // the picture shows the one that was found
   }).map(i => i.id); };
 function captionsOut() {                                      // the names go first, out of focus, those nearest the chosen one soonest
   const box = $('cells'), at = Gallery.cells[(Gallery.show || []).indexOf(Gallery.items[Gallery.index].id)] || { x: 0, y: 0 };
@@ -268,7 +268,9 @@ $('pick-toggle').onclick = () => {
 };
 
 /* ---------- one airline's registrations: point at one and the aircraft wears it, press it and it comes along ---------- */
-let regWait = 0, regFrom = 'row', regRun = 0; const regCells = () => [...$('reg-list').children];
+let regWait = 0, regFrom = 'row', regRun = 0; const regCells = () => [...$('reg-list').querySelectorAll('[data-r]')], heads = () => [...$('reg-list').querySelectorAll('.coat')];
+/* an airline with more than one paint: each paint is a drop-down, one open at a time; a search or a filter opens every one it finds something in */
+let open_ = ''; const inPaint = r => { const f = regAt(); return !f.paints || paintOf(f, r).name === open_; };
 const regAt = () => Gallery.items[Gallery.index];
 /* the corner text makes way whenever something on its left would touch it, whatever either of them says */
 {
@@ -277,7 +279,7 @@ const regAt = () => Gallery.items[Gallery.index];
   const eye = new ResizeObserver(room); all.forEach(e => eye.observe(e)); addEventListener('resize', room);
 }
 /* what Pick all is about: with a filter on, only what it lets through */
-const shownIds = () => regAt().ids.filter(i => Spec.fits(regOf(i), filter));
+const shownIds = () => regAt().ids.filter(i => Spec.fits(regOf(i), filter) && (!open_ || inPaint(regOf(i))));
 function regFacts() {
   const it = regAt(), n = picked(it).length, l = shownIds(), m = l.filter(held).length; $('spec').textContent = specText(it.live.reg); retext($('sub'), `${n} of ${it.ids.length} picked${n ? fact(it) : ''}`); $('reg-all').hidden = !l.length; $('reg-all').textContent = m ? filtering() ? `Clear these ${m}` : 'Clear' : l.length > 1 ? `Pick ${filtering() ? 'these' : 'all'} ${l.length}` : 'Pick';
 }
@@ -288,7 +290,8 @@ function wear(r, now) {
 function openRegs(it) {
   regRun++; $('regs').hidden = false; $('regs').inert = false; $('regs').getAnimations({ subtree: true }).forEach(a => a.cancel()); exitSpot(); $('reg-exit-text').textContent = `Exit ${it.title}`;
   const l = $('reg-list'), ok = r => Spec.fits(r, filter), have = picked(it).map(regOf).filter(ok); if (have.length ? !have.includes(it.live.reg) : !ok(it.live.reg)) it.live.show(have[0] || it.regs.find(ok) || it.live.reg);
-  l.innerHTML = it.regs.map(r => `<button type="button" role="checkbox" data-r="${esc(r)}">${esc(r)}</button>`).join(''); $('reg-scroll').scrollTop = 0; l.style.setProperty('--n', it.regs[0].length > 7 ? 2 : 3);
+  const cell = r => `<button type="button" role="checkbox" data-r="${esc(r)}">${esc(r)}</button>`, want = (Gallery.find || '').toLowerCase(); open_ = want && it.paints?.find(p => p.name.toLowerCase().includes(want))?.name || '';
+  l.innerHTML = it.paints ? it.paints.map(p => `<button type="button" class="coat" data-p="${esc(p.name)}"><b>${esc(p.name)}</b><small></small><svg aria-hidden="true"><use href="#i-back"/></svg></button>` + p.regs.map(cell).join('')).join('') : it.regs.map(cell).join(''); $('reg-scroll').scrollTop = 0; l.style.setProperty('--n', it.regs[0].length > 7 ? 2 : 3);
   $('reg-in').value = Gallery.find && it.regs.some(r => r.toLowerCase().includes(Gallery.find.toLowerCase())) ? Gallery.find : ''; Gallery.find = ''; document.querySelector('.find').hidden = it.regs.length < 12; sieve($('reg-sieve'), it.regs); Boxes.clear(); sift(); marks('open');
   $('title').dataset.text = ''; $('title').replaceChildren(); wear(it.live.reg, true); regFacts();
   regCells().find(b => b.dataset.r === it.live.reg)?.scrollIntoView({ block: 'nearest' }); if (!calm.matches) unfold(it); if (keys) (it.regs.length < 12 ? l.firstElementChild : $('reg-in')).focus();
@@ -322,18 +325,26 @@ async function closeRegs(it) {
   await wait(420); end();
 }
 const exitSpot = () => { const s = Gallery.side; $('regs').style.setProperty('--sx', s.x + 'px'); $('regs').style.setProperty('--sy', s.y + 'px'); };
-function marks(how = 'pick') { const l = regCells(), on = r => chosen.has('livery-' + r); for (const b of l) b.setAttribute('aria-checked', on(b.dataset.r)); Boxes.sync(l, on, how); }
+function marks(how = 'pick') { const l = regCells(), on = r => chosen.has('livery-' + r); for (const b of l) b.setAttribute('aria-checked', on(b.dataset.r)); headFacts(); Boxes.sync(l, on, how); }
+function headFacts() { for (const h of heads()) { const p = regAt().paints.find(p => p.name === h.dataset.p), n = p.regs.filter(r => chosen.has('livery-' + r)).length; h.querySelector('small').textContent = n ? `${n} of ${p.regs.length} picked` : `${p.regs.length} registration${p.regs.length > 1 ? 's' : ''}`; } }
+/* open one: its registrations come down out of a blur, and the boxes go with them */
+function openPaint(name) {
+  open_ = open_ === name ? '' : name; sift(); marks('sift'); regFacts(); const h = heads().find(h => h.dataset.p === name), s = $('reg-scroll'), l = regCells().filter(b => !b.hidden);
+  if (!open_) return Boxes.at(null); const to = l.find(b => chosen.has('livery-' + b.dataset.r)) || l[0]; s.scrollTop = Math.max(0, h.offsetTop); if (to) wear(to.dataset.r, true); if (calm.matches) return;
+  const n = +$('reg-list').style.getPropertyValue('--n'); for (const [b, c, r] of inSight()) move(b, [{ transform: `translateY(${-24 - r * 6}px)`, opacity: 0, filter: 'blur(8px)' }, { transform: 'none', opacity: 1, filter: 'blur(0px)' }], SETTLE, { delay: c * 28 + r * 20, duration: 460 });
+}
 function sift(how) {
-  const q = $('reg-in').value.trim().toLowerCase(), l = [...$('reg-list').querySelectorAll('button')]; let first = null;
-  for (const b of l) { b.hidden = !!q && !b.dataset.r.toLowerCase().includes(q) || !Spec.fits(b.dataset.r, filter); if (!b.hidden) first ||= b; }
-  $('reg-scroll').classList.toggle('none', !first); if (!first) Boxes.at(null); if (how) { marks('sift'); wear((q || filtering()) && first && !l.some(b => !b.hidden && b.dataset.r === regAt().live.reg) ? first.dataset.r : regAt().live.reg); } else if ((q || filtering()) && first && !l.some(b => !b.hidden && b.dataset.r === regAt().live.reg)) wear(first.dataset.r);
+  const q = $('reg-in').value.trim().toLowerCase(), l = regCells(), all = !!q || filtering(); let first = null;
+  for (const b of l) { b.hidden = !!q && !b.dataset.r.toLowerCase().includes(q) || !Spec.fits(b.dataset.r, filter) || !all && !inPaint(b.dataset.r); if (!b.hidden) first ||= b; }
+  for (const h of heads()) { const some = l.some(b => !b.hidden && paintOf(regAt(), b.dataset.r).name === h.dataset.p); h.hidden = all && !some; h.setAttribute('aria-expanded', some); } if (all) open_ = '';
+  $('reg-scroll').classList.toggle('none', !first && all); if (!first) Boxes.at(null); if (how) { marks('sift'); wear((q || filtering()) && first && !l.some(b => !b.hidden && b.dataset.r === regAt().live.reg) ? first.dataset.r : regAt().live.reg); } else if ((q || filtering()) && first && !l.some(b => !b.hidden && b.dataset.r === regAt().live.reg)) wear(first.dataset.r);
 }
 function pickReg(r) { const i = 'livery-' + r, it = regAt(); held(i) ? chosen.delete(i) : take(i); it.was = null; marks(); wear(r, true); setTimeout(() => pickState(true)); Gallery.wake(); regFacts(); weigh(it); summary(); }
-$('reg-list').onclick = e => { const b = e.target.closest('button'); if (b && !working) pickReg(b.dataset.r); };
-$('reg-list').addEventListener('pointerover', e => { const b = e.target.closest('button'); if (b) wear(b.dataset.r); }); $('reg-list').addEventListener('focusin', e => { if (keys) wear(e.target.dataset.r); });
+$('reg-list').onclick = e => { const b = e.target.closest('button'); if (b && !working) b.dataset.p ? !b.matches('[aria-expanded=true]') || open_ ? openPaint(b.dataset.p) : 0 : pickReg(b.dataset.r); };
+$('reg-list').addEventListener('pointerover', e => { const b = e.target.closest('button'); if (b?.dataset.r) wear(b.dataset.r); }); $('reg-list').addEventListener('focusin', e => { if (keys && e.target.dataset.r) wear(e.target.dataset.r); });
 $('reg-in').oninput = () => sift(true);
 $('reg-exit').onclick = () => enter(regFrom);
-$('reg-in').onkeydown = e => { if (e.key === 'Escape') { e.stopPropagation(); if (!e.target.value) return enter(regFrom); e.target.value = ''; sift(true); } if (e.key === 'Enter') { const b = $('reg-list').querySelector('button:not([hidden])'); if (b) pickReg(b.dataset.r); } };
+$('reg-in').onkeydown = e => { if (e.key === 'Escape') { e.stopPropagation(); if (!e.target.value) return enter(regFrom); e.target.value = ''; sift(true); } if (e.key === 'Enter') { const b = $('reg-list').querySelector('[data-r]:not([hidden])'); if (b) pickReg(b.dataset.r); } };
 $('reg-open').onclick = () => { if (!working) enter('regs'); };
 $('reg-all').onclick = () => { const it = regAt(), l = shownIds(), on = !l.some(held); for (const i of l) if (on) take(i); else if (held(i)) chosen.delete(i); it.was = null; marks('all'); pickState(true); Gallery.wake(); regFacts(); weigh(it); summary(); };
 function search(open, quiet) {
@@ -677,7 +688,7 @@ const TOUR = [
 // One tail, and the fleet goes past on it.
 function tails() {
   const f = FLEETS[0], p = Plane(f, true), el = p.cv; p.look(true); el.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;object-fit:cover';
-  let k = 0, last = performance.now(), t = 0; const step = now => { const dt = Math.min(.05, (now - last) / 1000); last = now; t += dt; if (t > (calm.matches ? 3 : .42)) { t = 0; k = (k + 37) % f.regs.length; p.show(f.regs[k]); } if (!p.wait) p.step(dt); if (el.isConnected) requestAnimationFrame(step); };
+  let k = 0, last = performance.now(), t = 0; const step = now => { const dt = Math.min(.05, (now - last) / 1000); last = now; t += dt; if (t > (calm.matches ? 3 : .42)) { t = 0; k = (k + 37) % f.paints[0].regs.length; p.show(f.paints[0].regs[k]); } if (!p.wait) p.step(dt); if (el.isConnected) requestAnimationFrame(step); };
   setTimeout(() => requestAnimationFrame(step), 30); return el;
 }
 // After an update: only what the versions since the last install brought.
