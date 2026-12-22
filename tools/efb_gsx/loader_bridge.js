@@ -5,8 +5,8 @@ var M9GSX_READ = ["FSDT_GSX_COUATL_STARTED", "FSDT_GSX_REMOTE_PORT", "FSDT_GSX_R
     "FSDT_GSX_FUELHOSE_CONNECTED", "FSDT_GSX_NUMPASSENGERS_BOARDING_TOTAL", "FSDT_GSX_BOARDING_CARGO_PERCENT",
     "FSDT_GSX_AIRCRAFT_EXIT_1_TOGGLE", "FSDT_GSX_AIRCRAFT_EXIT_4_TOGGLE", "FSDT_GSX_AIRCRAFT_SERVICE_1_TOGGLE", "FSDT_GSX_AIRCRAFT_SERVICE_2_TOGGLE", "FSDT_GSX_AIRCRAFT_CARGO_1_TOGGLE", "FSDT_GSX_AIRCRAFT_CARGO_2_TOGGLE",
     "Animation_FWD_Entry_VAL", "Animation_AFT_Entry_VAL", "Animation_FWD_Service_VAL", "Animation_AFT_Service_VAL", "Animation_FWD_Cargo_VAL", "Animation_AFT_Cargo_VAL",
-    "VC_Beacon_Light_SW_VAL", "VC_Parking_Brake_SW_VAL", "MAX9_GSX_STEP", "MAX9_GSX_PCT", "MAX9_GSX_ASK", "MAX9_GSX_INIT", "MAX9_OPTIONS"];
-var M9GSX_SET = ["MAX9_GSX_STEP", "MAX9_GSX_PCT", "MAX9_GSX_ASK", "MAX9_GSX_INIT", "MAX9_OPTIONS", "FSDT_GSX_DISABLE_DOORS_MSG", "FSDT_GSX_NUMPASSENGERS"];
+    "VC_Beacon_Light_SW_VAL", "VC_Parking_Brake_SW_VAL", "MAX9_GSX_STEP", "MAX9_GSX_PCT", "MAX9_GSX_ASK", "MAX9_GSX_INIT", "MAX9_OPTIONS", "MAX9_ENGINE"];
+var M9GSX_SET = ["MAX9_GSX_STEP", "MAX9_GSX_PCT", "MAX9_GSX_ASK", "MAX9_GSX_INIT", "MAX9_OPTIONS", "MAX9_ENGINE", "FSDT_GSX_DISABLE_DOORS_MSG", "FSDT_GSX_NUMPASSENGERS"];
 
 function m9gsxStart(instrument) {
     var turn = 0, sw = null, still = 0, seen = false, onVal = 0;
@@ -28,6 +28,7 @@ function m9gsxStart(instrument) {
             var f = frame(), v = {};
             if (!f || !f.contentWindow) return;
             M9GSX_READ.forEach(function(n) { v[n] = Number(get("L:" + n)) || 0; });
+            v.TITLE = String(get("TITLE", "string") || "");
             v.BEACON_SEEN = seen;
             v.BEACON_ON_VAL = onVal;
             v.CHOCKS = get("L:iFly_L_MLG_Chock_Display_VAL") > 0 || get("L:iFly_R_MLG_Chock_Display_VAL") > 0 || get("L:iFly_NLG_Chock_Display_VAL") > 0;

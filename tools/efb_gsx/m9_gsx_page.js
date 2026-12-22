@@ -69,6 +69,7 @@
     if (e.source !== window.parent || !e.data || e.data.m9gsx !== 'vars') return;
     vars = e.data.vars; heard = Date.now();
     window.M9OPT.sync(vars, set);
+    if (window.M9ENG) window.M9ENG.sync(vars, set, captain() && window.getIflyData ? window.getIflyData('panel') : null, window.sendMessage);
     if (captain() && window.iflyDataFetcher && window.getIflyData) {
       if (!brain) brain = window.M9GSX.create({ plane: plane, send: send, gsx: gsx, set: set, save: save, opts: window.M9OPT.get, takeoff: window.M9OPT.takeoff }, saved());
       brain.tick(vars, Date.now());
