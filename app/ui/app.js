@@ -264,6 +264,12 @@ $('pick-toggle').onclick = () => {
 /* ---------- one airline's registrations: point at one and the aircraft wears it, press it and it comes along ---------- */
 let regWait = 0, regFrom = 'row', regRun = 0; const regCells = () => [...$('reg-list').children];
 const regAt = () => Gallery.items[Gallery.index];
+/* the corner text makes way whenever something on its left would touch it, whatever either of them says */
+{
+  const left = ['spec', 'sub', 'reg-all', 'all-sieve', 'search'].map($), all = [...left, $('sum')];
+  const room = () => { const x = $('sum').getBoundingClientRect(); body.toggle('tight', x.width > 0 && left.some(e => { const r = e.getBoundingClientRect(); return r.width && r.right > x.left - 20 && r.bottom > x.top && r.top < x.bottom; })); };
+  const eye = new ResizeObserver(room); all.forEach(e => eye.observe(e)); addEventListener('resize', room);
+}
 /* what Pick all is about: with a filter on, only what it lets through */
 const shownIds = () => regAt().ids.filter(i => Spec.fits(regOf(i), filter));
 function regFacts() {
