@@ -1691,7 +1691,7 @@ dependencies = [
 
 [[package]]
 name = "max9-installer"
-version = "1.2.0"
+version = "1.2.1"
 dependencies = [
  "anyhow",
  "max9core",

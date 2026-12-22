@@ -4,7 +4,7 @@ const api = window.__TAURI__ ? (() => {
   const { invoke } = window.__TAURI__.core, win = window.__TAURI__.window.getCurrentWindow();
   return {
     newer: () => invoke('newer'), renew: then => invoke('renew_self', { then }), resume: () => invoke('resume'), corner: () => invoke('corner'), cornerShow: () => invoke('corner_show'), cornerOpen: () => invoke('corner_open'), cornerFill: () => invoke('corner_fill'), cornerDone: () => invoke('corner_done'), cornerClose: () => invoke('corner_close'), scan: () => invoke('scan'), measure: ids => invoke('measure', { ids }), apply: ids => invoke('apply', { ids }),
-    cancel: () => invoke('cancel'), remove: () => invoke('remove'), repair: () => invoke('repair'), fixStartup: () => invoke('fix_startup'), simRunning: () => invoke('sim_running'), startSim: () => invoke('start_sim'), openCommunity: () => invoke('open_community'), openProject: () => invoke('open_project'),
+    cancel: () => invoke('cancel'), remove: () => invoke('remove'), repair: () => invoke('repair'), fixStartup: () => invoke('fix_startup'), simRunning: () => invoke('sim_running'), startSim: () => invoke('start_sim'), openCommunity: () => invoke('open_community'), openProject: () => invoke('open_project'), openSimbrief: () => invoke('open_simbrief'),
     minimise: () => win.minimize(), close: () => win.close(), on: (n, f) => window.__TAURI__.event.listen(n, e => f(e.payload)),
   };
 })() : (() => {
@@ -49,6 +49,6 @@ const api = window.__TAURI__ ? (() => {
     async fixStartup() { await pause(400); manual = false; },
     simRunning: async () => simOpen(), startSim: async () => {},
     cancel: async () => { stop = true; }, async remove() { await pause(900); state = 'absent'; },
-    openCommunity() {}, openProject() {}, minimise() {}, close() {}, on: (n, f) => { on[n] = f; },
+    openCommunity() {}, openProject() {}, openSimbrief() { window.wentToSimbrief = (window.wentToSimbrief || 0) + 1; }, minimise() {}, close() {}, on: (n, f) => { on[n] = f; },
   };
 })();

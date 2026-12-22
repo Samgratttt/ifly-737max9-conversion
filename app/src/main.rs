@@ -295,6 +295,12 @@ fn open_project() {
     let _ = std::process::Command::new("explorer.exe").arg("https://github.com/Samgratttt/ifly-737max9-conversion").spawn();
 }
 
+/// The MAX 9 airframe, ready to add to a SimBrief account.
+#[tauri::command]
+fn open_simbrief() {
+    let _ = std::process::Command::new("explorer.exe").arg("https://dispatch.simbrief.com/airframes/share/834436_1797399601773").spawn();
+}
+
 /// True when another installer window is open already.
 fn another() -> bool {
     let name: Vec<u16> = "Local\\MAX9Installer".encode_utf16().chain([0]).collect();
@@ -336,7 +342,7 @@ fn main() {
             }
             Ok(())
         })
-        .invoke_handler(tauri::generate_handler![scan, newer, resume, renew_self, measure, apply, cancel, remove, repair, fix_startup, sim_running, start_sim, open_community, open_project, corner::corner, corner::corner_show, corner::corner_open, corner::corner_fill, corner::corner_done, corner::corner_close])
+        .invoke_handler(tauri::generate_handler![scan, newer, resume, renew_self, measure, apply, cancel, remove, repair, fix_startup, sim_running, start_sim, open_community, open_project, open_simbrief, corner::corner, corner::corner_show, corner::corner_open, corner::corner_fill, corner::corner_done, corner::corner_close])
         .on_window_event(|w, ev| {
             // closing in the middle of an install stops it cleanly first
             if let tauri::WindowEvent::CloseRequested { api, .. } = ev {

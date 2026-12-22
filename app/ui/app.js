@@ -395,14 +395,16 @@ function onProgress(p) {
   if (p.phase === 'place' || p.phase === 'done') { $('cancel').hidden = true; if ($('ask').open) $('ask-no').click(); }
   if ((p.component === part && p.phase === phase) || Bulb.busy) return;                     // the bulb has the room to itself
   part = p.component; phase = p.phase;
-  if (lampDue && (p.phase === 'build' || p.phase === 'verify') && p.component && p.component !== 'aircraft') { lampDue = false; cutAt = 0; cut('Lighting'); say('Building MAX 9 lighting'); part = ''; if (Bulb.show()) return; }
+  if (lampDue && (p.phase === 'build' || p.phase === 'verify') && p.component && p.component !== 'aircraft') { lampDue = false; cutAt = 0; cut('Lighting'); say('Building MAX 9 lighting'); part = ''; Painter.leave(); if (Bulb.show()) return; }
   const i = data.items.find(x => x.id === p.component), set = Gallery.items.find(x => 'set-' + x.code === p.component), k = Gallery.items.findIndex(x => x === set || partsOf(x).includes(p.component)); if (k >= 0 && !set && Gallery.items[k].ids) Gallery.items[k].live.show(regOf(p.component));
   if (k >= 0) Gallery.go(k, true);
   if (p.component === 'installer') { cut('Installer'); return say('Downloading the new installer'); }
-  if (set || i?.kind === 'livery') {                       // the liveries go by without a name of their own: the brush and the number have the room
+  if (set || i?.kind === 'livery') {                       // the liveries go by without a name of their own: the brush paints where the name would be
+    if (p.phase !== 'verify') Painter.start(drawn);           // a check goes through all files at once, it paints nothing
     clearTimeout(cutNext); cutName = ''; for (const o of $('now').children) carry(o, {}, { x: -innerWidth * 1.1 }, 260, EASE.in).then(() => o.remove());
     return say(`${PHASE[p.phase] || 'Working on'} ${set ? set.title : i.title}`);
   }
+  if (p.phase !== 'place' && p.phase !== 'done') Painter.leave(); else if (Painter.on) return say(p.phase === 'place' ? 'Moving into place' : 'Finishing');   // the last stroke goes on to the end
   cut(p.phase === 'place' || p.phase === 'done' ? 'Finishing' : i && i.kind !== 'aircraft' ? shortName(i) : 'MAX 9');
   say(p.phase === 'place' ? 'Moving into place' : p.phase === 'done' ? 'Finishing' : `${PHASE[p.phase] || 'Working on'} ${i ? i.title : 'the MAX 9'}`);
 }
@@ -431,7 +433,7 @@ function flood(on, from) {
   f.style.clipPath = on ? big : 'circle(0 at 50% 50%)';
   return calm.matches ? Promise.resolve() : f.animate([{ clipPath: on ? small : big }, { clipPath: on ? big : small }], { duration: on ? 950 : 850, easing: on ? 'cubic-bezier(.6,0,.15,1)' : OUT }).finished;
 }
-/* the finish: the last stroke has made the room white, the number flies out of focus, and the pictures come into it */
+/* the finish: the white has filled the room, the number flies out of focus, and the pictures come into it */
 async function rise() {
   const f = $('flood'), n = $('pct-odo'); $('go-label').textContent = ''; retext($('sub'), ''); f.getAnimations().forEach(a => a.cancel()); f.style.clipPath = 'inset(0 0 100% 0)';
   if (!calm.matches) {
@@ -457,13 +459,13 @@ async function work(job, done, stoppable, from, start = 0) {
   $('remove').hidden = $('repair').hidden = true; $('sum').innerHTML = ''; go.disabled = true; leave(from);
   if (mode !== 'row') enter('row');
   parts('run'); Gallery.set('core'); body.add('dark'); go.classList.add('busy'); $('cancel').hidden = !stoppable; cursorTo(cx, cy, 0); stage.style.cursor = 'default'; say('Getting ready'); $('now').replaceChildren(); cutName = ''; cut('Starting', true);
-  pctOdo.put(Math.floor(start * 100 + .2)); setTimeout(() => working && !Painter.on && Painter.start(drawn), start || calm.matches ? 0 : 620); flood(true, from); focus($('gl'), [0, 1], [34, 1.08], 420, 'cubic-bezier(.4,0,.8,.6)');
+  pctOdo.put(Math.floor(start * 100 + .2)); flood(true, from); focus($('gl'), [0, 1], [34, 1.08], 420, 'cubic-bezier(.4,0,.8,.6)');
   move($('pct-odo'), [{ transform: 'scale(2.1)', filter: 'blur(40px)', opacity: 0 }, { filter: 'blur(0px)', opacity: 1, offset: .45 }, { transform: 'none', filter: 'blur(0px)', opacity: 1 }], S.soft, { delay: 170 });
   raf = requestAnimationFrame(tick); if (stoppable) { Flow.start(); move($('flow'), [{ opacity: 0, transform: 'translateY(60px)' }, { opacity: 1, transform: 'none' }], S.soft, { delay: 420 }); }
   let error = null, result;
   try { result = await job(); } catch (e) { error = String(e?.message || e); }
-  lampDue = false; if (error) Bulb.stop(); else await Bulb.busy;
-  if (!error) { target = 1; if (!Painter.on) Painter.start(drawn); await Promise.all([wait(720), Painter.finish()]); punch($('pct-odo'), 1.12, 520); echo($('pct-odo')); await wait(430); }
+  lampDue = false; if (error) { Bulb.stop(); Painter.leave(); } else await Bulb.busy;
+  if (!error) { target = 1; await Promise.all([wait(720), Painter.finish()]); punch($('pct-odo'), 1.12, 520); echo($('pct-odo')); await wait(430); }
   if (!error && typeof done === 'function') done = done(result);
   const took = Math.round((performance.now() - began) / 1000);
   cancelAnimationFrame(raf); $('cancel').hidden = true; Flow.stop();
@@ -491,7 +493,7 @@ $('go').onclick = () => {
 /* a newer installer goes first: it takes this one's place, reopens into the same black room and carries on at the same percentage */
 const HALF = .1;
 async function install(ids = selection(), note = false, resumed = false, from = resumed ? HALF : 0) {
-  let fine = false, odd = false; const was = note || resumed || data.items.some(i => i.state === 'outdated');
+  let fine = false, odd = false, plane = false; const was = note || resumed || data.items.some(i => i.state === 'outdated');
   await work(async () => {
     if (resumed) {
       await resumed; if (blocked) throw 'Cancelled';
@@ -504,11 +506,18 @@ async function install(ids = selection(), note = false, resumed = false, from = 
     }
     lampDue = ids.includes('lights') && data.items.some(i => i.id === 'lights' && i.state !== 'current');
     if (!ids.length) throw 'Cancelled';                      // an empty list would mean: remove everything
-    odd = await api.apply(ids); fine = true;
+    plane = ids.includes('aircraft'); odd = await api.apply(ids); fine = true;
   }, { title: was ? 'Updated' : 'Installed', text: 'In the simulator, pick iFly 737-MAX9.', ring: true }, true, resumed ? true : note ? $('note') : undefined, from);
   if (odd) await ask({ title: 'iFly Default switches', body: 'Another add-on changed the cockpit file of your MAX 8, so its switch style couldn’t be read. The MAX 9 uses iFly Default.', yes: 'OK' });
+  if (fine && plane) await profile();
   if (!fine || !news().length) return;
   await wait(1600); showNews();
+}
+/* asked once, after the aircraft goes in; closing the question without an answer leaves it for the next time */
+async function profile() {
+  if (keep.get('simbrief')) return;
+  const a = await ask({ title: 'Got the SimBrief profile?', body: 'It gives your flight plans the MAX 9’s weights. No opens it in your browser, where you can add it to your SimBrief account.', yes: 'Yes, I have it', no: 'No, get it', esc: null });
+  if (a === null) return; keep.set('simbrief', '1'); if (!a) api.openSimbrief();
 }
 function showNews() { const n = news(); if (n.length && !working && !waiting && $('tour').hidden && !$('ask').open) { keep.set('seen-launch', data.version); openTour(false, n); } }
 /* the simulator is open: be quiet, and begin when it has really gone */
@@ -540,7 +549,7 @@ $('remove').onclick = async () => {
 };
 
 /* ---------- questions ---------- */
-function ask({ title, body: text, yes, no }) {
+function ask({ title, body: text, yes, no, esc = !no }) {
   const d = $('ask'); $('ask-title').textContent = title; $('ask-body').textContent = text; $('ask-yes').firstElementChild.textContent = yes; $('ask-no').textContent = no || ''; $('ask-no').hidden = !no;
   cursorTo(cx, cy, 0); d.showModal(); (no ? $('ask-no') : $('ask-yes')).focus();
   move(d, [{ transform: 'translateY(100%)' }, { transform: 'none' }], { duration: 620, easing: 'cubic-bezier(.2,.9,.1,1)' });
@@ -548,7 +557,7 @@ function ask({ title, body: text, yes, no }) {
   return new Promise(done => {
     let over = false;
     const end = async v => { if (over) return; over = true; d.classList.add('out'); if (!calm.matches) await d.animate([{}, { transform: 'translateY(100%)' }], { duration: 300, easing: 'cubic-bezier(.6,0,.9,.4)' }).finished; d.close(); d.classList.remove('out'); done(v); };
-    $('ask-yes').onclick = () => end(true); $('ask-no').onclick = () => end(false); d.oncancel = e => { e.preventDefault(); end(!no); };
+    $('ask-yes').onclick = () => end(true); $('ask-no').onclick = () => end(false); d.oncancel = e => { e.preventDefault(); end(esc); };
   });
 }
 
