@@ -201,8 +201,8 @@ $('view').onclick = () => { if (!working && data?.items.length) enter(mode === '
 /* the filter: by engine and by mid exit, the same one in All liveries and in an airline */
 const filter = { engine: '', door: '' }, filtering = () => !!(filter.engine || filter.door);
 function sieve(box, regs) {                                   // only what these registrations differ in; what is on can always be let go
-  const row = (kind, name, all, of) => { const l = Object.keys(all).filter(k => filter[kind] === k || regs.some(r => of(r) === k)); return l.length > 1 || filter[kind] ? `<div role="group" aria-label="${name}"><span>${name}</span>${l.map(k => `<button type="button" data-kind="${kind}" data-k="${k}" aria-pressed="${filter[kind] === k}">${all[k].replace('LEAP-', '')}</button>`).join('')}</div>` : ''; };
-  box.innerHTML = row('engine', 'Engine', Spec.ENGINES, Spec.engine) + row('door', 'Door', Spec.DOORS, Spec.door); box.hidden = !box.innerHTML;
+  const row = (kind, name, all) => { const n = k => regs.filter(r => Spec.fits(r, { [kind]: k })).length, l = Object.keys(all).filter(k => filter[kind] === k || n(k)); return l.some(k => n(k) < regs.length) || filter[kind] ? `<div role="group" aria-label="${name}"><span>${name}</span>${l.map(k => `<button type="button" data-kind="${kind}" data-k="${k}" aria-pressed="${filter[kind] === k}">${all[k].replace('LEAP-', '')}</button>`).join('')}</div>` : ''; };
+  box.innerHTML = row('engine', 'Engine', Spec.ENGINES) + row('door', 'Door', Spec.DOORS); box.hidden = !box.innerHTML;
 }
 for (const id of ['reg-sieve', 'all-sieve']) $(id).onclick = e => {
   const b = e.target.closest('button'); if (!b || working) return; const { kind, k } = b.dataset; filter[kind] = filter[kind] === k ? '' : k;
