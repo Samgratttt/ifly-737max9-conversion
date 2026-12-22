@@ -1,5 +1,25 @@
 [
   {
+    "version": "1.2.0",
+    "title": "Use GSX",
+    "text": "In Payload & Balance, press Load Aircraft, then Use GSX. It refuels, caters and boards, and the weights follow. Beacon on calls the pushback. After you park, everyone gets off by themselves."
+  },
+  {
+    "version": "1.2.0",
+    "title": "MAX 9 Options",
+    "text": "A new app on the tablet. Choose what happens at the gate, or load your next SimBrief flight with one button."
+  },
+  {
+    "version": "1.2.0",
+    "title": "Ready at the gate",
+    "text": "Ground power is connected when a flight starts at a gate and after you park, with chocks and cones on arrival."
+  },
+  {
+    "version": "1.2.0",
+    "title": "Landing calculator",
+    "text": "Landing distances now match Boeing's MAX 9 charts, and the weight limit follows the flaps you choose."
+  },
+  {
     "version": "1.1.0",
     "title": "Pick your jet",
     "text": "319 registrations from eight airlines. Open an airline, choose the ones you want, and each becomes its own aircraft in the simulator.",
