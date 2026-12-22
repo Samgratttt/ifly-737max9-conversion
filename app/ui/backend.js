@@ -3,7 +3,7 @@
 const api = window.__TAURI__ ? (() => {
   const { invoke } = window.__TAURI__.core, win = window.__TAURI__.window.getCurrentWindow();
   return {
-    newer: () => invoke('newer'), renew: then => invoke('renew_self', { then }), resume: () => invoke('resume'), corner: () => invoke('corner'), cornerShow: () => invoke('corner_show'), cornerOpen: () => invoke('corner_open'), cornerFill: () => invoke('corner_fill'), cornerDone: () => invoke('corner_done'), cornerClose: () => invoke('corner_close'), scan: () => invoke('scan'), measure: ids => invoke('measure', { ids }), apply: ids => invoke('apply', { ids }),
+    newer: () => invoke('newer'), renew: then => invoke('renew_self', { then }), resume: () => invoke('resume'), corner: () => invoke('corner'), cornerShow: () => invoke('corner_show'), cornerOpen: () => invoke('corner_open'), cornerFill: () => invoke('corner_fill'), cornerDone: () => invoke('corner_done'), cornerClose: () => invoke('corner_close'), scan: () => invoke('scan'), measure: ids => invoke('measure', { ids }), apply: (ids, engines) => invoke('apply', { ids, engines }),
     cancel: () => invoke('cancel'), remove: () => invoke('remove'), repair: () => invoke('repair'), fixStartup: () => invoke('fix_startup'), simRunning: () => invoke('sim_running'), startSim: () => invoke('start_sim'), openCommunity: () => invoke('open_community'), openProject: () => invoke('open_project'), openSimbrief: () => invoke('open_simbrief'),
     minimise: () => win.minimize(), close: () => win.close(), on: (n, f) => window.__TAURI__.event.listen(n, e => f(e.payload)),
   };
@@ -27,11 +27,11 @@ const api = window.__TAURI__ ? (() => {
       return {
         checks: [{ id: 'sim', ok: true, blocking: true, title: 'Flight Simulator 2024', detail: 'D:\\MSFS mods\\Community' }, { id: 'max8', ok: !bad, blocking: true, title: 'iFly 737 MAX 8', detail: bad ? 'Not found in your Community folder. This conversion is built from your own copy of the iFly 737 MAX 8, so install that first.' : 'Version 1.1.0.3' }, { id: 'closed', ok: !simOpen(), blocking: true, title: 'Simulator closed', detail: simOpen() ? 'Close Flight Simulator before installing.' : 'Ready' }],
         free: 220e9, version: '1.1.0', news: q.has('news') ? NEWS : [], installed: state !== 'absent', startup: { plugin: !manual, tablet: true, helper: true }, release_error: q.has('offline') ? "Couldn't reach GitHub. Check your internet connection, then try again." : null,
-        items: q.has('offline') ? [] : [{ id: 'aircraft', kind: 'aircraft', title: '737 MAX 9', credit: 'Samgratttt', state }, { id: 'lights', kind: 'lights', title: 'MAX 9 lighting', credit: 'xhvxuvx and Ashton Sweet', state }, ...L.map(l => ({ id: 'livery-' + l[1], kind: 'livery', title: l[0] + ' ' + l[1], airline: l[0], reg: l[1], credit: l[2], state: l[3] ? state : 'absent' }))],
+        items: q.has('offline') ? [] : [{ id: 'aircraft', kind: 'aircraft', title: '737 MAX 9', credit: 'Samgratttt', state }, { id: 'lights', kind: 'lights', title: 'MAX 9 lighting', credit: 'xhvxuvx and Ashton Sweet', state }, ...L.map(l => ({ id: 'livery-' + l[1], kind: 'livery', title: l[0] + ' ' + l[1], airline: l[0], reg: l[1], credit: l[2], state: (window.have ? have.has('livery-' + l[1]) : l[3]) ? state : 'absent', engine: (window.have ? have.has('livery-' + l[1]) : l[3]) && state === 'current' ? (window.noted?.['livery-' + l[1]] || '1B28') : null }))],
       };
     },
     measure: async ids => ({ download: ids.length * 160e6, disk: ids.length * 51e6 + (ids.some(i => i.startsWith('livery')) ? 9e8 : 0) }),
-    async apply(ids) {
+    async apply(ids, engines) { window.noted = { ...window.noted, ...engines };
       stop = false;
       for (let i = 0; i <= 100; i++) {
         if (stop) throw 'Cancelled';
@@ -39,7 +39,7 @@ const api = window.__TAURI__ ? (() => {
         on.progress?.({ phase: i < 50 ? 'download' : i < 96 ? 'build' : 'place', fraction: i / 100, component: ids[Math.floor(i / 101 * ids.length)], label: '', bytes: (i < 50 ? i : i - 50) * 96e6 * (1 + .12 * Math.sin(i / 3)), total: i < 96 ? 4.8e9 : 0 });
         await pause(+q.get('step') || 60);
       }
-      state = 'current';
+      state = 'current'; window.have = new Set(ids);
     },
     async repair() {
       stop = false;

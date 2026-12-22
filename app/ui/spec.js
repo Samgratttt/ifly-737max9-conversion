@@ -13,7 +13,7 @@ const Spec = (() => {
   const door = r => /^PH-/.test(r) ? 'exit' : /^(A6|TF|TC)-/.test(r) || /^HP-990[1-8]/.test(r) ? 'off' : 'plug', doorSure = r => !/^(PH|TC)-/.test(r);
   return {
     ENGINES, DOORS, engine, door,
-    text: r => `${ENGINES[engine(r)]}${engineSure(r) ? '' : ' or 1B27'}, ${SAY[door(r)]}${doorSure(r) ? '' : ' (likely)'}`,
+    text: (r, on) => `${engineSure(r) ? ENGINES[engine(r)] : on ? 'Starts on the ' + ENGINES[on] : ENGINES['1B28'] + ' or 1B27'}, ${SAY[door(r)]}${doorSure(r) ? '' : ' (likely)'}`,
     fits: (r, f) => (!f.engine || engine(r) === f.engine || f.engine === '1B27' && !engineSure(r)) && (!f.door || door(r) === f.door),
   };
 })();

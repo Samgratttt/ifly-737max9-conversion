@@ -25,6 +25,8 @@ struct Item {
     reg: String,
     credit: String,
     state: String,
+    /// what the pilot's options say, once the livery is here
+    engine: Option<String>,
 }
 
 #[derive(Serialize, Default)]
@@ -81,6 +83,7 @@ async fn scan(app: AppHandle) -> Result<Scan, String> {
             Ok(ix) => {
                 let st = env.as_ref().map(|e| install::status(e, &ix)).unwrap_or_default();
                 s.moved = env.as_ref().map(|e| install::moves(e, &ix)).unwrap_or_default();
+                let mut engines = env.as_ref().map(|e| install::engines(e, &ix)).unwrap_or_default();
                 s.version = ix.version.clone();
                 s.news = ix.news.clone();
                 s.items = ix
@@ -95,6 +98,7 @@ async fn scan(app: AppHandle) -> Result<Scan, String> {
                         reg: c.reg.clone(),
                         credit: c.credit.clone(),
                         state: st.iter().find(|x| x.id == c.id).map_or("absent", |x| x.state).into(),
+                        engine: engines.remove(&c.id),
                     })
                     .collect();
                 *app.state::<App>().index.lock().unwrap() = Some(ix);
@@ -202,7 +206,7 @@ impl Drop for Busy {
 
 /// True when the MAX 8's cockpit file is one this installer doesn't know, so the switch style couldn't be copied.
 #[tauri::command]
-async fn apply(ids: Vec<String>, app: AppHandle) -> Result<bool, String> {
+async fn apply(ids: Vec<String>, engines: std::collections::BTreeMap<String, String>, app: AppHandle) -> Result<bool, String> {
     let busy = Busy::take(&app)?;
     off_thread(move || {
         let _busy = busy;
@@ -214,6 +218,7 @@ async fn apply(ids: Vec<String>, app: AppHandle) -> Result<bool, String> {
             taskbar(&h, Some(p.fraction));
             let _ = h.emit("progress", p);
         })
+        .and_then(|r| install::set_engines(&e, &ix, &engines).map(|_| r).map_err(|x| x.context("Everything is installed, but the engine choice couldn't be saved. Pick it again")))
         .map(|r| {
             corner::settle();
             r.other_cockpit

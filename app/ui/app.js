@@ -14,8 +14,14 @@ const items = kind => data.items.filter(i => i.kind === kind);
 /* a card is an airline with its registrations, or the lighting; what gets installed are the parts behind it */
 const partsOf = it => it.ids || [it.id], picked = it => partsOf(it).filter(i => chosen.has(i));
 const part4 = id => data?.items.find(i => i.id === id), regOf = id => id.slice(7);
+/* a jet picked while an engine filter is on starts on that engine; iFly has the 1B27 and the 1B28, and the tablet makes a 1B28 the B1 */
+let engines = {};
+const startsOn = r => engines[r] || (part4('livery-' + r)?.engine === '1B27' ? '1B27' : '1B28'), wanted = r => r && filter.engine && Spec.fits(r, { engine: filter.engine }) ? filter.engine === '1B27' ? '1B27' : '1B28' : '';
+const held = i => chosen.has(i) && (!wanted(regOf(i)) || startsOn(regOf(i)) === wanted(regOf(i)));
+function take(i) { const r = regOf(i), w = wanted(r); chosen.add(i); if (w) engines[r] = w; else delete engines[r]; }
+const specText = r => Spec.text(r, chosen.has('livery-' + r) ? startsOn(r) : '');
 function include(it, on) {
-  if (on) for (const i of it.was?.length ? it.was : it.ids ? ['livery-' + it.live.reg] : [it.id]) chosen.add(i);
+  if (on) for (const i of it.was?.length ? it.was : it.ids ? ['livery-' + (Spec.fits(it.live.reg, filter) ? it.live.reg : it.regs.find(r => Spec.fits(r, filter)) || it.live.reg)] : [it.id]) { chosen.add(i); if (it.ids && wanted(regOf(i))) engines[regOf(i)] = wanted(regOf(i)); }
   else { it.was = picked(it); it.was.forEach(i => chosen.delete(i)); }
 }
 
@@ -201,7 +207,7 @@ $('view').onclick = () => { if (!working && data?.items.length) enter(mode === '
 /* the filter: by engine and by mid exit, the same one in All liveries and in an airline */
 const filter = { engine: '', door: '' }, filtering = () => !!(filter.engine || filter.door);
 function sieve(box, regs) {                                   // only what these registrations differ in; what is on can always be let go
-  const row = (kind, name, all) => { const n = k => regs.filter(r => Spec.fits(r, { [kind]: k })).length, l = Object.keys(all).filter(k => filter[kind] === k || n(k)); return l.some(k => n(k) < regs.length) || filter[kind] ? `<div role="group" aria-label="${name}"><span>${name}</span>${l.map(k => `<button type="button" data-kind="${kind}" data-k="${k}" aria-pressed="${filter[kind] === k}">${all[k].replace('LEAP-', '')}</button>`).join('')}</div>` : ''; };
+  const row = (kind, name, all) => { const n = k => regs.filter(r => Spec.fits(r, { [kind]: k })).length, l = Object.keys(all).filter(k => filter[kind] === k || n(k)); return l.length > 1 || filter[kind] ? `<div role="group" aria-label="${name}"><span>${name}</span>${l.map(k => `<button type="button" data-kind="${kind}" data-k="${k}" aria-pressed="${filter[kind] === k}">${all[k].replace('LEAP-', '')}</button>`).join('')}</div>` : ''; };
   box.innerHTML = row('engine', 'Engine', Spec.ENGINES) + row('door', 'Door', Spec.DOORS); box.hidden = !box.innerHTML;
 }
 for (const id of ['reg-sieve', 'all-sieve']) $(id).onclick = e => {
@@ -273,11 +279,11 @@ const regAt = () => Gallery.items[Gallery.index];
 /* what Pick all is about: with a filter on, only what it lets through */
 const shownIds = () => regAt().ids.filter(i => Spec.fits(regOf(i), filter));
 function regFacts() {
-  const it = regAt(), n = picked(it).length, l = shownIds(), m = l.filter(i => chosen.has(i)).length; retext($('sub'), `${n} of ${it.ids.length} picked${n ? fact(it) : ''}`); $('reg-all').hidden = !l.length; $('reg-all').textContent = m ? filtering() ? `Clear these ${m}` : 'Clear' : l.length > 1 ? `Pick ${filtering() ? 'these' : 'all'} ${l.length}` : 'Pick';
+  const it = regAt(), n = picked(it).length, l = shownIds(), m = l.filter(held).length; $('spec').textContent = specText(it.live.reg); retext($('sub'), `${n} of ${it.ids.length} picked${n ? fact(it) : ''}`); $('reg-all').hidden = !l.length; $('reg-all').textContent = m ? filtering() ? `Clear these ${m}` : 'Clear' : l.length > 1 ? `Pick ${filtering() ? 'these' : 'all'} ${l.length}` : 'Pick';
 }
 function wear(r, now) {
   clearTimeout(regWait);
-  regWait = setTimeout(() => { if (mode !== 'regs') return; const it = regAt(); it.live.show(r); roll($('title'), r, 1, true); $('spec').textContent = Spec.text(r); pickState(false); Boxes.at(regCells().find(b => b.dataset.r === r)); }, now ? 0 : 70);
+  regWait = setTimeout(() => { if (mode !== 'regs') return; const it = regAt(); it.live.show(r); roll($('title'), r, 1, true); $('spec').textContent = specText(r); pickState(false); Boxes.at(regCells().find(b => b.dataset.r === r)); }, now ? 0 : 70);
 }
 function openRegs(it) {
   regRun++; $('regs').hidden = false; $('regs').inert = false; $('regs').getAnimations({ subtree: true }).forEach(a => a.cancel()); exitSpot(); $('reg-exit-text').textContent = `Exit ${it.title}`;
@@ -322,14 +328,14 @@ function sift(how) {
   for (const b of l) { b.hidden = !!q && !b.dataset.r.toLowerCase().includes(q) || !Spec.fits(b.dataset.r, filter); if (!b.hidden) first ||= b; }
   $('reg-scroll').classList.toggle('none', !first); if (!first) Boxes.at(null); if (how) { marks('sift'); wear((q || filtering()) && first && !l.some(b => !b.hidden && b.dataset.r === regAt().live.reg) ? first.dataset.r : regAt().live.reg); } else if ((q || filtering()) && first && !l.some(b => !b.hidden && b.dataset.r === regAt().live.reg)) wear(first.dataset.r);
 }
-function pickReg(r) { const i = 'livery-' + r, it = regAt(); chosen.has(i) ? chosen.delete(i) : chosen.add(i); it.was = null; marks(); wear(r, true); setTimeout(() => pickState(true)); Gallery.wake(); regFacts(); weigh(it); summary(); }
+function pickReg(r) { const i = 'livery-' + r, it = regAt(); held(i) ? chosen.delete(i) : take(i); it.was = null; marks(); wear(r, true); setTimeout(() => pickState(true)); Gallery.wake(); regFacts(); weigh(it); summary(); }
 $('reg-list').onclick = e => { const b = e.target.closest('button'); if (b && !working) pickReg(b.dataset.r); };
 $('reg-list').addEventListener('pointerover', e => { const b = e.target.closest('button'); if (b) wear(b.dataset.r); }); $('reg-list').addEventListener('focusin', e => { if (keys) wear(e.target.dataset.r); });
 $('reg-in').oninput = () => sift(true);
 $('reg-exit').onclick = () => enter(regFrom);
 $('reg-in').onkeydown = e => { if (e.key === 'Escape') { e.stopPropagation(); if (!e.target.value) return enter(regFrom); e.target.value = ''; sift(true); } if (e.key === 'Enter') { const b = $('reg-list').querySelector('button:not([hidden])'); if (b) pickReg(b.dataset.r); } };
 $('reg-open').onclick = () => { if (!working) enter('regs'); };
-$('reg-all').onclick = () => { const it = regAt(), l = shownIds(), on = !l.some(i => chosen.has(i)); for (const i of l) on ? chosen.add(i) : chosen.delete(i); it.was = null; marks('all'); pickState(true); Gallery.wake(); regFacts(); weigh(it); summary(); };
+$('reg-all').onclick = () => { const it = regAt(), l = shownIds(), on = !l.some(held); for (const i of l) if (on) take(i); else if (held(i)) chosen.delete(i); it.was = null; marks('all'); pickState(true); Gallery.wake(); regFacts(); weigh(it); summary(); };
 function search(open, quiet) {
   const s = $('search'); s.classList.toggle('open', open); $('search-open').classList.toggle('on', open);
   $('search-open').setAttribute('aria-expanded', open); $('search-open').setAttribute('aria-label', open ? 'Close search' : 'Search liveries'); $('search-in').tabIndex = open ? 0 : -1;
@@ -350,7 +356,7 @@ let sumRun = 0, newer = 0, simOpen = false, waiting = false;
 async function summary() {
   if (!data || working) return;
   const run = ++sumRun, sel = new Set(selection());
-  const add = data.items.filter(i => sel.has(i.id) && i.state !== 'current'), gone = data.items.filter(i => !sel.has(i.id) && i.state !== 'absent');
+  const add = data.items.filter(i => sel.has(i.id) && i.state !== 'current'), gone = data.items.filter(i => !sel.has(i.id) && i.state !== 'absent'), turned = data.items.filter(i => sel.has(i.id) && i.state === 'current' && engines[i.reg] && engines[i.reg] !== i.engine), idle = !add.length && !gone.length && !turned.length;
   const size = add.length && !blocked ? await api.measure(add.map(i => i.id)) : { download: 0, disk: 0 };
   if (run !== sumRun || working) return;
   simOpen = data.checks.some(c => c.id === 'closed' && !c.ok); if (!simOpen) waiting = false;
@@ -361,16 +367,16 @@ async function summary() {
   let label, text = '';
   if (blocked) { label = 'Check again'; go.dataset.act = 'scan'; }
   else if (add.length && need > data.free) { label = 'Not enough space'; go.disabled = true; text = `<b>${gb(need)} needed</b>\n${gb(data.free)} free`; }
-  else if (!add.length && !gone.length && !starts()) {
+  else if (idle && !starts()) {
     label = 'Fix startup'; go.dataset.act = 'startup'; go.disabled = simOpen; const s = data.startup, one = !s.plugin ? 'iFly’s plugin' : !s.tablet ? 'The tablet' : 'The MAX 9 helper';
     text = `<b>${!s.plugin && !s.tablet ? 'iFly’s plugin and the tablet don’t' : one + ' doesn’t'} start by ${!s.plugin && !s.tablet ? 'themselves' : 'itself'}</b>\n${simOpen ? 'Close the simulator to fix it' : (!s.plugin && !s.tablet ? 'They' : 'It') + ' should open with the simulator'}`;
   }
-  else if (!add.length && !gone.length) { label = simOpen ? 'Up to date' : 'Start simulator'; go.dataset.act = 'fly'; go.disabled = simOpen; text = `<b>Version ${esc(data.version)}</b>\nPlugin and tablet start with the simulator`; }
+  else if (idle) { label = simOpen ? 'Up to date' : 'Start simulator'; go.dataset.act = 'fly'; go.disabled = simOpen; text = `<b>Version ${esc(data.version)}</b>\nPlugin and tablet start with the simulator`; }
   else {
     label = !data.installed ? 'Install' : add.some(i => i.state === 'outdated') ? 'Update' : 'Apply changes';
     const n = add.filter(i => i.kind === 'livery').length, p = [], bits = [];
     if (add.some(i => i.kind === 'aircraft')) p.push('aircraft'); if (add.some(i => i.kind === 'lights')) p.push('lighting'); if (n) p.push(n === 1 ? '1 livery' : n + ' liveries');
-    const t = p.length > 1 ? p.slice(0, -1).join(', ') + ' and ' + p.at(-1) : p[0] || `Removes ${gone.length === 1 ? gone[0].title : gone.length + ' items'}`;
+    const t = p.length > 1 ? p.slice(0, -1).join(', ') + ' and ' + p.at(-1) : p[0] || (gone.length ? `Removes ${gone.length === 1 ? gone[0].title : gone.length + ' items'}` : `New engine for ${turned.length === 1 ? turned[0].reg : turned.length + ' jets'}`);
     if (size.download) bits.push(gb(size.download) + ' download'); if (size.disk) bits.push(gb(size.disk) + ' on disk'); if (p.length && gone.length) bits.push(`removes ${gone.length}`);
     text = `<b>${t[0].toUpperCase() + t.slice(1)}</b>\n${waiting ? 'Starts when the simulator closes' : simOpen ? 'Waits until the simulator is closed' : bits.join(', ')}`;
     if (waiting) { label = 'Waiting'; go.disabled = true; }
@@ -520,14 +526,15 @@ async function install(ids = selection(), note = false, resumed = false, from = 
       await resumed; if (blocked) throw 'Cancelled';
       const mv = data.moved || []; if (ids.length) ids = [...new Set([...ids.filter(i => !mv.some(m => m.from === i)), ...mv.map(m => m.to)])];   // the installer before this one knew them by their old names
     }
+    const saved = resumed && keep.get('engines'); if (saved) { engines = JSON.parse(saved); keep.set('engines', ''); }
     if (newer) {
-      span = [0, ids.length ? HALF : 1];
+      keep.set('engines', JSON.stringify(engines)); span = [0, ids.length ? HALF : 1];
       try { await api.renew(ids); await new Promise(() => {}); }
-      catch (e) { if (!ids.length || String(e) === 'Cancelled') throw e; newer = 0; span = [HALF, 1]; $('cancel').hidden = false; }
+      catch (e) { if (!ids.length || String(e) === 'Cancelled') throw e; newer = 0; keep.set('engines', ''); span = [HALF, 1]; $('cancel').hidden = false; }
     }
     lampDue = ids.includes('lights') && data.items.some(i => i.id === 'lights' && i.state !== 'current');
     if (!ids.length) throw 'Cancelled';                      // an empty list would mean: remove everything
-    plane = ids.includes('aircraft'); odd = await api.apply(ids); fine = true;
+    plane = ids.includes('aircraft'); odd = await api.apply(ids, Object.fromEntries(Object.entries(engines).map(([r, g]) => ['livery-' + r, g]).filter(([i]) => ids.includes(i)))); engines = {}; fine = true;
   }, { title: was ? 'Updated' : 'Installed', text: 'In the simulator, pick iFly 737-MAX9.', ring: true }, true, resumed ? true : note ? $('note') : undefined, from);
   if (odd) await ask({ title: 'iFly Default switches', body: 'Another add-on changed the cockpit file of your MAX 8, so its switch style couldn’t be read. The MAX 9 uses iFly Default.', yes: 'OK' });
   if (fine && plane) await profile();

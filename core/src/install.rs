@@ -552,6 +552,85 @@ fn finish(e: &Env, todo: &[&Component], r: &mut Receipt) -> Result<Cockpit> {
     Ok(cockpit)
 }
 
+/// iFly's options file of a livery: it is named after the aircraft's title, and lies in the shared work folder.
+fn options_file(e: &Env, c: &Component) -> Option<PathBuf> {
+    let title = c.profile.as_ref().map(|p| p.name.clone()).or_else(|| {
+        let planes = e.community.join(c.packages.first()?).join("SimObjects/Airplanes");
+        fs::read_dir(planes).ok()?.flatten().find_map(|d| cfg_title(&String::from_utf8_lossy(&fs::read(d.path().join("aircraft.cfg")).ok()?)))
+    })?;
+    (safe_rel(&title) && !title.contains('/')).then(|| e.wasm.join(MAX8_PKG).join("work").join(format!("{title}.ini")))
+}
+
+fn cfg_title(cfg: &str) -> Option<String> {
+    let v = cfg.lines().find_map(|l| l.split_once('=').filter(|(k, _)| k.trim().eq_ignore_ascii_case("title")).map(|(_, v)| v.trim()))?;
+    let v = v.strip_prefix('"').map_or_else(|| v.split(';').next().unwrap_or(v), |q| q.split('"').next().unwrap_or(q)).trim();
+    (!v.is_empty()).then(|| v.to_string())
+}
+
+const ENGINE: &str = "Engine_Type=";
+
+/// The engine iFly has noted for each livery on this PC, like "1B27".
+pub fn engines(e: &Env, ix: &Index) -> BTreeMap<String, String> {
+    let here = ix.components.iter().filter(|c| c.kind == "livery" && c.packages.iter().all(|p| e.community.join(p).is_dir()));
+    here.filter_map(|c| {
+        let t = fs::read(options_file(e, c)?).ok()?;
+        let v = String::from_utf8_lossy(&t).lines().find_map(|l| l.trim().strip_prefix(ENGINE).map(|v| v.trim().trim_start_matches("LEAP_").to_string()))?;
+        Some((c.id.clone(), v))
+    })
+    .collect()
+}
+
+/// Notes the engine these liveries start on, and nothing else in their options.
+pub fn set_engines(e: &Env, ix: &Index, want: &BTreeMap<String, String>) -> Result<()> {
+    e.require_safe()?;
+    for (id, engine) in want {
+        let c = ix.component(id).filter(|c| c.kind == "livery").with_context(|| format!("Unknown livery: {id}"))?;
+        if !matches!(engine.as_str(), "1B27" | "1B28") {
+            bail!("Unknown engine: {engine}")
+        }
+        let f = options_file(e, c).with_context(|| format!("{} has no aircraft title", c.title))?;
+        fs::create_dir_all(f.parent().unwrap())?;
+        let old = if f.exists() { fs::read(&f)? } else { vec![] };
+        let new = with_engine(&old, engine);
+        if new != old {
+            let t = f.with_extension("ini.new");
+            fs::write(&t, new)?;
+            fs::rename(&t, &f)?;
+        }
+    }
+    Ok(())
+}
+
+/// Works on bytes: iFly's file need not be UTF-8.
+fn with_engine(ini: &[u8], engine: &str) -> Vec<u8> {
+    let nl: &[u8] = if ini.is_empty() || ini.windows(2).any(|w| w == b"\r\n") { b"\r\n" } else { b"\n" };
+    let line = [ENGINE.as_bytes(), b"LEAP_", engine.as_bytes(), nl].concat();
+    let has = |l: &[u8]| l.trim_ascii().starts_with(ENGINE.as_bytes());
+    let known = ini.split_inclusive(|b| *b == b'\n').any(has);
+    let (mut out, mut done) = (vec![], false);
+    for l in ini.split_inclusive(|b| *b == b'\n') {
+        if known && has(l) {
+            out.extend(&line);
+            continue;
+        }
+        out.extend(l);
+        if !known && !done && l.trim_ascii() == b"[Styles]" {
+            if !l.ends_with(b"\n") {
+                out.extend(nl)
+            }
+            out.extend(&line);
+            done = true;
+        }
+    }
+    if !known && !done {
+        if !out.is_empty() && !out.ends_with(b"\n") {
+            out.extend(nl)
+        }
+        out.extend([b"[Styles]", nl, &line].concat());
+    }
+    out
+}
+
 fn win(p: &Path) -> String {
     p.to_string_lossy().replace('/', "\\")
 }
@@ -860,6 +939,18 @@ fn same(a: &Path, b: &Path) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn only_the_engine_changes_in_the_options() {
+        let t = |a: &[u8], e| String::from_utf8_lossy(&with_engine(a, e)).into_owned();
+        assert_eq!(t(b"[A]\r\nx=1\r\n\r\n[Styles]\r\nUNIT=1\r\nEngine_Type=LEAP_1B28\r\nEngineBump=0\r\n", "1B27"), "[A]\r\nx=1\r\n\r\n[Styles]\r\nUNIT=1\r\nEngine_Type=LEAP_1B27\r\nEngineBump=0\r\n");
+        assert_eq!(t(b"[Styles]\nSELCAL=BKFQ\n", "1B27"), "[Styles]\nEngine_Type=LEAP_1B27\nSELCAL=BKFQ\n");
+        assert_eq!(t(b"", "1B27"), "[Styles]\r\nEngine_Type=LEAP_1B27\r\n");
+        assert_eq!(t(b"[Options]\n", "1B28"), "[Options]\n[Styles]\nEngine_Type=LEAP_1B28\n");
+        assert_eq!(with_engine(b"[Styles]\nN=\xe9\nEngine_Type=x\n", "1B28"), b"[Styles]\nN=\xe9\nEngine_Type=LEAP_1B28\n");
+        assert_eq!(cfg_title("[FLTSIM.0]\ntitle = \"iFly X (178Seats)\" ; name\n").as_deref(), Some("iFly X (178Seats)"));
+        assert_eq!(cfg_title("ui_title=\"no\"\nTitle=Plain ;c").as_deref(), Some("Plain"));
+    }
 
     #[test]
     fn the_start_animation_is_chosen_and_other_settings_stay() {

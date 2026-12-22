@@ -56,6 +56,12 @@ fn main() -> Result<()> {
         }
         Some("folder") => println!("put right: {}", install::right_folder(&e)?),
         Some("style") => println!("style: {:?}", install::follow_style(&e)?),
+        Some("engine") => {
+            let ix = Origin::detect().index()?;
+            let want = a[1..].iter().filter_map(|p| p.split_once('=')).map(|(i, g)| (i.to_string(), g.to_string())).collect();
+            install::set_engines(&e, &ix, &want)?;
+            println!("engines: {:?}", install::engines(&e, &ix));
+        }
         Some("startup") => {
             if a.get(1).map(String::as_str) == Some("fix") {
                 install::startup_fix(&e)?
