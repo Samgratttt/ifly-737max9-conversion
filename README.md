@@ -21,7 +21,7 @@ Turns your iFly 737 MAX 8 into a 737 MAX 9 in Microsoft Flight Simulator 2024.
 3. Download `737-MAX-9-Installer.exe` from [Releases](../../releases/latest) and open it.
 4. Open an airline, pick your registrations and press **Install**.
 
-It then shows up in the aircraft list as iFly 737-MAX9. The download is about 0.5 GB and the full set takes about 11 GB on disk. If Windows says the publisher is unknown, choose **More info**, then **Run anyway**.
+It then shows up in the aircraft list as iFly 737-MAX9. The aircraft with one registration from every airline takes about 9 GB on disk, and all 319 take about 30 GB. The download is never more than 0.6 GB. If Windows says the publisher is unknown, choose **More info**, then **Run anyway**.
 
 You only download the installer once. When an update is out, a small notification shows after you close the simulator: click it and everything updates. Open it again any time to update the MAX 9, change liveries, repair broken files or remove everything. Your MAX 8 stays as it is.
 
