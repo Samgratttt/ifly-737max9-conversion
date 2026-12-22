@@ -77,12 +77,18 @@ window.M9OPT = (function () {
     '#m9opt .t{flex:1;padding-right:2vw}#m9opt b{display:block;font-size:1.65vw;font-weight:500}#m9opt small{display:block;font-size:1.25vw;color:#5c5c63;margin-top:.2vw}' +
     '#m9opt i{flex:none;position:relative;width:4.4vw;height:2.6vw;border-radius:1.3vw;background:#d1d1d6;transition:background .2s}#m9opt i:after{content:"";position:absolute;left:.2vw;top:.2vw;width:2.2vw;height:2.2vw;border-radius:50%;background:#fff;transition:transform .2s}' +
     '#m9opt i.on{background:#34c759}#m9opt i.on:after{transform:translateX(1.8vw)}#m9opt button{flex:none;border:0;border-radius:.8vw;background:#007aff;color:#fff;font:500 1.5vw "Segoe UI",Roboto,sans-serif;padding:.8vw 1.8vw;cursor:pointer}#m9opt button[disabled]{background:#b4b4bb}' +
+    '#m9opt .s4{flex:none;display:flex;background:#e3e3e8;border-radius:.8vw;padding:.25vw}#m9opt .s4 span{font-size:1.3vw;padding:.7vw 1.1vw;border-radius:.6vw;cursor:pointer}#m9opt .s4 .on{background:#007aff;color:#fff}' +
     '#m9opt .x{position:fixed;left:1.4vw;bottom:1.4vw;background:#007aff}';
 
   function draw() {
     if (!el) return;
     var o = get(), alive = !!(window.M9GSXPAGE && window.M9GSXPAGE.alive());
     ALL.forEach(function (x) { el.querySelector('[data-o="' + x[0] + '"] i').className = o[x[0]] ? 'on' : ''; });
+    if (window.M9DOOR) {
+      var d = window.M9DOOR.get(), own = window.M9DOOR.own();
+      window.M9DOOR.ORDER.forEach(function (n) { el.querySelector('[data-d="' + n + '"]').className = n === d ? 'on' : ''; });
+      el.querySelector('.d').textContent = d ? (d === own ? 'Same as the real aircraft.' : 'The real aircraft: ' + window.M9DOOR.NAMES[own].toLowerCase() + '.') : 'Works on the tablets in the MAX 9 cockpit.';
+    }
     var b = el.querySelector('.n'); b.disabled = working || !!status; b.textContent = working ? 'Loading plan' : 'Load next flight';
     var s = status || (alive ? 'Gets your newest SimBrief plan, sends it to the plane and starts Use GSX.' : 'Works on the tablets in the MAX 9 cockpit.');
     if (el.querySelector('.s').textContent !== s) el.querySelector('.s').textContent = s;
@@ -93,13 +99,15 @@ window.M9OPT = (function () {
     el = document.createElement('div'); el.id = 'm9opt';
     el.innerHTML = '<div class="w"><h1>MAX 9 Options</h1>' + GROUPS.map(function (g) {
       return '<h2>' + g[0] + '</h2><div class="g">' + g[1].map(function (x) { return '<div class="r" data-o="' + x[0] + '"><div class="t"><b>' + x[3] + '</b><small>' + x[4] + '</small></div><i></i></div>'; }).join('') + '</div>';
-    }).join('') + '<h2>Turnaround</h2><div class="g"><div class="r"><div class="t"><b>Next flight</b><small class="s"></small></div><button class="n">Load next flight</button></div></div></div><button class="x">Home</button>';
+    }).join('') + (window.M9DOOR ? '<h2>Aircraft</h2><div class="g"><div class="r"><div class="t"><b>Mid-cabin door</b><small class="d"></small></div><div class="s4">' + window.M9DOOR.ORDER.map(function (n) { return '<span data-d="' + n + '">' + window.M9DOOR.NAMES[n] + '</span>'; }).join('') + '</div></div></div>' : '') + '<h2>Turnaround</h2><div class="g"><div class="r"><div class="t"><b>Next flight</b><small class="s"></small></div><button class="n">Load next flight</button></div></div></div><button class="x">Home</button>';
     el.addEventListener('click', function (e) {
-      var t = e.target.closest('[data-o]');
+      var t = e.target.closest('[data-o]'), d = e.target.closest('[data-d]');
+      if (d) return window.M9DOOR.pick(d.getAttribute('data-d'));
       if (t) flip(t.getAttribute('data-o')); else if (e.target.closest('.n')) next(); else if (e.target.closest('.x')) close();
     });
     document.getElementById('app').appendChild(el); draw();
   }
+  if (window.M9DOOR) window.M9DOOR.onchange(draw);
   function close() { if (el) { el.parentNode.removeChild(el); el = null; } }
 
   /* the icon is on iFly's home screen, but iFly's code must not go looking for a module of that name */
