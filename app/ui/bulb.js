@@ -75,20 +75,20 @@ const Bulb = (() => {
     const cv = document.getElementById('lamp'), c = cv.getContext('2d'), k = Math.min(devicePixelRatio || 1, 2), W = innerWidth, H = innerHeight; stop = false;
     cv.width = W * k; cv.height = H * k; cv.hidden = false;
     const from = document.getElementById('pct-odo').getBoundingClientRect().right, room = Math.max(W * .24, W - from);       // the space beside the percentage
-    const s = { x: W - room / 2, y: -H * .02, r: Math.min(H * .135, room / 4.4), len: 0, ang: .42, light: 0, halo: 0, rays: 0 }, goal = H * .2; let y = -H * .85, v = 0, av = 0, lit = false, gone = 0, last = performance.now(), t = 0;
+    const s = { x: W - room / 2, y: -H * .02, r: Math.min(H * .135, room / 4.4), len: 0, ang: .42, light: 0, halo: 0, rays: 0 }, goal = H * .2; let y = -H * .85, v = 0, av = 0, lit = false, last = performance.now(), t = 0;
     const LIGHT = 620, DARK = 2350, END = 2960;
     showing = new Promise(done => {
       const step = now => {
         const dt = Math.min(.033, (now - last) / 1000); last = now; t += dt * 1000; const from = { len: s.len || y + goal, ang: s.ang };
         if (t < DARK + 130) { v += (-y * 150 - v * 15) * dt; y += v * dt; } else { v -= H * 34 * dt; y += v * dt; }
         av += (-s.ang * 26 - av * 1.5) * dt; s.ang += av * dt; s.len = y + goal;
-        if (t > LIGHT && t < DARK) { spark(s, t - LIGHT, dt); if (!lit && s.light > .45) { lit = true; document.body.classList.add('lit'); punch(document.getElementById('pct-odo'), 1.05); av -= 1.1; } }
-        else if (t >= DARK) { dim(s, dt); if (lit && s.light < .5) { lit = false; document.body.classList.remove('lit'); } }
+        if (t > LIGHT && t < DARK) { spark(s, t - LIGHT, dt); if (!lit && s.light > .45) { lit = true; punch(document.getElementById('pct-odo'), 1.05); av -= 1.1; } }
+        else if (t >= DARK) { dim(s, dt); }
         c.setTransform(k, 0, 0, k, 0, 0);
         const fast = Math.abs(s.len - from.len) > 3, n = fast ? 10 : 1, to = { len: s.len, ang: s.ang };
         for (let i = 0; i < n; i++) { const q = n === 1 ? 1 : i / (n - 1) * 1.6 - .6; s.len = from.len + (to.len - from.len) * q; s.ang = from.ang + (to.ang - from.ang) * q; c.globalAlpha = 1 / (i + 1); shot(s); }
         s.len = to.len; s.ang = to.ang; c.globalAlpha = 1;
-        if (t < END && !stop) requestAnimationFrame(step); else { cv.hidden = true; document.body.classList.remove('lit'); showing = null; done(); }
+        if (t < END && !stop) requestAnimationFrame(step); else { cv.hidden = true; showing = null; done(); }
       };
       const shot = s => draw(c, W, H, s);
       requestAnimationFrame(step);

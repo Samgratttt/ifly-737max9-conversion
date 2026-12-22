@@ -3,26 +3,33 @@
 // where each one belongs, and changing mode flies them from wherever they are to their new places.
 const Gallery = (() => {
   const VS = `#version 300 es
-  in vec2 p; uniform vec2 res, size; uniform vec3 pos; uniform float ry, bend, persp, oy; out vec2 uv;
+  in vec2 p; uniform vec2 res, size; uniform vec3 pos; uniform float ry, bend, persp, oy, pad; out vec2 uv;
   void main() {
-    float u = p.x * size.x, a = u * bend;
+    vec2 s = size + 2. * pad; float u = p.x * s.x, a = u * bend;
     float lx = abs(bend) < 1e-6 ? u : sin(a) / bend, lz = abs(bend) < 1e-6 ? 0. : (1. - cos(a)) / bend;
-    float y = p.y * size.y;
+    float y = p.y * s.y;
     float x = lx * cos(ry) - lz * sin(ry) + pos.x, z = lx * sin(ry) + lz * cos(ry) + pos.z;
     float w = (persp - z) / persp;
     gl_Position = vec4(x / res.x * 2., (-(pos.y + y) / res.y * 2.) + oy * w, 0., w);
-    uv = p + .5;
+    uv = p * s / size + .5;
   }`;
   const FS = `#version 300 es
-  precision highp float; in vec2 uv; uniform sampler2D tex; uniform vec2 size; uniform vec3 view; uniform float flip, alpha, ready, time, round_, dark; out vec4 c;
-  void main() {
-    vec2 t = uv; if (flip > .5) t.x = 1. - t.x;
-    vec3 col = texture(tex, view.xy + t * view.z).rgb;
+  precision highp float; in vec2 uv; uniform sampler2D tex; uniform vec2 size; uniform vec3 view; uniform vec4 mo; uniform float flip, alpha, ready, time, round_, dark; out vec4 c;
+  vec4 tap(vec2 uv, float soft) {
+    vec2 t = clamp(uv, 0., 1.); if (flip > .5) t.x = 1. - t.x;
+    vec3 col = texture(tex, view.xy + t * view.z, soft).rgb;
     float shine = smoothstep(.22, 0., abs(fract(time * .7) * 1.8 - .4 - uv.x + uv.y * .12));
     vec3 bone = mix(vec3(.925), vec3(.97), shine); bone = mix(bone, vec3(.14) + shine * .05, dark);
     col = mix(bone, col, ready);
     vec2 q = abs(uv - .5) * size - size * .5 + round_; float e = length(max(q, 0.)) + min(max(q.x, q.y), 0.) - round_;
-    float a = alpha * (1. - smoothstep(-.8, .8, e)); c = vec4(col * a, a);
+    float a = 1. - smoothstep(-.8, .8, e); return vec4(col * a, a);
+  }
+  // mo: how far it moves (x, y) and grows (z) while the shutter is open, and how far it is out of focus (w)
+  void main() {
+    float much = length(mo.xy) + abs(mo.z) * size.x * .5 + mo.w * 2.; if (much < .7) { c = tap(uv, 0.) * alpha; return; }
+    const int N = 28; float grain = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(.06711056, .00583715)))), soft = clamp(log2(much / 14.), 0., 3.5); vec4 sum = vec4(0.);
+    for (int i = 0; i < N; i++) { float k = (float(i) + grain) / float(N) - .5, a = float(i) * 2.399963 + grain * 6.283; vec2 d = mo.xy * k + (uv - .5) * size * mo.z * k + sqrt((float(i) + .5) / float(N)) * mo.w * vec2(cos(a), sin(a)); sum += tap(uv + d / size, soft); }
+    c = sum / float(N) * alpha;
   }`;
   const cv = document.getElementById('gl'), gl = cv.getContext('webgl2', { alpha: true, antialias: true, premultipliedAlpha: true });
   const G = { items: [], mode: 'stack', pos: 2, goal: 2, speed: 0, front: -1, box: null, onIndex: null, show: null, spin: 0, spinV: .35, zoom: 1, zoomTo: 1, panX: 0, panY: 0, chosen: () => true };
@@ -33,7 +40,7 @@ const Gallery = (() => {
     if (!gl) return;
     const sh = (t, s) => { const o = gl.createShader(t); gl.shaderSource(o, s); gl.compileShader(o); if (!gl.getShaderParameter(o, gl.COMPILE_STATUS)) console.error(gl.getShaderInfoLog(o)); return o; };
     prog = gl.createProgram(); gl.attachShader(prog, sh(gl.VERTEX_SHADER, VS)); gl.attachShader(prog, sh(gl.FRAGMENT_SHADER, FS)); gl.linkProgram(prog); gl.useProgram(prog);
-    for (const n of ['res', 'size', 'pos', 'ry', 'bend', 'persp', 'oy', 'tex', 'flip', 'alpha', 'ready', 'time', 'round_', 'dark', 'view']) U[n] = gl.getUniformLocation(prog, n);
+    for (const n of ['res', 'size', 'pos', 'ry', 'bend', 'persp', 'oy', 'tex', 'flip', 'alpha', 'ready', 'time', 'round_', 'dark', 'view', 'mo', 'pad']) U[n] = gl.getUniformLocation(prog, n);
     const X = 28, Y = 12, v = [];
     for (let j = 0; j < Y; j++) for (let i = 0; i < X; i++) for (const [a, b] of [[0, 0], [1, 0], [0, 1], [1, 0], [1, 1], [0, 1]]) v.push((i + a) / X - .5, (j + b) / Y - .5);
     count = v.length / 2;
@@ -89,7 +96,7 @@ const Gallery = (() => {
     if (G.mode === 'side') {                                  // beside the list of registrations
       const b = G.side, off = i - G.pos;
       const c = G.apart, k = c ? c.ids.indexOf(it.id) : -1;
-      if (k >= 0 && it.id !== c.hero) { const o = c.at[k], h = c.at[c.ids.indexOf(c.hero)] || o, dx = o.x - h.x, dy = o.y - h.y, d = Math.hypot(dx, dy) || 1; return { x: o.x + o.w / 2 - vw / 2 + dx / d * W * .9, y: o.y + o.h / 2 - cy + dy / d * W * .6, z: -W * .5, w: o.w, ry: dx / d * 1.3, bend: 0, a: 0 }; }   // the others scatter, away from the one that was chosen
+      if (k >= 0 && it.id !== c.hero) { const o = c.at[k], h = c.at[c.ids.indexOf(c.hero)] || o, dx = o.x - h.x, dy = o.y - h.y, d = Math.hypot(dx, dy) || 1; return { x: o.x + o.w / 2 - vw / 2 + dx / d * W * .5, y: o.y + o.h / 2 - cy + dy / d * W * .34, z: W * 1.05, w: o.w, ry: -dx / d * .35, bend: 0, a: 0 }; }   // the others rush past the camera, away from the one that was chosen
       return { x: b.x + b.W / 2 - vw / 2 + off * (vw + b.W), y: b.y + b.H / 2 - cy, z: 0, w: b.W, ry: 0, bend: 0, a: Math.abs(off) < .5 ? 1 : 0 };
     }
     if (G.mode === 'grid') {
@@ -131,13 +138,22 @@ const Gallery = (() => {
       const to = place(it, i), m = calm.matches ? 1 : ease(Math.max(0, t - it.t0));
       if (t - it.t0 < S.soft.end) busy = true;
       for (const k of KEYS) it.v[k] = it.from[k] + (to[k] - it.from[k]) * (k === 'a' ? Math.min(1, Math.max(0, (t - it.t0) * 3)) : m);
-      if (it.turn && m < 1) { const q = Math.sin(Math.PI * Math.max(0, m)); it.v.bend += it.turn * q * 1.1 / it.v.w; it.v.z += q * 200; }   // the chosen one bends as it comes about
+      if (it.turn && m < 1) { const q = Math.sin(Math.PI * Math.max(0, m)); it.v.bend += it.turn * q * .8 / it.v.w; it.v.ry += it.turn * q * .3; it.v.z += q * W0() * .22; }   // the chosen one leans into its way
+      if (shutter(it, dt, t)) busy = true;
       if (it.tex && it.ready < 1) { it.ready = Math.min(1, it.ready + dt * 2.4); busy = true; } else if (!it.tex) busy = true;
       if (it.v.a > .003) { list.push(it); if (it.live && live(it, dt, i)) busy = true; }
     });
     if (gl && (busy || dirty)) draw(list.sort((a, b) => a.v.z - b.v.z), t);
     dirty = false; still = busy ? 0 : still + 1;
     raf = still > 20 ? 0 : requestAnimationFrame(frame);
+  }
+  const W0 = () => G.box.W;
+  /** A real shutter: what moves is smeared by its speed on screen, and what is off the plane of the page is out of focus. */
+  function shutter(it, dt, t) {
+    const v = it.v, P = G.box.W * 2.1, s = P / Math.max(P * .2, P - v.z), now = [v.x * s, v.y * s, v.w * s], old = it.shot; it.shot = now; it.mo ??= [0, 0, 0, 0];
+    const flying = !calm.matches && t >= it.t0 && t - it.t0 < 1 && (G.mode === 'side' || G.mode === 'grid' || G.mode === 'row') && G.speed < .5, k = .021 / dt, f = Math.min(1, dt * 30), lim = (n, m) => Math.max(-m, Math.min(m, n));
+    const to = flying && old ? [lim((now[0] - old[0]) * k / s, 260), lim((now[1] - old[1]) * k / s, 260), lim((now[2] - old[2]) / now[2] * k, .7), G.mode === 'row' ? 0 : Math.min(26, Math.abs(v.z) * .04)] : [0, 0, 0, 0];
+    let any = false; it.mo = it.mo.map((o, i) => { const n = o + (to[i] - o) * f; if (Math.abs(n) > (i === 2 ? .002 : .3)) { any = true; return n; } return 0; }); return any;
   }
   function draw(list, t) {
     const { vw, vh, W, cy } = G.box, dark = document.body.classList.contains('dark') ? 1 : 0;
@@ -146,7 +162,7 @@ const Gallery = (() => {
     for (const it of list) {
       const v = it.v, h = v.w * 9 / 16;
       gl.uniform2f(U.size, v.w, h); gl.uniform3f(U.pos, v.x, v.y, v.z); gl.uniform1f(U.ry, v.ry); gl.uniform1f(U.bend, v.bend);
-      gl.uniform1f(U.flip, Math.cos(v.ry) < 0 ? 1 : 0); gl.uniform1f(U.alpha, v.a); gl.uniform1f(U.ready, it.ready * it.ready * (3 - 2 * it.ready)); gl.uniform1f(U.round_, Math.min(10, v.w * .025));
+      gl.uniform1f(U.flip, Math.cos(v.ry) < 0 ? 1 : 0); gl.uniform1f(U.alpha, v.a); gl.uniform1f(U.ready, it.ready * it.ready * (3 - 2 * it.ready)); gl.uniform1f(U.round_, Math.min(10, v.w * .025)); const o = it.mo || [0, 0, 0, 0]; gl.uniform4fv(U.mo, o); gl.uniform1f(U.pad, Math.ceil(Math.hypot(o[0], o[1]) / 2 + Math.abs(o[2]) * v.w / 4 + o[3]));
       gl.uniform3fv(U.view, it.live?.view || [0, 0, 1]); if (it.tex) gl.bindTexture(gl.TEXTURE_2D, it.tex);
       gl.drawArrays(gl.TRIANGLES, 0, count);
     }
@@ -159,7 +175,7 @@ const Gallery = (() => {
     set(mode, opt = {}) {
       Object.assign(G, opt); G.mode = mode; if (mode === 'grid') G.cells = cells(G.show ? G.show.length : G.items.length);
       changed = performance.now() / 1000; G.zoomTo = 1; if (mode === 'ring') G.spinV = calm.matches ? 0 : 3;
-      G.items.forEach((it, i) => { it.from = { ...it.v }; const far = mode === 'grid' ? (G.show ? Math.max(0, G.show.indexOf(it.id)) : i) : Math.abs(i - G.pos); it.t0 = changed + (opt.delay || 0) + (it.id === opt.hero ? 0 : far * .032); it.turn = it.id === opt.hero && !calm.matches ? opt.turn : 0; if (it.turn) it.from.ry -= it.turn * Math.PI * 2; });
+      G.items.forEach((it, i) => { it.from = { ...it.v }; const far = mode === 'grid' ? (G.show ? Math.max(0, G.show.indexOf(it.id)) : i) : Math.abs(i - G.pos); it.t0 = changed + (opt.delay || 0) + (opt.hold || 0) + (it.id === opt.hero ? 0 : opt.hero ? .02 + (i % 4) * .025 : far * .032); it.turn = it.id === opt.hero && !calm.matches ? opt.turn : 0; });
       wake();
     },
     go(i, jump) { G.goal = Math.max(0, Math.min(G.items.length - 1, i)); if (jump || calm.matches) { G.pos = G.goal; G.v = 0; const d = Math.sign(G.goal - index); if (d) { index = G.goal; G.onIndex?.(index, d); } } wake(); },

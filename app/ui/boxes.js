@@ -34,8 +34,8 @@ const Boxes = (() => {
       for (const c of cells) {
         const r = c.dataset.r, want = on(r), p = spot(c); let b = held.get(r);
         if (want && !b) {
-          const from = how === 'pick' ? near(p) : null; b = make('box'); Object.assign(b, from ? { x: from.x, y: from.y } : { ...p, s: how === 'open' ? 1 : 0 }, { tx: p.x, ty: p.y });
-          b.wait = how === 'all' ? Math.min(.5, n++ * .008) : 0; put(b); held.set(r, b);
+          const from = how === 'pick' ? near(p) : null; b = make('box'); Object.assign(b, from ? { x: from.x, y: from.y } : { ...p, s: 0 }, { tx: p.x, ty: p.y });
+          b.wait = how === 'all' ? Math.min(.5, n++ * .008) : how === 'open' ? .46 + Math.min(.3, n++ * .03) : 0; put(b); held.set(r, b);
         } else if (!want && b) {
           held.delete(r); const to = how === 'pick' ? near(p) : null; if (to) { b.tx = to.tx; b.ty = to.ty; } else b.ts = 0;
           b.wait = how === 'all' ? Math.min(.4, n++ * .006) : 0; loose.add(b);
@@ -48,15 +48,7 @@ const Boxes = (() => {
       if (!c || c.hidden) { if (glide) { glide.ts = 0; go(); } return; }
       const p = spot(c), fresh = !glide; glide ||= make('box at'); if (fresh || !glide.ts) Object.assign(glide, p, { s: fresh ? 0 : glide.s }); glide.tx = p.x; glide.ty = p.y; glide.ts = 1; go();
     },
-    /** every cell in sight is black, and they let go one after the other (or, on the way out, close up again) */
-    veil(open, cols, rows, top) {
-      const cw = host.parentElement.clientWidth / cols, all = [];
-      for (let y = 0; y < rows; y++) for (let x = 0; x < cols; x++) {
-        const el = document.createElement('i'), far = x + y * .8; el.className = 'box veil'; Object.assign(el.style, { left: x * cw + 'px', top: top + y * h + 'px', width: Math.ceil(cw) + .5 + 'px' }); host.append(el);
-        const k = [{ transform: 'scaleX(1)' }, { transform: 'scaleX(0)' }], last = cols + rows * .8;
-        all.push(el.animate(open ? k : k.reverse(), { duration: open ? 300 : 130, delay: open ? far * 20 : (last - far) * 9, easing: open ? 'cubic-bezier(.6,0,.15,1)' : 'cubic-bezier(.4,0,.6,1)', fill: 'both' }).finished.then(() => { if (open) el.remove(); }, () => {}));
-      }
-      return Promise.all(all);
-    },
+    /** they close, all at once */
+    fold() { for (const b of [glide, ...held.values()]) if (b) { b.ts = 0; b.wait = 0; } go(); },
   };
 })();

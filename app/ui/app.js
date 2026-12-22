@@ -186,10 +186,10 @@ function enter(m, opt = {}) {
   const shut = m === 'grid' || m === 'open', at = Gallery.items[Gallery.index]; retext($('brand'), m === 'open' ? at.title : '737 MAX 9');
   $('view').classList.toggle('on', shut); $('view').setAttribute('aria-pressed', shut); retext($('view-label'), shut ? 'Close' : 'All liveries');
   if (m !== 'row') { if (m === 'grid' || m === 'regs') cursorTo(cx, cy, 0); $('title').style.fontVariationSettings = ''; }
-  if (m !== 'grid') { $('cells').hidden = true; if ($('search').classList.contains('open')) search(false, true); }
+  if (m !== 'grid') { if (from === 'grid' && m === 'regs' && !calm.matches) captionsOut(); else $('cells').hidden = true; if ($('search').classList.contains('open')) search(false, true); }
   const back = from === 'regs' && m !== 'regs' && !calm.matches; if (from === 'regs' && m !== 'regs') closeRegs(at); for (const g of Gallery.items) if (g.ids) back && g === at ? setTimeout(() => mode !== 'regs' && g.live.look(false), EXIT) : g.live.look(m === 'regs' && g === at);
   if (m === 'regs' && from !== 'regs') Gallery.apart = from === 'grid' ? { ids: Gallery.show || Gallery.items.map(i => i.id), at: Gallery.cells, hero: at.id } : null;
-  Gallery.set(m === 'regs' ? 'side' : m, { show: m === 'grid' ? matches() : null, ...(m === 'regs' || back ? { hero: at.id, turn: back ? -1 : 1, delay: back ? EXIT / 1000 : 0 } : {}), ...opt });
+  Gallery.set(m === 'regs' ? 'side' : m, { show: m === 'grid' ? matches() : null, ...(m === 'regs' || back ? { hero: at.id, turn: back ? -1 : 1, hold: back ? EXIT / 1000 : 0 } : {}), ...opt });
   if (from !== m && m !== 'regs' && from !== 'regs' && !calm.matches && !body.contains('booting')) $('gl').animate([{ filter: 'blur(0px)' }, { filter: 'blur(16px)', offset: .3 }, { filter: 'blur(0px)' }], { duration: 520, easing: 'ease-out' });
   if (working) return;
   parts(blocked ? 'bad' : m);
@@ -203,8 +203,13 @@ const matches = () => { const q = query.trim().toLowerCase();
     if (!q || (i.title + ' ' + i.credit).toLowerCase().includes(q)) return true;
     const r = i.regs?.find(r => r.toLowerCase().includes(q)); if (r) i.live.show(r); return !!r;       // the picture shows the one that was found
   }).map(i => i.id); };
+function captionsOut() {                                      // the names go first, out of focus, those nearest the chosen one soonest
+  const box = $('cells'), at = Gallery.cells[(Gallery.show || []).indexOf(Gallery.items[Gallery.index].id)] || { x: 0, y: 0 };
+  for (const c of box.children) c.animate([{ filter: 'blur(0px)', opacity: 1 }, { filter: 'blur(12px)', opacity: 0 }], { duration: 170, delay: Math.hypot(parseFloat(c.style.left) - at.x, parseFloat(c.style.top) - at.y) * .06, easing: 'ease-in', fill: 'forwards' });
+  setTimeout(() => { if (mode !== 'grid') box.hidden = true; }, 280);
+}
 function cells(enterNow, late = 0) {
-  const box = $('cells'), ids = Gallery.show, pos = Gallery.cells; box.hidden = false;
+  const box = $('cells'), ids = Gallery.show, pos = Gallery.cells; box.hidden = false; for (const c of box.children) c.getAnimations().forEach(a => a.cancel());
   const had = new Map([...box.querySelectorAll('.cell')].map(c => [c.dataset.id, c]));
   box.querySelector('.empty')?.remove();
   if (!ids.length) box.insertAdjacentHTML('beforeend', `<p class="empty">Nothing matches “${esc(query.trim())}”.</p>`);
@@ -258,37 +263,36 @@ function openRegs(it) {
   const l = $('reg-list'), have = picked(it).map(regOf); if (have.length && !have.includes(it.live.reg)) it.live.show(have[0]);
   l.innerHTML = it.regs.map(r => `<button type="button" role="checkbox" data-r="${esc(r)}">${esc(r)}</button>`).join(''); $('reg-scroll').scrollTop = 0; l.style.setProperty('--n', it.regs[0].length > 7 ? 2 : 3);
   $('reg-in').value = Gallery.find && it.regs.some(r => r.toLowerCase().includes(Gallery.find.toLowerCase())) ? Gallery.find : ''; Gallery.find = ''; document.querySelector('.find').hidden = it.regs.length < 12; Boxes.clear(); sift(); marks('open');
-  $('title').dataset.text = ''; $('title').replaceChildren(); $('reg-scroll').style.visibility = calm.matches ? '' : 'hidden'; wear(it.live.reg, true); regFacts();
-  regCells().find(b => b.dataset.r === it.live.reg)?.scrollIntoView({ block: 'nearest' }); if (!calm.matches) unfold(it, regRun); if (keys) (it.regs.length < 12 ? l.firstElementChild : $('reg-in')).focus();
+  $('title').dataset.text = ''; $('title').replaceChildren(); wear(it.live.reg, true); regFacts();
+  regCells().find(b => b.dataset.r === it.live.reg)?.scrollIntoView({ block: 'nearest' }); if (!calm.matches) unfold(it); if (keys) (it.regs.length < 12 ? l.firstElementChild : $('reg-in')).focus();
 }
-/* the registration comes off the tail as a black box, stretches into the whole list, and lets go of it cell by cell: what stays black is picked */
-const listRect = () => { const e = $('reg-scroll'), r = e.getBoundingClientRect(), n = +$('reg-list').style.getPropertyValue('--n'), rows = Math.min(Math.ceil(regCells().filter(b => !b.hidden).length / n) || 1, Math.ceil(r.height / 42)); return { n, rows, x: r.left, y: r.top, w: e.clientWidth, h: Math.min(r.height, rows * 42) }; };
-const tailRect = it => { const p = Gallery.side, q = it.live.spot; return { x: p.x + q.x * p.W, y: p.y + q.y * p.H, w: q.w * p.W, h: q.h * p.H }; };
-function reach(a, b, ms) {                                    // the edge in front leaves first and the one behind catches up
-  const el = $('reg-fly'), blur = el.smear ??= smear(el), run = el.run = (el.run || 0) + 1, io = t => t < .5 ? 4 * t ** 3 : 1 - (2 - 2 * t) ** 3 / 2, lead = t => io(Math.min(1, t / .72)), lag = t => io(Math.max(0, (t - .28) / .72)), right = b.x > a.x; el.hidden = false;
-  return new Promise(done => {
-    const t0 = performance.now(); let was = null; const step = now => {
-      if (el.run !== run) return done(false); const t = Math.min(1, Math.max(0, now - t0) / ms), mix = (p, q, k) => p + (q - p) * k;
-      const L = mix(a.x, b.x, right ? lag(t) : lead(t)), R = mix(a.x + a.w, b.x + b.w, right ? lead(t) : lag(t)), T = mix(a.y, b.y, lead(t)), B = mix(a.y + a.h, b.y + b.h, lag(t)), c = [(L + R) / 2, (T + B) / 2];
-      Object.assign(el.style, { transform: `translate(${L.toFixed(1)}px,${T.toFixed(1)}px)`, width: Math.max(2, R - L) + 'px', height: Math.max(2, B - T) + 'px' }); if (was) blur(Math.min(26, Math.abs(c[0] - was[0]) * .5), Math.min(26, Math.abs(c[1] - was[1]) * .5)); was = c;
-      if (t < 1) requestAnimationFrame(step); else { blur(0, 0); done(true); }
-    }; requestAnimationFrame(step);
-  });
+/* in: the airline's name sweeps past behind its aircraft, and the list comes after it, row by row, out of a blur. Out: the same, the other way */
+function sweep(it, dir) {
+  const el = $('sweep'), blur = el.smear ??= smear(el), run = el.run = (el.run || 0) + 1, MS = dir > 0 ? 430 : 820; el.textContent = shortName(it); el.style.visibility = 'visible';
+  const w = el.offsetWidth, y = Gallery.side.y + Gallery.side.H / 2 - el.offsetHeight * .54, a = innerWidth + 60, z = -w - 60, mid = (a + z) / 2, soft = Math.min(260, innerWidth * .16), t0 = performance.now(); let was = null;
+  // in, it whips past and pulls the list after it; out, it slows down for as long as it takes to read
+  const x = k => dir > 0 ? a + (z - a) * (k < .5 ? 2 * k * k : 1 - 2 * (1 - k) ** 2) : k < .32 ? mid + soft + (a - mid - soft) * (1 - k / .32) ** 3 : k > .68 ? mid - soft + (z - mid + soft) * ((k - .68) / .32) ** 3 : mid + soft * (1 - (k - .32) / .18);
+  const step = now => { if (el.run !== run) return; const k = Math.min(1, Math.max(0, now - t0) / MS), at = x(dir > 0 ? k : 1 - k); el.style.transform = `translate(${at.toFixed(1)}px,${y.toFixed(1)}px)`; if (was !== null) blur(Math.min(90, Math.abs(at - was) * .45), 0); was = at; if (k < 1) requestAnimationFrame(step); else { blur(0, 0); el.style.visibility = 'hidden'; } };
+  requestAnimationFrame(step);
 }
-const FOLD = { easing: 'cubic-bezier(.2,.8,.1,1)' };
-async function unfold(it, run) {
-  move($('reg-exit'), [{ clipPath: 'inset(0 100% 100% 0)' }, { clipPath: 'inset(0 0 0 0)' }], { ...FOLD, duration: 420 }, { delay: 420 });
-  move(document.querySelector('.find'), [{ clipPath: 'inset(0 100% 0 0)' }, { clipPath: 'inset(0 0 0 0)' }], { ...FOLD, duration: 520 }, { delay: 480 });
-  $('reg-fly').hidden = true; await wait(230); if (run !== regRun) return; const r = listRect(); if (!await reach(tailRect(it), r, 430) || run !== regRun) return;
-  $('reg-scroll').style.visibility = ''; Boxes.veil(true, r.n, r.rows, Math.floor($('reg-scroll').scrollTop / 42) * 42); $('reg-fly').hidden = true;
+const inSight = () => { const s = $('reg-scroll'), l = regCells().filter(b => !b.hidden && b.offsetTop + 42 > s.scrollTop && b.offsetTop < s.scrollTop + s.clientHeight), n = +$('reg-list').style.getPropertyValue('--n'); return l.map((b, i) => [b, i % n, Math.floor(i / n)]); };
+const SETTLE = { duration: 620, easing: 'cubic-bezier(.12,.85,.15,1)' };
+function unfold(it) {
+  sweep(it, 1); const s = $('reg-scroll');
+  move($('reg-exit'), [{ transform: 'translateX(-70px)', filter: 'blur(14px)', opacity: 0 }, { transform: 'none', filter: 'blur(0px)', opacity: 1 }], SETTLE, { delay: 520, duration: 460 });
+  move(document.querySelector('.find'), [{ clipPath: 'inset(0 0 0 100%)', transform: 'translateX(90px)' }, { clipPath: 'inset(0 0 0 0)', transform: 'none' }], SETTLE, { delay: 250 });
+  move(s, [{ filter: 'blur(22px)' }, { filter: 'blur(0px)' }], SETTLE, { delay: 300, duration: 520 });
+  for (const [b, c, r] of inSight()) move(b, [{ transform: `translateX(${190 + c * 60}px)`, opacity: 0 }, { transform: 'none', opacity: 1 }], SETTLE, { delay: 290 + c * 45 + r * 24 });
+  move($('title'), [{ filter: 'blur(26px)', transform: 'translateX(60px)' }, { filter: 'blur(0px)', transform: 'none' }], SETTLE, { delay: 200 });
 }
-const EXIT = 400;                                             // from here the wall waits this long before it takes the picture back
+const EXIT = 130;                                             // from here the wall waits this long before it takes the picture back
 async function closeRegs(it) {
-  const el = $('regs'), run = ++regRun, end = () => { if (run === regRun) { el.hidden = true; $('reg-fly').hidden = true; } }; el.inert = true; clearTimeout(regWait); if (calm.matches) return end();
-  const t = { duration: 180, easing: 'cubic-bezier(.5,0,.9,.3)', fill: 'forwards' }, r = listRect();
-  $('reg-exit').animate([{ clipPath: 'inset(0 0 0 0)' }, { clipPath: 'inset(0 100% 100% 0)' }], t); document.querySelector('.find').animate([{ clipPath: 'inset(0 0 0 0)' }, { clipPath: 'inset(0 100% 0 0)' }], t);
-  if ($('reg-scroll').style.visibility !== 'hidden') { await Boxes.veil(false, r.n, r.rows, Math.floor($('reg-scroll').scrollTop / 42) * 42); if (run !== regRun) return; }
-  $('reg-scroll').style.visibility = 'hidden'; await reach(r, tailRect(it), 250); end();
+  const el = $('regs'), run = ++regRun, end = () => { if (run === regRun) el.hidden = true; }; el.inert = true; clearTimeout(regWait); if (calm.matches) return end();
+  const t = { duration: 230, easing: 'cubic-bezier(.6,0,.9,.35)', fill: 'forwards' }; sweep(it, -1); Boxes.fold();
+  $('reg-exit').animate([{ transform: 'none', filter: 'blur(0px)', opacity: 1 }, { transform: 'translateX(-70px)', filter: 'blur(14px)', opacity: 0 }], { ...t, duration: 150 });
+  document.querySelector('.find').animate([{ clipPath: 'inset(0 0 0 0)' }, { clipPath: 'inset(0 0 0 100%)' }], t); $('reg-scroll').animate([{ filter: 'blur(0px)' }, { filter: 'blur(22px)' }], t);
+  for (const [b, c, r] of inSight()) b.animate([{ transform: 'none', opacity: 1 }, { transform: `translateX(${190 + c * 60}px)`, opacity: 0 }], { ...t, delay: (2 - c) * 22 + r * 9 });
+  await wait(420); end();
 }
 const exitSpot = () => { const s = Gallery.side; $('regs').style.setProperty('--sx', s.x + 'px'); $('regs').style.setProperty('--sy', s.y + 'px'); };
 function marks(how = 'pick') { const l = regCells(), on = r => chosen.has('livery-' + r); for (const b of l) b.setAttribute('aria-checked', on(b.dataset.r)); Boxes.sync(l, on, how); }
@@ -383,7 +387,7 @@ const say = t => { retext($('sub'), t); $('live').textContent = t; };
 function tick() {
   drawn = calm.matches ? target : drawn + (target - drawn) * .08;
   pctOdo.to(Math.floor(drawn * 100 + .2)); $('track').firstElementChild.style.transform = `scaleX(${drawn})`; $('pct').textContent = Math.floor(drawn * 100 + .2) + '%';
-  raf = requestAnimationFrame(tick);
+  Painter.to(drawn); raf = requestAnimationFrame(tick);
 }
 function onProgress(p) {
   if (!working) return;
@@ -391,21 +395,18 @@ function onProgress(p) {
   if (p.phase === 'place' || p.phase === 'done') { $('cancel').hidden = true; if ($('ask').open) $('ask-no').click(); }
   if ((p.component === part && p.phase === phase) || Bulb.busy) return;                     // the bulb has the room to itself
   part = p.component; phase = p.phase;
-  if (lampDue && (p.phase === 'build' || p.phase === 'verify') && p.component && p.component !== 'aircraft') { lampDue = false; Painter.stop(); cutAt = 0; cut('Lighting'); say('Building MAX 9 lighting'); part = ''; if (Bulb.show()) return; }
+  if (lampDue && (p.phase === 'build' || p.phase === 'verify') && p.component && p.component !== 'aircraft') { lampDue = false; cutAt = 0; cut('Lighting'); say('Building MAX 9 lighting'); part = ''; if (Bulb.show()) return; }
   const i = data.items.find(x => x.id === p.component), set = Gallery.items.find(x => 'set-' + x.code === p.component), k = Gallery.items.findIndex(x => x === set || partsOf(x).includes(p.component)); if (k >= 0 && !set && Gallery.items[k].ids) Gallery.items[k].live.show(regOf(p.component));
   if (k >= 0) Gallery.go(k, true);
   if (p.component === 'installer') { cut('Installer'); return say('Downloading the new installer'); }
-  const making = (p.phase === 'download' || p.phase === 'build'), coat = set ? lookOf(set, set.ids.find(x => chosen.has(x)) || set.ids[0]) : i?.kind === 'livery' ? lookOf(Gallery.items[k], i.id) : '';
-  if (making && coat) {
-    Painter.show(coat); clearTimeout(cutNext); cutName = ''; for (const o of $('now').children) carry(o, {}, { x: -innerWidth * 1.1 }, 260, EASE.in).then(() => o.remove());
-    return say(`${p.phase === 'download' ? 'Downloading' : 'Painting'} ${set ? set.title : i.title}`);
+  if (set || i?.kind === 'livery') {                       // the liveries go by without a name of their own: the brush and the number have the room
+    clearTimeout(cutNext); cutName = ''; for (const o of $('now').children) carry(o, {}, { x: -innerWidth * 1.1 }, 260, EASE.in).then(() => o.remove());
+    return say(`${PHASE[p.phase] || 'Working on'} ${set ? set.title : i.title}`);
   }
-  if (making && Painter.on) return say(`${PHASE[p.phase]} ${i ? i.title : 'the MAX 9'}`);
-  Painter.stop(); cut(p.phase === 'place' || p.phase === 'done' ? 'Finishing' : set ? shortName(set) : i && i.kind !== 'aircraft' ? shortName(i) : 'MAX 9');
-  say(p.phase === 'place' ? 'Moving into place' : p.phase === 'done' ? 'Finishing' : `${PHASE[p.phase] || 'Working on'} ${set ? set.title : i ? i.title : 'the MAX 9'}`);
+  cut(p.phase === 'place' || p.phase === 'done' ? 'Finishing' : i && i.kind !== 'aircraft' ? shortName(i) : 'MAX 9');
+  say(p.phase === 'place' ? 'Moving into place' : p.phase === 'done' ? 'Finishing' : `${PHASE[p.phase] || 'Working on'} ${i ? i.title : 'the MAX 9'}`);
 }
 /* every new part is a cut: its name whips in, a slanted slab crosses the room, and whatever it crosses flips colour */
-const lookOf = (it, id) => it.at ? it.code : regOf(id);
 let lampDue = false, cutAt = 0, cutNext = 0, cutName = '';
 function cut(name, quiet) {
   if (name === cutName) return; clearTimeout(cutNext); const box = $('now'), rest = 950 - (performance.now() - cutAt);
@@ -430,15 +431,14 @@ function flood(on, from) {
   f.style.clipPath = on ? big : 'circle(0 at 50% 50%)';
   return calm.matches ? Promise.resolve() : f.animate([{ clipPath: on ? small : big }, { clipPath: on ? big : small }], { duration: on ? 950 : 850, easing: on ? 'cubic-bezier(.6,0,.15,1)' : OUT }).finished;
 }
-/* the finish: the bar itself rises and wipes the room white, the number turns black as it passes, and the pictures come into focus */
+/* the finish: the last stroke has made the room white, the number flies out of focus, and the pictures come into it */
 async function rise() {
-  const f = $('flood'), n = $('pct-odo'), out = 'inset(0 0 100% 0)'; $('go-label').textContent = ''; retext($('sub'), ''); f.getAnimations().forEach(a => a.cancel());
+  const f = $('flood'), n = $('pct-odo'); $('go-label').textContent = ''; retext($('sub'), ''); f.getAnimations().forEach(a => a.cancel()); f.style.clipPath = 'inset(0 0 100% 0)';
   if (!calm.matches) {
-    f.style.clipPath = out; setTimeout(() => body.remove('dark'), 430);
-    f.animate([{ clipPath: 'inset(0 0 12px 0)' }, { clipPath: out }], { duration: 820, easing: 'cubic-bezier(.7,0,.15,1)' }); await wait(660);
     const parts = [...n.children].filter(c => c.offsetWidth > 4); parts.forEach((c, i) => c.animate([{ filter: 'blur(0px)', opacity: 1 }, { transform: 'translateY(-26%)', filter: 'blur(28px)', opacity: 0 }], { duration: 300, delay: i * 45, easing: 'cubic-bezier(.5,0,.9,.6)', fill: 'forwards' }));
-    await wait(40 + parts.length * 45);
+    await wait(200 + parts.length * 45);
   }
+  Painter.stop();
   body.remove('dark'); n.hidden = $('now').hidden = true; n.getAnimations({ subtree: true }).forEach(a => a.cancel()); f.style.clipPath = ''; Gallery.set('row');
   if (!calm.matches) {                                     // a whip-pan through all of them, landing on one
     const end = Gallery.goal, last = Gallery.items.length - 1; panning = true; setTimeout(() => { panning = false; }, 1500);
@@ -456,22 +456,21 @@ async function work(job, done, stoppable, from, start = 0) {
   working = true; const began = performance.now(); span = [start, 1]; target = drawn = start; part = phase = ''; const go = $('go');
   $('remove').hidden = $('repair').hidden = true; $('sum').innerHTML = ''; go.disabled = true; leave(from);
   if (mode !== 'row') enter('row');
-  Painter.plan([...new Set(Gallery.items.filter(i => i.ids).flatMap(i => picked(i).map(x => lookOf(i, x))))]);
   parts('run'); Gallery.set('core'); body.add('dark'); go.classList.add('busy'); $('cancel').hidden = !stoppable; cursorTo(cx, cy, 0); stage.style.cursor = 'default'; say('Getting ready'); $('now').replaceChildren(); cutName = ''; cut('Starting', true);
-  pctOdo.put(Math.floor(start * 100 + .2)); flood(true, from); focus($('gl'), [0, 1], [34, 1.08], 420, 'cubic-bezier(.4,0,.8,.6)');
+  pctOdo.put(Math.floor(start * 100 + .2)); setTimeout(() => working && !Painter.on && Painter.start(drawn), start || calm.matches ? 0 : 620); flood(true, from); focus($('gl'), [0, 1], [34, 1.08], 420, 'cubic-bezier(.4,0,.8,.6)');
   move($('pct-odo'), [{ transform: 'scale(2.1)', filter: 'blur(40px)', opacity: 0 }, { filter: 'blur(0px)', opacity: 1, offset: .45 }, { transform: 'none', filter: 'blur(0px)', opacity: 1 }], S.soft, { delay: 170 });
   raf = requestAnimationFrame(tick); if (stoppable) { Flow.start(); move($('flow'), [{ opacity: 0, transform: 'translateY(60px)' }, { opacity: 1, transform: 'none' }], S.soft, { delay: 420 }); }
   let error = null, result;
   try { result = await job(); } catch (e) { error = String(e?.message || e); }
   lampDue = false; if (error) Bulb.stop(); else await Bulb.busy;
-  if (!error) { target = 1; await wait(720); punch($('pct-odo'), 1.12, 520); echo($('pct-odo')); await wait(430); }
+  if (!error) { target = 1; if (!Painter.on) Painter.start(drawn); await Promise.all([wait(720), Painter.finish()]); punch($('pct-odo'), 1.12, 520); echo($('pct-odo')); await wait(430); }
   if (!error && typeof done === 'function') done = done(result);
   const took = Math.round((performance.now() - began) / 1000);
   cancelAnimationFrame(raf); $('cancel').hidden = true; Flow.stop();
-  Painter.stop(); clearTimeout(cutNext); for (const o of $('now').children) carry(o, {}, { x: -innerWidth * 1.1 }, 300, EASE.in);
+  clearTimeout(cutNext); for (const o of $('now').children) carry(o, {}, { x: -innerWidth * 1.1 }, 300, EASE.in);
   if (!error) await rise(); else {
     if (!calm.matches) await $('pct-odo').animate([{ filter: 'blur(0px)', opacity: 1 }, { filter: 'blur(30px)', opacity: 0 }], { duration: 240, easing: 'ease-in' }).finished;
-    $('pct-odo').hidden = $('now').hidden = true; $('sub').textContent = ''; Gallery.set('row'); focus($('gl'), [30, 1.06, 0], [0, 1], 800); $('go-label').textContent = ''; body.remove('dark'); await flood(false);
+    $('pct-odo').hidden = $('now').hidden = true; $('sub').textContent = ''; Gallery.set('row'); focus($('gl'), [30, 1.06, 0], [0, 1], 800); $('go-label').textContent = ''; body.remove('dark'); await flood(false); Painter.stop();
   }
   go.classList.remove('busy'); if (!error) go.classList.add('done'); stage.style.cursor = ''; working = false;
   if (!error) {

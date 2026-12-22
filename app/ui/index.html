@@ -18,6 +18,8 @@
 </svg>
 
 <div class="flood" id="flood" aria-hidden="true"></div>
+<canvas class="paint" id="paint" aria-hidden="true" hidden></canvas>
+<div class="sweep" id="sweep" aria-hidden="true"></div>
 <div class="band" id="band" aria-hidden="true"></div>
 <canvas id="lamp" aria-hidden="true" hidden></canvas>
 <canvas id="gl" aria-hidden="true"></canvas>
@@ -39,7 +41,6 @@
   <div class="cells" id="cells" hidden></div>
   <section class="regs" id="regs" aria-label="Registrations" hidden>
     <button class="reg-exit" id="reg-exit" type="button"><svg aria-hidden="true"><use href="#i-back"/></svg><span id="reg-exit-text"></span></button>
-    <i class="reg-fly" id="reg-fly" aria-hidden="true" hidden></i>
     <div class="reg-side"><label class="find"><svg aria-hidden="true"><use href="#i-search"/></svg><input id="reg-in" type="text" placeholder="Find a registration" aria-label="Find a registration" spellcheck="false" autocomplete="off"></label>
     <div class="reg-list" id="reg-scroll"><div id="reg-boxes" aria-hidden="true"></div><div class="reg-cells" id="reg-list"></div></div></div>
   </section>
@@ -70,9 +71,9 @@
   <div class="sr" id="live" role="status" aria-live="polite"></div>
 </main>
 
-<canvas class="paint" id="paint" aria-hidden="true" hidden></canvas>
 <div class="now" id="now" aria-hidden="true" hidden></div>
 <div class="big odo" id="pct-odo" aria-hidden="true" hidden></div>
+<canvas class="paint" id="brush" aria-hidden="true" hidden></canvas>
 
 <section class="tour" id="tour" hidden aria-label="What's new in the MAX 9">
   <div class="t-stage" id="tour-art" aria-hidden="true"></div>
