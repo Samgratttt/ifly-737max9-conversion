@@ -1,5 +1,26 @@
 [
   {
+    "version": "1.5.0",
+    "title": "Two new airlines",
+    "text": "Lion Air with four jets and Air Tanzania with two.",
+    "items": [
+      "PK-LRF",
+      "5H-TCP"
+    ]
+  },
+  {
+    "version": "1.5.0",
+    "title": "Smoother taxiing",
+    "text": "Full pedal turns the nose wheel less as you speed up, so the jet is easier to keep straight. From outside, the wheel now shows the angle it really steers.",
+    "items": []
+  },
+  {
+    "version": "1.5.0",
+    "title": "New paint, one sweep",
+    "text": "Pick another paint and it sweeps over the jet from nose to tail. If an animation gets stuck, the list of registrations now shows anyway.",
+    "items": []
+  },
+  {
     "version": "1.4.0",
     "title": "Special liveries",
     "text": "Seven special paints on 20 jets. Open an airline, pick a paint, then a registration.",

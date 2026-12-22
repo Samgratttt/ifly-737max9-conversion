@@ -15,7 +15,7 @@ Turns your iFly 737 MAX 8 into a 737 MAX 9 in Microsoft Flight Simulator 2024.
 - **GSX built in:** Use GSX on the tablet loads the plane, the beacon calls the pushback, and everyone gets off after you park. The MAX 9 Options app turns each part on or off
 - **Calmer nose-wheel steering** with rudder pedals or a joystick while taxiing
 - **Restart a flight without trouble:** the cockpit comes back by itself, and the iFly programs close together with the simulator
-- **338 registrations** from eight airlines, redone for the longer body, with seven special liveries. Pick any you like, and sister aircraft share their textures to save space: United, Alaska, Icelandair, Corendon, Turkish, Aeromexico, Copa and flydubai
+- **344 registrations** from ten airlines, redone for the longer body, with seven special liveries. Pick any you like, and sister aircraft share their textures to save space: United, Alaska, Icelandair, Corendon, Turkish, Aeromexico, Copa, flydubai, Lion Air and Air Tanzania
 
 ## Install
 
@@ -24,7 +24,7 @@ Turns your iFly 737 MAX 8 into a 737 MAX 9 in Microsoft Flight Simulator 2024.
 3. Download `737-MAX-9-Installer.exe` from [Releases](../../releases/latest) and open it.
 4. Open an airline, pick your registrations and press **Install**.
 
-It then shows up in the aircraft list as iFly 737-MAX9. The aircraft with one registration from every airline takes about 9 GB on disk, and all 338 take about 32 GB. The download is never more than 1 GB. If Windows says the publisher is unknown, choose **More info**, then **Run anyway**.
+It then shows up in the aircraft list as iFly 737-MAX9. The aircraft with one registration from every airline takes about 9 GB on disk, and all 344 take about 32 GB. The download is never more than 1 GB. If Windows says the publisher is unknown, choose **More info**, then **Run anyway**.
 
 You only download the installer once. When an update is out, a small notification shows after you close the simulator: click it and everything updates. Open it again any time to update the MAX 9, change liveries, repair broken files or remove everything. Your MAX 8 stays as it is.
 
@@ -43,3 +43,5 @@ You only download the installer once. When an update is out, a small notificatio
 - **Aeromexico XA-GQS, Kukulcán:** MinderGTX
 - **Copa liveries, Hazlo a Tiempo and Live for More included:** CloudBrush Liveries
 - **flydubai liveries:** hex_
+- **Lion Air liveries:** Ric Yuan
+- **Air Tanzania liveries:** ARz
