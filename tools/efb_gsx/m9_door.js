@@ -3,7 +3,7 @@
 window.M9DOOR = (function () {
   var KEY = 'max9_doors', NAMES = { 1: 'Plug', 2: 'Exit door', 3: 'Deactivated', 4: 'Off' }, ORDER = [1, 2, 3, 4], plane = '', now = 1, put = null, hold = 0, changed = null;
   function real(title) {
-    return /\bPH-[A-Z]{3}\b/.test(title) ? 2 : /\b(A6|TF|TC)-[A-Z]{3}\b/.test(title) || /\bHP-990[1-8][A-Z]{3}\b/.test(title) ? 3 : 1;
+    return /\b(PH|PK|5H)-[A-Z]{3}\b/.test(title) ? 2 : /\b(A6|TF|TC)-[A-Z]{3}\b/.test(title) || /\bHP-990[1-8][A-Z]{3}\b/.test(title) ? 3 : 1;
   }
   function all() { try { return JSON.parse(localStorage.getItem(KEY)) || {}; } catch (e) { return {}; } }
   /* only what differs from the real aircraft is stored */

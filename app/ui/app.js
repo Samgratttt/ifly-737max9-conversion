@@ -41,7 +41,7 @@ function roll(el, text, dir = 1, same = false) {
     l.forEach((c, i) => stays(i) ? c.style.visibility = 'hidden' : c.animate([{ filter: 'blur(0px)' }, { transform: `translateY(${-105 * dir}%)`, filter: 'blur(14px)' }], { duration: 300, delay: i * 12, easing: 'cubic-bezier(.6,0,.9,.5)', fill: 'both' }));
     setTimeout(() => o.remove(), 320 + l.length * 12);
   });
-  line.querySelectorAll('i').forEach((c, i) => stays(i) || c.animate([{ transform: `translateY(${110 * dir}%) scaleY(1.35)`, filter: 'blur(18px)' }, { filter: 'blur(0px)', offset: .42 }, { transform: 'none', filter: 'blur(0px)' }], { duration: S.soft.duration * 1.1, delay: (old.length ? 130 : 0) + i * 26, easing: S.soft.easing, fill: 'backwards' }));
+  line.querySelectorAll('i').forEach((c, i) => stays(i) || ends(c.animate([{ transform: `translateY(${110 * dir}%) scaleY(1.35)`, filter: 'blur(18px)' }, { filter: 'blur(0px)', offset: .42 }, { transform: 'none', filter: 'blur(0px)' }], { duration: S.soft.duration * 1.1, delay: (old.length ? 130 : 0) + i * 26, easing: S.soft.easing, fill: 'backwards' })).catch(() => {}));
 }
 /* letters under the pointer go light */
 function react(el) {

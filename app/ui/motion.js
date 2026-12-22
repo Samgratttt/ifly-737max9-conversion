@@ -18,7 +18,12 @@ document.documentElement.style.setProperty('--spring', S.bouncy.easing);
 function move(el, frames, s = S.soft, opt = {}) {
   if (calm.matches) return Promise.resolve();
   const a = el.animate(frames, { duration: s.duration, easing: s.easing, fill: 'backwards', ...opt });
-  return a.finished.catch(() => {});
+  return ends(a).catch(() => {});
+}
+/** An animation that never gets its next frame would hold its first one for good: a list nobody can read. Whatever hasn't ended in time is let go. */
+function ends(a) {
+  const t = setTimeout(() => { if (a.playState !== 'finished' && a.playState !== 'idle') a.cancel(); }, a.effect.getComputedTiming().endTime + 400);
+  return a.finished.finally(() => clearTimeout(t));
 }
 /** Swap text through a short blur. */
 async function retext(el, text) {
@@ -46,7 +51,7 @@ function smear(el) {
   blur.gone = () => f.remove(); return blur;
 }
 /** Pull something into focus (or out of it). */
-const focus = (el, from, to, ms, ease = 'cubic-bezier(.2,.7,.1,1)', opt = {}) => calm.matches ? Promise.resolve() : el.animate([{ filter: `blur(${from[0]}px)`, transform: `scale(${from[1]})`, opacity: from[2] ?? 1 }, { filter: `blur(${to[0]}px)`, transform: `scale(${to[1]})`, opacity: to[2] ?? 1 }], { duration: ms, easing: ease, fill: 'backwards', ...opt }).finished.catch(() => {});
+const focus = (el, from, to, ms, ease = 'cubic-bezier(.2,.7,.1,1)', opt = {}) => calm.matches ? Promise.resolve() : ends(el.animate([{ filter: `blur(${from[0]}px)`, transform: `scale(${from[1]})`, opacity: from[2] ?? 1 }, { filter: `blur(${to[0]}px)`, transform: `scale(${to[1]})`, opacity: to[2] ?? 1 }], { duration: ms, easing: ease, fill: 'backwards', ...opt })).catch(() => {});
 
 /* Editing moves: fast in, hard stop. `carry` takes a thing between two spots and smears it by its real speed. */
 const EASE = { out: t => t >= 1 ? 1 : 1 - 2 ** (-10 * t), in: t => t <= 0 ? 0 : 2 ** (10 * (t - 1)) };
