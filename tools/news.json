@@ -1,5 +1,20 @@
 [
   {
+    "version": "1.2.2",
+    "title": "Engine choice",
+    "text": "The tablet now has the MAX 9's own engines: LEAP-1B27, 1B28 and 1B28B1. Each jet starts on the engine it's registered with, and remembers what you pick.",
+    "items": [
+      "1B27",
+      "1B28",
+      "1B28B1"
+    ]
+  },
+  {
+    "version": "1.2.2",
+    "title": "Know your jet",
+    "text": "The installer shows the engine and mid-cabin door of every registration. Filter by either one in All liveries or inside an airline."
+  },
+  {
     "version": "1.2.0",
     "title": "Use GSX",
     "text": "In Payload & Balance, press Load Aircraft, then Use GSX. It refuels, caters and boards, and the weights follow. Beacon on calls the pushback. After you park, everyone gets off by themselves."

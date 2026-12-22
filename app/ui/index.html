@@ -42,6 +42,7 @@
   <section class="regs" id="regs" aria-label="Registrations" hidden>
     <button class="reg-exit" id="reg-exit" type="button"><svg aria-hidden="true"><use href="#i-back"/></svg><span id="reg-exit-text"></span></button>
     <div class="reg-side"><label class="find"><svg aria-hidden="true"><use href="#i-search"/></svg><input id="reg-in" type="text" placeholder="Find a registration" aria-label="Find a registration" spellcheck="false" autocomplete="off"></label>
+    <div class="sieve" id="reg-sieve"></div>
     <div class="reg-list" id="reg-scroll"><div id="reg-boxes" aria-hidden="true"></div><div class="reg-cells" id="reg-list"></div></div></div>
   </section>
 
@@ -49,7 +50,7 @@
     <h1 class="big" id="title" aria-live="polite"></h1>
     <div class="meta" id="meta">
       <button class="pick" id="pick" type="button" role="switch" aria-checked="true"><span class="sw"><i></i></span><span id="pick-label">Included</span></button>
-      <button class="link" id="reg-open" type="button" hidden></button><p id="sub"></p><button class="link" id="reg-all" type="button" hidden></button>
+      <button class="link" id="reg-open" type="button" hidden></button><p id="spec" hidden></p><p id="sub"></p><button class="link" id="reg-all" type="button" hidden></button>
     </div>
     <div class="checks" id="checks" hidden></div>
     <div class="count" id="count" hidden>
@@ -57,6 +58,7 @@
       <div class="count-side"><p id="pick-count"></p>
         <div class="count-tools"><button class="link" id="pick-toggle" type="button">Clear all</button>
           <div class="search" id="search"><button class="icon swap" id="search-open" type="button" aria-label="Search liveries" aria-expanded="false"><svg class="a"><use href="#i-search"/></svg><svg class="b"><use href="#i-x"/></svg></button><input id="search-in" type="text" placeholder="Airline or registration" aria-label="Search liveries" tabindex="-1" spellcheck="false" autocomplete="off"></div></div></div>
+      <div class="sieve" id="all-sieve"></div>
     </div>
   </section>
 
@@ -92,6 +94,7 @@
 <svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs id="smears"></defs></svg>
 <script src="motion.js"></script>
 <script src="regs.js"></script>
+<script src="spec.js"></script>
 <script src="backend.js"></script>
 <script src="gallery.js"></script>
 <script src="plane.js"></script>

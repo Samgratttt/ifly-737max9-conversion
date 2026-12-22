@@ -1,6 +1,6 @@
 [package]
 name = "max9-installer"
-version = "1.2.1"
+version = "1.2.2"
 edition = "2021"
 description = "737 MAX 9 conversion installer"
 

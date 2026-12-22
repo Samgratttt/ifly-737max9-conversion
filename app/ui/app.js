@@ -148,7 +148,7 @@ function tell(i, d = 1) {
   const it = Gallery.items[i]; if (!it) return;
   if ($('pick').hidden && mode === 'row') parts('row');
   roll($('title'), shortName(it), d); retext($('sub'), it.kind === 'lights' ? `By ${it.credit}` : which(it) + fact(it)); pickState(false);
-  $('reg-open').hidden = !it.ids || mode !== 'row'; $('reg-all').hidden = mode !== 'regs'; if (it.ids) $('reg-open').textContent = `Choose from ${it.ids.length}`;
+  $('reg-open').hidden = !it.ids || mode !== 'row'; $('reg-all').hidden = $('spec').hidden = mode !== 'regs'; if (it.ids) $('reg-open').textContent = `Choose from ${it.ids.length}`;
   if (mode === 'open') retext($('brand'), it.title);
 }
 /* what each livery costs in space, or that it's already there */
@@ -179,9 +179,9 @@ $('pick').onclick = () => { const it = Gallery.items[Gallery.index]; if (!it || 
 
 /* ---------- views ---------- */
 const UI = { row: ['title', 'meta'], open: ['title', 'meta'], regs: ['title', 'meta'], grid: ['count'], ring: ['title', 'meta'], run: ['pct-odo', 'now', 'meta'], bad: ['title', 'checks'] };
-function parts(name) { for (const id of ['title', 'meta', 'count', 'pct-odo', 'now', 'checks']) $(id).hidden = !UI[name].includes(id); $('pick').hidden = name !== 'row' && name !== 'regs'; $('reg-open').hidden = name !== 'row' || !Gallery.items[Gallery.index]?.ids; $('reg-all').hidden = name !== 'regs'; }
+function parts(name) { for (const id of ['title', 'meta', 'count', 'pct-odo', 'now', 'checks']) $(id).hidden = !UI[name].includes(id); $('pick').hidden = name !== 'row' && name !== 'regs'; $('spec').hidden = name !== 'regs'; $('reg-open').hidden = name !== 'row' || !Gallery.items[Gallery.index]?.ids; $('reg-all').hidden = name !== 'regs'; }
 function enter(m, opt = {}) {
-  const from = mode; mode = m; if (m === 'regs' && from !== 'regs') regFrom = from === 'grid' ? 'grid' : 'row';
+  const from = mode; mode = m; if (m !== 'grid' && m !== 'regs') filter.engine = filter.door = ''; if (m === 'regs' && from !== 'regs') regFrom = from === 'grid' ? 'grid' : 'row';
   for (const c of ['row', 'grid', 'ring', 'open', 'regs']) body.toggle(c, c === m);
   const shut = m === 'grid' || m === 'open', at = Gallery.items[Gallery.index]; retext($('brand'), m === 'open' ? at.title : '737 MAX 9');
   $('view').classList.toggle('on', shut); $('view').setAttribute('aria-pressed', shut); retext($('view-label'), shut ? 'Close' : 'All liveries');
@@ -195,11 +195,24 @@ function enter(m, opt = {}) {
   parts(blocked ? 'bad' : m);
   if (m === 'row' && !blocked) { $('title').dataset.text = ''; $('title').replaceChildren(); tell(Gallery.index, 1); }
   if (m === 'regs') { if (from === 'grid') $('sub').textContent = ''; openRegs(at); }
-  if (m === 'grid') { cells(true, back ? EXIT : 0); count(); move($('count'), [{ opacity: 0, transform: 'translateY(40px)' }, { opacity: 1, transform: 'none' }], S.soft, { delay: 120 }); }
+  if (m === 'grid') { sieve($('all-sieve'), ALLREGS); cells(true, back ? EXIT : 0); count(); move($('count'), [{ opacity: 0, transform: 'translateY(40px)' }, { opacity: 1, transform: 'none' }], S.soft, { delay: 120 }); }
 }
 $('view').onclick = () => { if (!working && data?.items.length) enter(mode === 'grid' || mode === 'open' ? 'row' : 'grid'); };
+/* the filter: by engine and by mid exit, the same one in All liveries and in an airline */
+const filter = { engine: '', door: '' }, filtering = () => !!(filter.engine || filter.door);
+function sieve(box, regs) {                                   // only what these registrations differ in; what is on can always be let go
+  const row = (kind, name, all, of) => { const l = Object.keys(all).filter(k => filter[kind] === k || regs.some(r => of(r) === k)); return l.length > 1 || filter[kind] ? `<div role="group" aria-label="${name}"><span>${name}</span>${l.map(k => `<button type="button" data-kind="${kind}" data-k="${k}" aria-pressed="${filter[kind] === k}">${all[k].replace('LEAP-', '')}</button>`).join('')}</div>` : ''; };
+  box.innerHTML = row('engine', 'Engine', Spec.ENGINES, Spec.engine) + row('door', 'Door', Spec.DOORS, Spec.door); box.hidden = !box.innerHTML;
+}
+for (const id of ['reg-sieve', 'all-sieve']) $(id).onclick = e => {
+  const b = e.target.closest('button'); if (!b || working) return; const { kind, k } = b.dataset; filter[kind] = filter[kind] === k ? '' : k;
+  sieve($(id), id === 'reg-sieve' ? regAt().regs : ALLREGS); $(id).querySelector(`[data-k="${k}"]`)?.focus({ preventScroll: true });
+  if (id === 'reg-sieve') { sift(true); regFacts(); } else { find(); count(); }
+};
+const ALLREGS = FLEETS.flatMap(f => f.regs), fitting = (it, q = query.trim().toLowerCase()) => (it.regs || []).filter(r => Spec.fits(r, filter) && (!q || (it.title + ' ' + r).toLowerCase().includes(q)));
 const matches = () => { const q = query.trim().toLowerCase(); 
   return Gallery.items.filter(i => {
+    if (filtering()) { const l = fitting(i); if (l.length && !l.includes(i.live.reg)) i.live.show(l[0]); return l.length > 0; }
     if (!q || (i.title + ' ' + i.credit).toLowerCase().includes(q)) return true;
     const r = i.regs?.find(r => r.toLowerCase().includes(q)); if (r) i.live.show(r); return !!r;       // the picture shows the one that was found
   }).map(i => i.id); };
@@ -212,7 +225,7 @@ function cells(enterNow, late = 0) {
   const box = $('cells'), ids = Gallery.show, pos = Gallery.cells; box.hidden = false; for (const c of box.children) c.getAnimations().forEach(a => a.cancel());
   const had = new Map([...box.querySelectorAll('.cell')].map(c => [c.dataset.id, c]));
   box.querySelector('.empty')?.remove();
-  if (!ids.length) box.insertAdjacentHTML('beforeend', `<p class="empty">Nothing matches “${esc(query.trim())}”.</p>`);
+  if (!ids.length) box.insertAdjacentHTML('beforeend', `<p class="empty">${query.trim() ? `Nothing matches “${esc(query.trim())}”.` : 'No jet has both.'}</p>`);
   for (const [id, c] of had) if (!ids.includes(id)) { had.delete(id); c.remove(); }
   ids.forEach((id, k) => {
     const it = Gallery.items.find(i => i.id === id), p = pos[k]; let c = had.get(id); const isNew = !c;
@@ -230,7 +243,7 @@ function cells(enterNow, late = 0) {
 }
 function cellState(c, it) {
   const on = picked(it).length > 0, b = c.querySelector('.flip'); b.setAttribute('aria-checked', on); b.setAttribute('aria-label', `Include ${it.title}`); c.querySelector('.cap').setAttribute('aria-label', it.ids ? `Choose ${it.title} registrations` : it.title);
-  c.querySelector('small').textContent = !it.ids ? 'All aircraft' : on ? `${picked(it).length} of ${it.ids.length}` : `${it.ids.length} registration${it.ids.length > 1 ? 's' : ''}`; return on;
+  c.querySelector('small').textContent = !it.ids ? 'All aircraft' : filtering() ? `${fitting(it).length} match${fitting(it).length > 1 ? 'es' : ''}` : on ? `${picked(it).length} of ${it.ids.length}` : `${it.ids.length} registration${it.ids.length > 1 ? 's' : ''}`; return on;
 }
 $('cells').onclick = e => {
   const c = e.target.closest('.cell'), it = c && Gallery.items.find(i => i.id === c.dataset.id); if (!it) return;
@@ -251,18 +264,20 @@ $('pick-toggle').onclick = () => {
 /* ---------- one airline's registrations: point at one and the aircraft wears it, press it and it comes along ---------- */
 let regWait = 0, regFrom = 'row', regRun = 0; const regCells = () => [...$('reg-list').children];
 const regAt = () => Gallery.items[Gallery.index];
+/* what Pick all is about: with a filter on, only what it lets through */
+const shownIds = () => regAt().ids.filter(i => Spec.fits(regOf(i), filter));
 function regFacts() {
-  const it = regAt(), n = picked(it).length; retext($('sub'), `${n} of ${it.ids.length} picked${n ? fact(it) : ''}`); $('reg-all').textContent = n ? 'Clear' : it.ids.length > 1 ? `Pick all ${it.ids.length}` : 'Pick';
+  const it = regAt(), n = picked(it).length, l = shownIds(), m = l.filter(i => chosen.has(i)).length; retext($('sub'), `${n} of ${it.ids.length} picked${n ? fact(it) : ''}`); $('reg-all').hidden = !l.length; $('reg-all').textContent = m ? filtering() ? `Clear these ${m}` : 'Clear' : l.length > 1 ? `Pick ${filtering() ? 'these' : 'all'} ${l.length}` : 'Pick';
 }
 function wear(r, now) {
   clearTimeout(regWait);
-  regWait = setTimeout(() => { if (mode !== 'regs') return; const it = regAt(); it.live.show(r); roll($('title'), r, 1, true); pickState(false); Boxes.at(regCells().find(b => b.dataset.r === r)); }, now ? 0 : 70);
+  regWait = setTimeout(() => { if (mode !== 'regs') return; const it = regAt(); it.live.show(r); roll($('title'), r, 1, true); $('spec').textContent = Spec.text(r); pickState(false); Boxes.at(regCells().find(b => b.dataset.r === r)); }, now ? 0 : 70);
 }
 function openRegs(it) {
   regRun++; $('regs').hidden = false; $('regs').inert = false; $('regs').getAnimations({ subtree: true }).forEach(a => a.cancel()); exitSpot(); $('reg-exit-text').textContent = `Exit ${it.title}`;
-  const l = $('reg-list'), have = picked(it).map(regOf); if (have.length && !have.includes(it.live.reg)) it.live.show(have[0]);
+  const l = $('reg-list'), ok = r => Spec.fits(r, filter), have = picked(it).map(regOf).filter(ok); if (have.length ? !have.includes(it.live.reg) : !ok(it.live.reg)) it.live.show(have[0] || it.regs.find(ok) || it.live.reg);
   l.innerHTML = it.regs.map(r => `<button type="button" role="checkbox" data-r="${esc(r)}">${esc(r)}</button>`).join(''); $('reg-scroll').scrollTop = 0; l.style.setProperty('--n', it.regs[0].length > 7 ? 2 : 3);
-  $('reg-in').value = Gallery.find && it.regs.some(r => r.toLowerCase().includes(Gallery.find.toLowerCase())) ? Gallery.find : ''; Gallery.find = ''; document.querySelector('.find').hidden = it.regs.length < 12; Boxes.clear(); sift(); marks('open');
+  $('reg-in').value = Gallery.find && it.regs.some(r => r.toLowerCase().includes(Gallery.find.toLowerCase())) ? Gallery.find : ''; Gallery.find = ''; document.querySelector('.find').hidden = it.regs.length < 12; sieve($('reg-sieve'), it.regs); Boxes.clear(); sift(); marks('open');
   $('title').dataset.text = ''; $('title').replaceChildren(); wear(it.live.reg, true); regFacts();
   regCells().find(b => b.dataset.r === it.live.reg)?.scrollIntoView({ block: 'nearest' }); if (!calm.matches) unfold(it); if (keys) (it.regs.length < 12 ? l.firstElementChild : $('reg-in')).focus();
 }
@@ -298,8 +313,8 @@ const exitSpot = () => { const s = Gallery.side; $('regs').style.setProperty('--
 function marks(how = 'pick') { const l = regCells(), on = r => chosen.has('livery-' + r); for (const b of l) b.setAttribute('aria-checked', on(b.dataset.r)); Boxes.sync(l, on, how); }
 function sift(how) {
   const q = $('reg-in').value.trim().toLowerCase(), l = [...$('reg-list').querySelectorAll('button')]; let first = null;
-  for (const b of l) { b.hidden = !!q && !b.dataset.r.toLowerCase().includes(q); if (!b.hidden) first ||= b; }
-  $('reg-scroll').classList.toggle('none', !first); if (!first) Boxes.at(null); if (how) { marks('sift'); wear(q && first ? first.dataset.r : regAt().live.reg); } else if (q && first) wear(first.dataset.r);
+  for (const b of l) { b.hidden = !!q && !b.dataset.r.toLowerCase().includes(q) || !Spec.fits(b.dataset.r, filter); if (!b.hidden) first ||= b; }
+  $('reg-scroll').classList.toggle('none', !first); if (!first) Boxes.at(null); if (how) { marks('sift'); wear((q || filtering()) && first && !l.some(b => !b.hidden && b.dataset.r === regAt().live.reg) ? first.dataset.r : regAt().live.reg); } else if ((q || filtering()) && first && !l.some(b => !b.hidden && b.dataset.r === regAt().live.reg)) wear(first.dataset.r);
 }
 function pickReg(r) { const i = 'livery-' + r, it = regAt(); chosen.has(i) ? chosen.delete(i) : chosen.add(i); it.was = null; marks(); wear(r, true); setTimeout(() => pickState(true)); Gallery.wake(); regFacts(); weigh(it); summary(); }
 $('reg-list').onclick = e => { const b = e.target.closest('button'); if (b && !working) pickReg(b.dataset.r); };
@@ -308,7 +323,7 @@ $('reg-in').oninput = () => sift(true);
 $('reg-exit').onclick = () => enter(regFrom);
 $('reg-in').onkeydown = e => { if (e.key === 'Escape') { e.stopPropagation(); if (!e.target.value) return enter(regFrom); e.target.value = ''; sift(true); } if (e.key === 'Enter') { const b = $('reg-list').querySelector('button:not([hidden])'); if (b) pickReg(b.dataset.r); } };
 $('reg-open').onclick = () => { if (!working) enter('regs'); };
-$('reg-all').onclick = () => { const it = regAt(), on = !picked(it).length; for (const i of it.ids) on ? chosen.add(i) : chosen.delete(i); it.was = null; marks('all'); pickState(true); Gallery.wake(); regFacts(); weigh(it); summary(); };
+$('reg-all').onclick = () => { const it = regAt(), l = shownIds(), on = !l.some(i => chosen.has(i)); for (const i of l) on ? chosen.add(i) : chosen.delete(i); it.was = null; marks('all'); pickState(true); Gallery.wake(); regFacts(); weigh(it); summary(); };
 function search(open, quiet) {
   const s = $('search'); s.classList.toggle('open', open); $('search-open').classList.toggle('on', open);
   $('search-open').setAttribute('aria-expanded', open); $('search-open').setAttribute('aria-label', open ? 'Close search' : 'Search liveries'); $('search-in').tabIndex = open ? 0 : -1;
