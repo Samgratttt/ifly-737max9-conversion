@@ -21,3 +21,17 @@ test('both tablets agree', () => {
   const v = { TITLE: T('N17401') }, a = tablet(v), b = tablet(v); a.tick(); b.tick(); b.d.pick(3); b.tick(); a.tick(); assert.equal(a.d.get(), 3); a.tick(2000); b.tick(2000); assert.equal(b.d.get(), 3);
 });
 test('nonsense is refused, and nothing happens without an aircraft', () => { const v = {}, a = tablet(v); a.tick(); a.d.pick(2); assert.equal(v.MAX9_DOOR, undefined); assert.equal(a.d.get(), 0); v.TITLE = T('N17401'); a.tick(); a.d.pick(9); assert.equal(a.d.get(), 1); });
+
+test('a livery whose art crosses the door gets its own wall beside the plug (5), and still shows as Plug', () => {
+  const { D, vars, set } = art();
+  vars.TITLE = 'iFly 737-MAX9 Alaska Airlines N933AK Seattle Kraken'; D.sync(vars, set);
+  assert.equal(vars.MAX9_DOOR % 10, 5); assert.equal(D.get(), 1); assert.equal(D.own(), 1);
+  const before = vars.MAX9_DOOR; D.sync(vars, set); assert.equal(vars.MAX9_DOOR, before); assert.equal(D.get(), 1);
+  D.pick(2); assert.equal(vars.MAX9_DOOR % 10, 2); D.pick(1); assert.equal(vars.MAX9_DOOR % 10, 5);
+  vars.TITLE = 'iFly 737-MAX9 Alaska Airlines N703AL'; D.sync(vars, set); assert.equal(vars.MAX9_DOOR % 10, 1);
+});
+function art() {
+  const store = {}, w = {}; const vars = {}; const set = (n, v) => { vars[n] = v; };
+  new Function('window', 'localStorage', require('fs').readFileSync(__dirname + '/m9_door.js', 'utf8'))(w, { getItem: k => store[k] || null, setItem: (k, v) => { store[k] = v; } });
+  return { D: w.M9DOOR, vars, set };
+}
