@@ -1,5 +1,23 @@
 [
   {
+    "version": "1.4.0",
+    "title": "Special liveries",
+    "text": "Seven special paints on 20 jets. Open an airline, pick a paint, then a registration.",
+    "items": [
+      "Wavy Gold",
+      "West Coast Wonders",
+      "Kukulcán",
+      "Live for More",
+      "Hazlo a Tiempo",
+      "Tattoo"
+    ]
+  },
+  {
+    "version": "1.4.0",
+    "title": "Cleaner paint",
+    "text": "Alaska's stripes line up along the longer body, and the light bands on the nose of United, Alaska and Icelandair jets are gone."
+  },
+  {
     "version": "1.3.0",
     "title": "Mid-cabin doors",
     "text": "The MAX 9 now has its mid-cabin doors, modelled in 3D inside and out. Each jet starts with the type its airline flies. Change it on the tablet, in MAX 9 Options.",

@@ -683,7 +683,7 @@ const TOUR = [
   ['737-9 inside', 'The FMC and tablet use MAX 9 weights.', photo('cockpit')],
   ['Firmer flare', 'Weights, balance and flap lift are the MAX 9’s own. Watch the tail when you rotate.', photo('PH-CDP')],
   ['8 airlines', 'Their standard liveries, refitted to the longer body.', () => wall()],
-  ['319 jets', 'Pick any registration of an airline, as many as you like. Sisters share their textures, so each one takes little space.', tails],
+  ['338 jets', 'Pick any registration of an airline, as many as you like. Sisters share their textures, so each one takes little space.', tails],
 ];
 // One tail, and the fleet goes past on it.
 function tails() {
