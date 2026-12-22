@@ -3,17 +3,17 @@
 const Bulb = (() => {
   const GLASS = new Path2D('M-.36 .62C-.36 1.02-1 1.06-1 1.78A1 1 0 0 0 1 1.78C1 1.06 .36 1.02 .36 .62Z'), WIRE = new Path2D('M-.17 .62-.36 1.72-.18 1.46 0 1.72 .18 1.46 .36 1.72 .17 .62');
   /** One bulb on its cord. `ink` draws, `gap` is what shows through it. Everything in units of the glass radius. */
-  function one(c, ink, gap, lit) {
+  function one(c, ink, gap, lit, full) {
     c.fillStyle = c.strokeStyle = ink; c.lineJoin = c.lineCap = 'round';
-    c.fillStyle = gap; c.fill(GLASS); c.lineWidth = .11; c.stroke(GLASS);
-    c.lineWidth = lit ? .1 : .055; c.stroke(WIRE);
+    c.fillStyle = full ? ink : gap; c.fill(GLASS); c.lineWidth = .11; c.stroke(GLASS);
+    c.lineWidth = lit ? .1 : .055; if (full) c.strokeStyle = gap; c.stroke(WIRE); c.strokeStyle = ink;
     c.fillStyle = ink; for (const [y, w] of [[-.16, .5], [.02, .78], [.22, .78], [.42, .78]]) { c.beginPath(); c.roundRect(-w / 2, y, w, .14, .07); c.fill(); }
   }
   /** s: { x, r, len, ang, lit, rays 0..1, light 0..1 (how far the light has spread), halo 0..1 } in a w by h picture. */
-  function draw(c, w, h, s, off = '#000', on = '#fff', pool = '#fff') {
-    const paint = (ink, gap, lit) => {
+  function draw(c, w, h, s, off = '#000', on = '#fff', pool = '#fff', alone = false) {
+    const paint = (ink, gap, lit, full) => {
       c.save(); c.translate(s.x, s.y || 0); c.rotate(s.ang); c.strokeStyle = ink; c.lineWidth = s.r * .07; c.beginPath(); c.moveTo(0, -h); c.lineTo(0, s.len - s.r * .12); c.stroke();
-      c.translate(0, s.len); c.scale(s.r, s.r); one(c, ink, gap, lit);
+      c.translate(0, s.len); c.scale(s.r, s.r); one(c, ink, gap, lit, full);
       if (lit && s.rays > .01) {                             // short flat strokes that jump out of the glass
         c.translate(0, 1.78); c.lineWidth = .11; c.strokeStyle = ink; const a = 1.34 + .12 * s.rays, b = a + .42 * s.rays;
         for (let i = 0; i < 7; i++) { const t = (i - 3) * .52; c.beginPath(); c.moveTo(Math.sin(t) * a, Math.cos(t) * a); c.lineTo(Math.sin(t) * b, Math.cos(t) * b); c.stroke(); }
@@ -22,6 +22,7 @@ const Bulb = (() => {
     };
     const gx = s.x - Math.sin(s.ang) * (s.len + s.r * 1.78), gy = (s.y || 0) + Math.cos(s.ang) * (s.len + s.r * 1.78);
     if (off) { c.fillStyle = off; c.fillRect(0, 0, w, h); } else c.clearRect(0, 0, w, h);
+    if (alone) { const lit = s.light > .1; return paint('#fff', '#000', lit, lit); }             // only the glass lights up: the room belongs to the paint
     if (s.light < .999) paint('#fff', '#000', false);
     if (s.light > .001) {
       const far = Math.hypot(Math.max(gx, w - gx), Math.max(gy, h - gy)) + 4;
@@ -68,7 +69,7 @@ const Bulb = (() => {
     return el;
   }
 
-  /** While the lighting is installed: it drops into the room, flickers, and the whole room turns from black to white. */
+  /** While the lighting is installed: it drops into the room, flickers and comes on, while the brush goes on painting behind it. */
   let showing = null, stop = false;
   function show() {
     if (calm.matches || showing) return showing;
@@ -90,7 +91,7 @@ const Bulb = (() => {
         s.len = to.len; s.ang = to.ang; c.globalAlpha = 1;
         if (t < END && !stop) requestAnimationFrame(step); else { cv.hidden = true; showing = null; done(); }
       };
-      const shot = s => draw(c, W, H, s);
+      const shot = s => draw(c, W, H, s, '#000', '', '', true);
       requestAnimationFrame(step);
     });
     return showing;
