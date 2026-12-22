@@ -2,7 +2,7 @@
    which sends the simulator's variables here and sets the few it allows. */
 (function () {
   var TEXT = {
-    '1': 'Calling GSX', '2': 'Refuelling', '3': 'Catering', '4': 'Boarding', '5': 'GSX done', '6': 'Pushback',
+    '1': 'Calling GSX', '2': 'Refuelling', '3': 'Catering', '4': 'Boarding', '5': 'GSX done', '6': 'Pushback', '7': 'Deboarding', '8': 'Everyone is off',
     '-1': 'GSX is not running. Start GSX, then choose Use GSX again.',
     '-2': 'GSX needs the plane parked, with both engines and the beacon off.',
     '-3': 'GSX loading stopped.',
@@ -48,30 +48,42 @@
   }
 
   function show() {
-    var step = vars ? Number(vars.MAX9_GSX_STEP) || 0 : 0, pct = vars ? Number(vars.MAX9_GSX_PCT) || 0 : 0, busy = step >= 1 && step <= 4;
+    var step = vars ? Number(vars.MAX9_GSX_STEP) || 0 : 0, pct = vars ? Number(vars.MAX9_GSX_PCT) || 0 : 0, busy = window.M9GSX.busy(step);
     var b = document.getElementById('load-button'), item = document.querySelector('#load-aircraft-modal-overlay [data-action="gsx"]');
     if (item) { var w = busy ? 'Stop GSX' : 'Use GSX'; if (item.textContent !== w) item.textContent = w; }
     if (b) {
-      var label = busy ? TEXT[step] + (step === 2 || step === 4 ? ' ' + pct + '%' : '') : null;
+      var label = busy ? TEXT[step] + (step === 2 || step === 4 || step === 7 ? ' ' + pct + '%' : '') : null;
       if (label && b.textContent !== label) { b.textContent = label; b.setAttribute('data-m9gsx', '1'); }
       if (!label && b.getAttribute('data-m9gsx')) { b.textContent = 'Load Aircraft'; b.removeAttribute('data-m9gsx'); }
     }
     if (said !== null && step !== said && window.Toast) {
       if (step < 0) (step === -3 ? window.Toast.success : window.Toast.error || window.Toast.success).call(window.Toast, TEXT[step]);
+      if (step === 8) window.Toast.success('Everyone is off. For the next flight, open MAX 9 Options.');
       if (step === 5) window.Toast.success('Loaded. Turn the beacon on when you are ready to push back.');
     }
     said = step;
+    if (window.M9OPT) window.M9OPT.show(busy || step === 5 || step === 6 ? TEXT[step] + (busy && step !== 3 && step !== 1 ? ' ' + pct + '%' : '') : '');
   }
 
   window.addEventListener('message', function (e) {
     if (e.source !== window.parent || !e.data || e.data.m9gsx !== 'vars') return;
     vars = e.data.vars; heard = Date.now();
+    window.M9OPT.sync(vars, set);
     if (captain() && window.iflyDataFetcher && window.getIflyData) {
-      if (!brain) brain = window.M9GSX.create({ plane: plane, send: send, gsx: gsx, set: set, save: save }, saved());
+      if (!brain) brain = window.M9GSX.create({ plane: plane, send: send, gsx: gsx, set: set, save: save, opts: window.M9OPT.get, takeoff: window.M9OPT.takeoff }, saved());
       brain.tick(vars, Date.now());
     }
     show();
   });
+
+  /* for MAX 9 Options */
+  window.M9GSXPAGE = {
+    alive: function () { return Date.now() - heard < 5000; },
+    busy: function () { return !!vars && window.M9GSX.busy(Number(vars.MAX9_GSX_STEP) || 0); },
+    running: function () { return !!(vars && vars.FSDT_GSX_COUATL_STARTED); },
+    start: function () { set('MAX9_GSX_ASK', 1); },
+    plane: plane, set: set
+  };
 
   document.addEventListener('click', function (e) {
     var t = e.target && e.target.nodeType === 1 ? e.target : e.target && e.target.parentElement, item = t && t.closest && t.closest('[data-action="gsx"]');
@@ -81,6 +93,6 @@
     if (o) { o.style.opacity = '0'; setTimeout(function () { o.style.display = 'none'; }, 300); }
     if (Date.now() - heard > 5000) { if (window.Toast) (window.Toast.error || window.Toast.success).call(window.Toast, 'Use GSX works on the tablets in the MAX 9 cockpit.'); return; }
     var step = Number(vars.MAX9_GSX_STEP) || 0;
-    set('MAX9_GSX_ASK', step >= 1 && step <= 4 ? 2 : 1);
+    set('MAX9_GSX_ASK', window.M9GSX.busy(step) ? 2 : 1);
   }, true);
 })();
