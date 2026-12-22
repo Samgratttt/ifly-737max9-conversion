@@ -1,0 +1,420 @@
+[
+ {
+  "kind": "enroute",
+  "flaps": 15,
+  "kg": 50000,
+  "LastError_Landing": 0,
+  "MaxLandingWeight": 74343.0,
+  "QuickTurnaroundLimitWeight": 0.0,
+  "LandingDistance": 1345.0,
+  "VREF": 127.0
+ },
+ {
+  "kind": "enroute",
+  "flaps": 15,
+  "kg": 56000,
+  "LastError_Landing": 0,
+  "MaxLandingWeight": 74343.0,
+  "QuickTurnaroundLimitWeight": 0.0,
+  "LandingDistance": 1465.0,
+  "VREF": 136.0
+ },
+ {
+  "kind": "enroute",
+  "flaps": 15,
+  "kg": 62000,
+  "LastError_Landing": 0,
+  "MaxLandingWeight": 74343.0,
+  "QuickTurnaroundLimitWeight": 0.0,
+  "LandingDistance": 1585.0,
+  "VREF": 142.0
+ },
+ {
+  "kind": "enroute",
+  "flaps": 15,
+  "kg": 68000,
+  "LastError_Landing": 0,
+  "MaxLandingWeight": 74343.0,
+  "QuickTurnaroundLimitWeight": 0.0,
+  "LandingDistance": 1699.0,
+  "VREF": 149.1999969482422
+ },
+ {
+  "kind": "enroute",
+  "flaps": 15,
+  "kg": 74000,
+  "LastError_Landing": 0,
+  "MaxLandingWeight": 74343.0,
+  "QuickTurnaroundLimitWeight": 0.0,
+  "LandingDistance": 1807.0,
+  "VREF": 154.39999389648438
+ },
+ {
+  "kind": "dispatch",
+  "flaps": 15,
+  "rwy": 1300,
+  "LastError_Landing": 0,
+  "MaxLandingWeight": 52450.0,
+  "QuickTurnaroundLimitWeight": 79600.0,
+  "LandingDistance": 1907.800048828125,
+  "VREF": 154.60580444335938
+ },
+ {
+  "kind": "dispatch",
+  "flaps": 15,
+  "rwy": 1500,
+  "LastError_Landing": 0,
+  "MaxLandingWeight": 66100.0,
+  "QuickTurnaroundLimitWeight": 79600.0,
+  "LandingDistance": 1907.800048828125,
+  "VREF": 154.60580444335938
+ },
+ {
+  "kind": "dispatch",
+  "flaps": 15,
+  "rwy": 1700,
+  "LastError_Landing": 0,
+  "MaxLandingWeight": 74343.0,
+  "QuickTurnaroundLimitWeight": 79600.0,
+  "LandingDistance": 1907.800048828125,
+  "VREF": 154.60580444335938
+ },
+ {
+  "kind": "dispatch",
+  "flaps": 15,
+  "rwy": 1900,
+  "LastError_Landing": 0,
+  "MaxLandingWeight": 74343.0,
+  "QuickTurnaroundLimitWeight": 79600.0,
+  "LandingDistance": 1907.800048828125,
+  "VREF": 154.60580444335938
+ },
+ {
+  "kind": "dispatch",
+  "flaps": 15,
+  "rwy": 2200,
+  "LastError_Landing": 0,
+  "MaxLandingWeight": 74343.0,
+  "QuickTurnaroundLimitWeight": 79600.0,
+  "LandingDistance": 1907.800048828125,
+  "VREF": 154.60580444335938
+ },
+ {
+  "kind": "dispatch",
+  "flaps": 15,
+  "rwy": 3000,
+  "LastError_Landing": 0,
+  "MaxLandingWeight": 74343.0,
+  "QuickTurnaroundLimitWeight": 79600.0,
+  "LandingDistance": 1907.800048828125,
+  "VREF": 154.60580444335938
+ },
+ {
+  "kind": "enroute",
+  "flaps": 30,
+  "kg": 50000,
+  "LastError_Landing": 0,
+  "MaxLandingWeight": 74343.0,
+  "QuickTurnaroundLimitWeight": 79600.0,
+  "LandingDistance": 1250.0,
+  "VREF": 124.0
+ },
+ {
+  "kind": "enroute",
+  "flaps": 30,
+  "kg": 56000,
+  "LastError_Landing": 0,
+  "MaxLandingWeight": 74343.0,
+  "QuickTurnaroundLimitWeight": 79600.0,
+  "LandingDistance": 1364.0,
+  "VREF": 132.1999969482422
+ },
+ {
+  "kind": "enroute",
+  "flaps": 30,
+  "kg": 62000,
+  "LastError_Landing": 0,
+  "MaxLandingWeight": 74343.0,
+  "QuickTurnaroundLimitWeight": 79600.0,
+  "LandingDistance": 1478.0,
+  "VREF": 139.0
+ },
+ {
+  "kind": "enroute",
+  "flaps": 30,
+  "kg": 68000,
+  "LastError_Landing": 0,
+  "MaxLandingWeight": 74343.0,
+  "QuickTurnaroundLimitWeight": 79600.0,
+  "LandingDistance": 1586.0001220703125,
+  "VREF": 145.60000610351562
+ },
+ {
+  "kind": "enroute",
+  "flaps": 30,
+  "kg": 74000,
+  "LastError_Landing": 0,
+  "MaxLandingWeight": 74343.0,
+  "QuickTurnaroundLimitWeight": 79600.0,
+  "LandingDistance": 1688.0,
+  "VREF": 151.1999969482422
+ },
+ {
+  "kind": "dispatch",
+  "flaps": 30,
+  "rwy": 1300,
+  "LastError_Landing": 0,
+  "MaxLandingWeight": 52450.0,
+  "QuickTurnaroundLimitWeight": 79600.0,
+  "LandingDistance": 1783.199951171875,
+  "VREF": 151.47439575195312
+ },
+ {
+  "kind": "dispatch",
+  "flaps": 30,
+  "rwy": 1500,
+  "LastError_Landing": 0,
+  "MaxLandingWeight": 66100.0,
+  "QuickTurnaroundLimitWeight": 79600.0,
+  "LandingDistance": 1783.199951171875,
+  "VREF": 151.47439575195312
+ },
+ {
+  "kind": "dispatch",
+  "flaps": 30,
+  "rwy": 1700,
+  "LastError_Landing": 0,
+  "MaxLandingWeight": 74343.0,
+  "QuickTurnaroundLimitWeight": 79600.0,
+  "LandingDistance": 1783.199951171875,
+  "VREF": 151.47439575195312
+ },
+ {
+  "kind": "dispatch",
+  "flaps": 30,
+  "rwy": 1900,
+  "LastError_Landing": 0,
+  "MaxLandingWeight": 74343.0,
+  "QuickTurnaroundLimitWeight": 79600.0,
+  "LandingDistance": 1783.199951171875,
+  "VREF": 151.47439575195312
+ },
+ {
+  "kind": "dispatch",
+  "flaps": 30,
+  "rwy": 2200,
+  "LastError_Landing": 0,
+  "MaxLandingWeight": 74343.0,
+  "QuickTurnaroundLimitWeight": 79600.0,
+  "LandingDistance": 1783.199951171875,
+  "VREF": 151.47439575195312
+ },
+ {
+  "kind": "dispatch",
+  "flaps": 30,
+  "rwy": 3000,
+  "LastError_Landing": 0,
+  "MaxLandingWeight": 74343.0,
+  "QuickTurnaroundLimitWeight": 79600.0,
+  "LandingDistance": 1783.199951171875,
+  "VREF": 151.47439575195312
+ },
+ {
+  "kind": "enroute",
+  "flaps": 40,
+  "kg": 50000,
+  "LastError_Landing": 0,
+  "MaxLandingWeight": 74343.0,
+  "QuickTurnaroundLimitWeight": 79600.0,
+  "LandingDistance": 1170.0,
+  "VREF": 121.0
+ },
+ {
+  "kind": "enroute",
+  "flaps": 40,
+  "kg": 56000,
+  "LastError_Landing": 0,
+  "MaxLandingWeight": 74343.0,
+  "QuickTurnaroundLimitWeight": 79600.0,
+  "LandingDistance": 1272.0,
+  "VREF": 128.39999389648438
+ },
+ {
+  "kind": "enroute",
+  "flaps": 40,
+  "kg": 62000,
+  "LastError_Landing": 0,
+  "MaxLandingWeight": 74343.0,
+  "QuickTurnaroundLimitWeight": 79600.0,
+  "LandingDistance": 1374.0,
+  "VREF": 136.0
+ },
+ {
+  "kind": "enroute",
+  "flaps": 40,
+  "kg": 68000,
+  "LastError_Landing": 0,
+  "MaxLandingWeight": 74343.0,
+  "QuickTurnaroundLimitWeight": 79600.0,
+  "LandingDistance": 1482.0,
+  "VREF": 142.0
+ },
+ {
+  "kind": "enroute",
+  "flaps": 40,
+  "kg": 74000,
+  "LastError_Landing": 0,
+  "MaxLandingWeight": 74343.0,
+  "QuickTurnaroundLimitWeight": 79600.0,
+  "LandingDistance": 1596.0,
+  "VREF": 148.0
+ },
+ {
+  "kind": "dispatch",
+  "flaps": 40,
+  "rwy": 1300,
+  "LastError_Landing": 0,
+  "MaxLandingWeight": 52450.0,
+  "QuickTurnaroundLimitWeight": 79600.0,
+  "LandingDistance": 1702.4000244140625,
+  "VREF": 148.34300231933594
+ },
+ {
+  "kind": "dispatch",
+  "flaps": 40,
+  "rwy": 1500,
+  "LastError_Landing": 0,
+  "MaxLandingWeight": 66100.0,
+  "QuickTurnaroundLimitWeight": 79600.0,
+  "LandingDistance": 1702.4000244140625,
+  "VREF": 148.34300231933594
+ },
+ {
+  "kind": "dispatch",
+  "flaps": 40,
+  "rwy": 1700,
+  "LastError_Landing": 0,
+  "MaxLandingWeight": 74343.0,
+  "QuickTurnaroundLimitWeight": 79600.0,
+  "LandingDistance": 1702.4000244140625,
+  "VREF": 148.34300231933594
+ },
+ {
+  "kind": "dispatch",
+  "flaps": 40,
+  "rwy": 1900,
+  "LastError_Landing": 0,
+  "MaxLandingWeight": 74343.0,
+  "QuickTurnaroundLimitWeight": 79600.0,
+  "LandingDistance": 1702.4000244140625,
+  "VREF": 148.34300231933594
+ },
+ {
+  "kind": "dispatch",
+  "flaps": 40,
+  "rwy": 2200,
+  "LastError_Landing": 0,
+  "MaxLandingWeight": 74343.0,
+  "QuickTurnaroundLimitWeight": 79600.0,
+  "LandingDistance": 1702.4000244140625,
+  "VREF": 148.34300231933594
+ },
+ {
+  "kind": "dispatch",
+  "flaps": 40,
+  "rwy": 3000,
+  "LastError_Landing": 0,
+  "MaxLandingWeight": 74343.0,
+  "QuickTurnaroundLimitWeight": 79600.0,
+  "LandingDistance": 1702.4000244140625,
+  "VREF": 148.34300231933594
+ },
+ {
+  "kind": "enroute",
+  "flaps": 30,
+  "kg": 64000,
+  "brakes": 1,
+  "LastError_Landing": 0,
+  "MaxLandingWeight": 74343.0,
+  "QuickTurnaroundLimitWeight": 79600.0,
+  "LandingDistance": 2533.0,
+  "VREF": 141.0
+ },
+ {
+  "kind": "enroute",
+  "flaps": 30,
+  "kg": 64000,
+  "brakes": 2,
+  "LastError_Landing": 0,
+  "MaxLandingWeight": 74343.0,
+  "QuickTurnaroundLimitWeight": 79600.0,
+  "LandingDistance": 2022.0,
+  "VREF": 141.0
+ },
+ {
+  "kind": "enroute",
+  "flaps": 30,
+  "kg": 64000,
+  "brakes": 3,
+  "LastError_Landing": 0,
+  "MaxLandingWeight": 74343.0,
+  "QuickTurnaroundLimitWeight": 79600.0,
+  "LandingDistance": 1722.0,
+  "VREF": 141.0
+ },
+ {
+  "kind": "enroute",
+  "flaps": 30,
+  "kg": 64000,
+  "cond": 1,
+  "LastError_Landing": 0,
+  "MaxLandingWeight": 74343.0,
+  "QuickTurnaroundLimitWeight": 79600.0,
+  "LandingDistance": 1691.0,
+  "VREF": 141.0
+ },
+ {
+  "kind": "dispatch",
+  "flaps": 30,
+  "rwy": 2000,
+  "cond": 1,
+  "LastError_Landing": 0,
+  "MaxLandingWeight": 74343.0,
+  "QuickTurnaroundLimitWeight": 79600.0,
+  "LandingDistance": 2065.39990234375,
+  "VREF": 151.47439575195312
+ },
+ {
+  "kind": "enroute",
+  "flaps": 30,
+  "kg": 64000,
+  "cond": 14,
+  "LastError_Landing": 0,
+  "MaxLandingWeight": 74343.0,
+  "QuickTurnaroundLimitWeight": 79600.0,
+  "LandingDistance": 2893.0,
+  "VREF": 141.0
+ },
+ {
+  "kind": "dispatch",
+  "flaps": 30,
+  "rwy": 2000,
+  "cond": 14,
+  "LastError_Landing": 0,
+  "MaxLandingWeight": 74343.0,
+  "QuickTurnaroundLimitWeight": 79600.0,
+  "LandingDistance": 1783.199951171875,
+  "VREF": 151.47439575195312
+ },
+ {
+  "kind": "enroute",
+  "flaps": 30,
+  "kg": 64000,
+  "rev": 3,
+  "LastError_Landing": 0,
+  "MaxLandingWeight": 74343.0,
+  "QuickTurnaroundLimitWeight": 79600.0,
+  "LandingDistance": 1526.0,
+  "VREF": 141.0
+ }
+]

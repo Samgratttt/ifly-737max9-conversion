@@ -50,7 +50,7 @@ def run(wait_s=4 * 3600):
     t0 = time.time(); rows = []
     def add(kind, fn, **kw):
         rows.append({"kind": kind, **kw, **fn(**kw)}); print(json.dumps(rows[-1]), flush=True)
-        (HERE / "measure_result.json").write_text(json.dumps(rows, indent=1), encoding="utf-8")
+        (HERE / "ifly_answers.json").write_text(json.dumps(rows, indent=1), encoding="utf-8")
     for f in (15, 30, 40):
         for kg in (50000, 56000, 62000, 68000, 74000): add("enroute", enroute, flaps=f, kg=kg)
         for m in (1300, 1500, 1700, 1900, 2200, 3000): add("dispatch", dispatch, flaps=f, rwy=m)
