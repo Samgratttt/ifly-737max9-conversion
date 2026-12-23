@@ -30,7 +30,7 @@
   <button class="note" id="note" type="button" hidden><span class="note-ink"></span><span class="note-text" id="note-text"><b id="note-a"></b><span id="note-b"></span></span></button>
   <div class="ruler" id="ruler" role="group" aria-label="Go to a livery"></div>
   <nav class="tools">
-    <button class="tool" id="tour-open" type="button">What's new</button>
+    <button class="tool" id="tour-open" type="button" aria-expanded="false"><span id="tour-label">What's new</span></button>
     <button class="tool view" id="view" type="button" aria-pressed="false"><span id="view-label">All liveries</span><span class="swap"><svg class="a"><use href="#i-grid"/></svg><svg class="b"><use href="#i-x"/></svg></span></button>
     <button class="icon" id="win-min" type="button" aria-label="Minimise"><svg><use href="#i-min"/></svg></button>
     <button class="icon" id="win-close" type="button" aria-label="Close"><svg><use href="#i-x"/></svg></button>
@@ -82,6 +82,11 @@
 <div class="now" id="now" aria-hidden="true" hidden></div>
 <div class="big odo" id="pct-odo" aria-hidden="true" hidden></div>
 <div class="strip" id="strip" aria-hidden="true" hidden><div class="strip-clip" id="strip-clip"><canvas id="coat"></canvas></div><canvas id="brush"></canvas></div>
+
+<section class="news" id="news" hidden aria-labelledby="news-title">
+  <h1 id="news-title" tabindex="-1"></h1>
+  <div class="news-cols" id="news-cols"></div>
+</section>
 
 <section class="tour" id="tour" hidden aria-label="What's new in the MAX 9">
   <div class="t-stage" id="tour-art" aria-hidden="true"></div>

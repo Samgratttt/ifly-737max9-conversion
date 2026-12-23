@@ -3,7 +3,8 @@
   "version": "1.9.9",
   "title": "MAX 8 Renewed",
   "text": "iFly's MAX 8 gets GSX, turnaround and its own tablet app, calmer taxi steering, a calmer rudder and moving engines. Your MAX 8's own files stay as they are.",
-  "items": []
+  "items": [],
+  "show": "MAX 8"
  },
  {
   "version": "1.9.9",
@@ -29,25 +30,29 @@
   "version": "1.9.9",
   "title": "More jets",
   "text": "Seven more for United and four for Alaska. Every Alaska jet now has its own number on the nose.",
-  "items": []
+  "items": [],
+  "show": "Regs"
  },
  {
   "version": "1.9.9",
   "title": "Smoother taxiing",
   "text": "Full pedal turns the nose wheel less as you speed up, so the jet is easier to keep straight. From outside, the wheel now shows the angle it really steers.",
-  "items": []
+  "items": [],
+  "show": "Taxi"
  },
  {
   "version": "1.9.9",
   "title": "Fix MAX 8 liveries",
   "text": "Some livery packs show up as an extra aircraft in the menu. The MAX 8 page can put them back under the MAX 8.",
-  "items": []
+  "items": [],
+  "show": "Fix"
  },
  {
   "version": "1.9.9",
   "title": "A new start",
   "text": "Pick your aircraft first. The MAX 7 and MAX 10 are coming later.",
-  "items": []
+  "items": [],
+  "show": "Logo"
  },
  {
   "version": "1.4.0",

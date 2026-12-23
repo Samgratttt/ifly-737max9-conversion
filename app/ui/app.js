@@ -566,7 +566,7 @@ async function profile() {
   const a = await ask({ title: 'Got the SimBrief profile?', body: 'It gives your flight plans the MAX 9’s weights. No opens it in your browser, where you can add it to your SimBrief account.', yes: 'Yes, I have it', no: 'No, get it', esc: null });
   if (a === null) return; keep.set('simbrief', '1'); if (!a) api.openSimbrief();
 }
-function showNews() { const n = news(); if (n.length && !working && !waiting && $('tour').hidden && !$('ask').open) { keep.set('seen-launch', data.version); openTour(false, n); } }
+function showNews() { const n = news(); if (n.length && !working && !waiting && $('tour').hidden && !$('ask').open) { keep.set('seen-launch', data.version); present(n); } }
 /* the simulator is open: be quiet, and begin when it has really gone */
 async function waitForSim(then = install) {
   waiting = true; summary();
@@ -736,8 +736,16 @@ const TOUR = [
   ['New lights', 'Wing and landing lights are placed for the longer body, and the engine fin casts a shadow.', () => { const d = pair('shadow', 'shadow')(); d.firstChild.replaceWith(Bulb.page()); return d; }],
   ['737-9 inside', 'The FMC and tablet use MAX 9 weights.', photo('cockpit')],
   ['Firmer flare', 'Weights, balance and flap lift are the MAX 9’s own. Watch the tail when you rotate.', photo('PH-CDP')],
-  ['10 airlines', 'Their standard liveries, refitted to the longer body.', () => wall()],
-  ['344 jets', 'Pick any registration of an airline, as many as you like. Sisters share their textures, so each one takes little space.', tails],
+  [`${FLEETS.length} airlines`, `Their standard liveries and ${Object.values(PAINTS).reduce((n, p) => n + p.length - 1, 0)} special ones, refitted to the longer body.`, () => wall()],
+  [`${FLEETS.reduce((n, f) => n + f.regs.length, 0)} jets`, 'Pick any registration of an airline, as many as you like. Sisters share their textures, so each one takes little space.', tails],
+];
+// What the tour leaves out, for the page that lists everything.
+const MORE = [
+  ['Mid-cabin doors', 'A plug, an exit door or a deactivated door, inside and out. Each jet starts with its own type.', () => plate('Door')()],
+  ['GSX', 'It loads the plane, pushes you back when the beacon comes on, and lets everyone off after you park.', () => plate('GSX')()],
+  ['Takeoff and landing', 'The tablet works them out for MAX 9 weights and Boeing’s MAX 9 charts.', () => plate('V1')()],
+  ['Three engines', 'LEAP-1B27, 1B28 or 1B28B1. Pick one in the installer or on the tablet.', () => plate('LEAP')()],
+  ['Calm steering', 'The nose wheel and rudder pedals are gentler as you speed up.', () => plate('Taxi')()],
 ];
 // One tail, and the fleet goes past on it.
 function tails() {
@@ -752,12 +760,16 @@ const logo = () => {
   const d = document.createElement('div'), s = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); d.style.cssText = 'position:absolute;inset:0;background:#000;overflow:hidden'; s.setAttribute('viewBox', '0 0 100 100'); s.style.cssText = 'position:absolute;left:0;top:19%;width:100%;height:62%;fill:#fff;overflow:visible'; drawMark(s); d.append(s);
   [...s.children].forEach((h, i) => move(h, [{ transform: i ? 'translate(-190px,84.6px)' : 'translate(190px,-84.6px)' }, { transform: 'none' }], S.snappy, { delay: 620, fill: 'backwards' })); return d;
 };
+const jet8 = () => { const d = document.createElement('div'); d.className = 'jet8'; d.innerHTML = `<svg viewBox="-25.4 -.2 46.8 13">${Family.draw(8)}</svg>`; move(d.firstChild, [{ transform: 'translateX(-90%)' }, { transform: 'none' }], S.soft, { delay: 200, fill: 'backwards' }); return d; };
 const plate = text => () => { const d = document.createElement('div'), b = document.createElement('b'); d.className = 'plate'; b.innerHTML = [...text].map(c => `<i>${esc(c)}</i>`).join(''); d.append(b); [...b.children].forEach((c, i) => move(c, [{ transform: `translateY(${i % 2 ? -140 : 140}%) rotate(${i % 2 ? -20 : 20}deg)` }, { transform: 'none' }], S.bouncy, { delay: 240 + i * 70 })); return d; };
 // 'seen-launch': numbers restarted at 1.0.0, so what a tester saw up to 1.1.7 ('seen') would hide news until 1.1.8.
 const seen = () => keep.get('seen-launch') || (keep.get('toured') ? '1.0.0' : '');
 function news() {
   const had = seen();
-  return (data.news || []).filter(n => had && later(n.version, had) && !later(n.version, data.version)).map(n => { const pics = n.items; return [n.title, n.text, !pics.length ? n.show === 'compare' ? compare : n.show === 'Bulb' ? Bulb.page : n.show === 'Logo' ? logo : n.show === 'Regs' ? tails : n.show === 'Fleet' ? () => wall() : plate(n.show || n.version) : pics.length === 1 ? photo(pics[0]) : wallOf(pics, pics.length < 5 ? 2 : pics.length < 10 ? 3 : 4)]; });
+  return pagesOf((data.news || []).filter(n => had && later(n.version, had) && !later(n.version, data.version)));
+}
+function pagesOf(list) {
+  return list.map(n => { const pics = n.items; return [n.title, n.text, !pics.length ? n.show === 'compare' ? compare : n.show === 'Bulb' ? Bulb.page : n.show === 'MAX 8' ? jet8 : n.show === 'Logo' ? logo : n.show === 'Regs' ? tails : n.show === 'Fleet' ? () => wall() : plate(n.show || n.version) : pics.length === 1 ? photo(pics[0]) : wallOf(pics, pics.length < 5 ? 2 : pics.length < 10 ? 3 : 4)]; });
 }
 let pages = TOUR, step = -1, playing = true, timer = null, tourDone = null;
 function frameTour() { const b = Gallery.box, a = $('tour-art'); if (b && a.classList.contains('wide')) { const w = Math.min(b.vw, (b.vh - 60) * 16 / 9), h = w * 9 / 16; return Object.assign(a.style, { left: (b.vw - w) / 2 + 'px', top: 60 + (b.vh - 60 - h) / 2 + 'px', width: w + 'px', height: h + 'px' }); } if (b) Object.assign($('tour-art').style, { left: b.x + 'px', top: b.y + 'px', width: b.W + 'px', height: b.H + 'px' }); }
@@ -775,11 +787,18 @@ function slide(n) {
   timer = document.querySelector('.ringbar circle').animate([{ strokeDashoffset: 100 }, { strokeDashoffset: 0 }], { duration: pages[n][3] || 7500, fill: 'forwards' }); timer.onfinish = () => { if (step < pages.length - 1) slide(step + 1); }; if (!playing) timer.pause();
 }
 function play(on) { playing = on; $('tour-play').classList.toggle('on', !on); $('tour-play').setAttribute('aria-label', on ? 'Pause' : 'Play'); if (timer && timer.playState !== 'finished') on ? timer.play() : timer.pause(); }
-function openTour(hold, show = TOUR) {
+/* The pages play over any room: the MAX 9's stage carries them, and the room comes back underneath as they leave. */
+let leaving = null;
+function present(list, at = 0, then) {
+  const from = room; if (from !== '9') toRoom('9');
+  leaving = () => { if (from === 'home') { family(); $('home').hidden = false; } else if (from === '8') { toRoom('8'); summary(); } then?.(); };
+  return openTour(false, list, at);
+}
+function openTour(hold, show = TOUR, at = 0) {
   pages = show; $('tour-art').classList.remove('move', 'wide');
   $('tour').hidden = false; $('main').inert = true; $('low').style.visibility = document.querySelector('.act').style.visibility = 'hidden'; $('cells').hidden = true; body.add('touring'); body.remove('row', 'grid', 'ring', 'open', 'regs'); $('regs').hidden = true; for (const g of Gallery.items) if (g.ids) g.live.look(false);
   Gallery.set('stack'); frameTour(); step = -1; $('tour-title').replaceChildren(); $('tour-title').dataset.text = ''; $('tour-art').replaceChildren(); play(!calm.matches);
-  if (hold !== true) { slide(0); move($('tour-art').firstElementChild, [{ transform: 'translateY(70%) translateZ(-500px) rotateX(-50deg)', opacity: 0 }, { transform: 'none', opacity: 1 }], S.soft); (keys ? $('tour-next') : $('tour-title')).focus(); }
+  if (hold !== true) { slide(at); move($('tour-art').firstElementChild, [{ transform: 'translateY(70%) translateZ(-500px) rotateX(-50deg)', opacity: 0 }, { transform: 'none', opacity: 1 }], S.soft); (keys ? $('tour-next') : $('tour-title')).focus(); }
   return new Promise(r => { tourDone = r; });
 }
 // how often the installer was downloaded from GitHub; without an answer nothing is shown
@@ -796,12 +815,36 @@ async function endTour() {
   const el = $('tour-art').lastElementChild; body.remove('touring');
   $('low').style.visibility = document.querySelector('.act').style.visibility = '';
   if (Gallery.items.length && !working) { blocked ? problem() : enter('row'); }
+  const back = leaving; leaving = null; back?.();
   setTimeout(offer, 700);
   if (!calm.matches) { $('tour-title').querySelectorAll('i').forEach((c, i) => c.animate([{}, { transform: 'translateY(-110%)' }], { duration: 240, delay: i * 8, easing: 'ease-in', fill: 'both' })); await Promise.all([el?.animate([{}, { transform: 'translateZ(-700px) scale(.8)', opacity: 0 }], { duration: 380, easing: 'cubic-bezier(.5,0,.9,.6)', fill: 'forwards' }).finished, t.animate([{ opacity: 1 }, { opacity: 1, offset: .55 }, { opacity: 0 }], { duration: 380 }).finished]); }
-  t.hidden = true; delete t.dataset.out; $('tour-art').replaceChildren(); $('main').inert = false; tourDone?.();
+  t.hidden = true; delete t.dataset.out; $('tour-art').replaceChildren(); $('main').inert = room === 'home' || !$('news').hidden; tourDone?.();
   if (keys) ($('go').disabled ? stage : $('go')).focus();
 }
-$('tour-open').onclick = () => { if (!working) openTour(); }; $('tour-skip').onclick = endTour; $('tour-next').onclick = () => slide(step + 1); $('tour-play').onclick = () => play(!playing);
+/* ---------- what's new ---------- */
+// One page with everything: what this version brought, and what the MAX 9 has that iFly's MAX 8 doesn't. A line plays its picture.
+let newsAt = [innerWidth / 2, 30];
+function openNews(quiet) {
+  if (working || $('ask').open) return; const v = data?.version, cur = v ? (data.news || []).filter(n => n.version === v) : [], old = (data?.news || []).filter(n => n.version !== v), last = cur.length ? cur : old.filter(n => n.version === old[0]?.version), el = $('news');
+  $('news-title').textContent = last.length ? `What’s new in ${last[0].version}` : 'What’s new';
+  const col = (name, list, k) => list.length ? `<section><h2>${esc(name)}<button class="link" type="button" data-k="${k}" data-i="0">Play all</button></h2>${list.map(([a, b], i) => `<button class="new" type="button" data-k="${k}" data-i="${i}"><b>${esc(a)}</b><span>${esc(b)}</span></button>`).join('')}</section>` : '';
+  const sets = [pagesOf(last), [...TOUR, ...MORE]];
+  $('news-cols').innerHTML = col('In this version', sets[0], 0) + col('MAX 9 compared with iFly’s MAX 8', sets[1], 1); $('news-cols').classList.toggle('one', !last.length);
+  $('news-cols').onclick = e => { const b = e.target.closest('[data-k]'); if (!b) return; const top = $('news-cols').scrollTop; el.hidden = true; body.remove('reading'); present(sets[b.dataset.k], +b.dataset.i, () => { openNews(true); $('news-cols').scrollTop = top; }); };
+  el.hidden = false; body.add('reading'); $('main').inert = $('home').inert = true; $('tour-label').textContent = 'Close'; $('tour-open').setAttribute('aria-expanded', 'true');
+  if (v) keep.set('seen-launch', v);
+  if (quiet) return; $('news-title').focus({ preventScroll: true }); if (calm.matches) return;
+  const [x, y] = newsAt, c = r => `circle(${r} at ${x}px ${y}px)`; el.animate([{ clipPath: c('0px') }, { clipPath: c('150vmax') }], { duration: 760, easing: 'cubic-bezier(.6,0,.1,1)' });
+  $('news-title').animate([{ transform: 'translateY(60%)', filter: 'blur(14px)', opacity: 0 }, { transform: 'none', filter: 'blur(0)', opacity: 1 }], { duration: 620, delay: 200, easing: 'cubic-bezier(.2,.8,.2,1)', fill: 'backwards' });
+  $('news-cols').querySelectorAll('section').forEach((s, k) => [...s.children].forEach((r, i) => r.animate([{ transform: 'translateY(34px)', filter: 'blur(8px)', opacity: 0 }, { transform: 'none', filter: 'blur(0)', opacity: 1 }], { duration: 520, delay: 260 + k * 90 + i * 32, easing: 'cubic-bezier(.2,.8,.2,1)', fill: 'backwards' })));
+}
+async function closeNews() {
+  const el = $('news'); if (el.hidden || el.dataset.out) return; el.dataset.out = 1; $('tour-label').textContent = 'What\'s new'; $('tour-open').setAttribute('aria-expanded', 'false'); body.remove('reading');
+  const [x, y] = newsAt; if (!calm.matches) await el.animate([{ clipPath: `circle(150vmax at ${x}px ${y}px)` }, { clipPath: `circle(0px at ${x}px ${y}px)` }], { duration: 520, easing: 'cubic-bezier(.6,0,.1,1)', fill: 'forwards' }).finished.then(a => { el.hidden = true; a.cancel(); });
+  el.hidden = true; delete el.dataset.out; $('home').inert = false; $('main').inert = room === 'home';
+}
+addEventListener('keydown', e => { if (e.key === 'Escape' && !$('news').hidden && $('tour').hidden) { e.stopPropagation(); closeNews(); } }, true);
+$('tour-open').onclick = () => { const r = $('tour-open').getBoundingClientRect(); newsAt = [r.left + r.width / 2, r.top + r.height / 2]; $('news').hidden ? openNews() : closeNews(); }; $('tour-skip').onclick = endTour; $('tour-next').onclick = () => slide(step + 1); $('tour-play').onclick = () => play(!playing);
 addEventListener('keydown', e => { if ($('tour').hidden || $('tour').dataset.out) return; if (e.key === 'Escape') endTour(); if (e.key === 'ArrowRight') slide(step + 1); if (e.key === 'ArrowLeft' && step > 0) slide(step - 1); });
 
 /* ---------- window ---------- */
