@@ -15,9 +15,9 @@ const Home = (() => {
     ['bag', 'GSX', 'Fuel, catering, boarding and bags, started from Load Aircraft.'], ['tablet', '737 MAX 8 app', 'Pick on the tablet what GSX does for you.'], ['turn', 'Turnaround', 'Load the next flight’s plan at the gate and GSX starts again.'], ['plug', 'Ground power', 'Connected at the gate, gone when the beacon comes on.'],
     ['taxi', 'Taxi steering', 'Sharp at the gate and calmer as you speed up.'], ['rudder', 'Rudder', 'The 45% boost at low speed is gone.'], ['engine', 'Engine wobble', 'They move on the wing, seen from outside and from the cabin.'], ['wheel', 'Nose wheel', 'Turns as far as the aircraft is really steering.'],
   ];
-  const BOX = [-25.4, -.2, 46.8, 13], svg = (n, line) => `<svg class="f-jet" viewBox="${BOX.join(' ')}" aria-hidden="true">${Family.draw(n, line)}</svg>`;
+  const BOX = [-25.4, -.2, 46.8, 13], svg = n => `<svg class="f-jet" viewBox="${BOX.join(' ')}" aria-hidden="true">${Family.draw(n)}</svg>`;
   const box = document.getElementById('home'), eight = document.getElementById('eight'); let busy = false, onOpen = () => {};
-  box.innerHTML = LIST.map(a => `<button class="fam${a.soon ? ' soon' : ''}" type="button" data-n="${a.n}"${a.soon ? ' disabled' : ''}><span class="fam-ink"></span><span class="fam-in"><span class="fam-text"><b>${a.name}</b><span>${a.text}</span></span>${svg(a.n, a.soon)}</span></button>`).join('');
+  box.innerHTML = LIST.map(a => `<button class="fam${a.soon ? ' soon' : ''}" type="button" data-n="${a.n}"${a.soon ? ' disabled' : ''}><span class="fam-ink"></span><span class="fam-in"><span class="fam-text"><b>${a.name}</b><span>${a.text}</span></span>${svg(a.n)}</span></button>`).join('');
   eight.innerHTML = `<div class="e-jet">${svg(8)}</div><ul class="e-adds">${ADDS.map(([i, a, b]) => `<li><svg viewBox="0 0 24 24" aria-hidden="true">${ICON[i]}</svg><div><b>${a}</b><p>${b}</p></div></li>`).join('')}</ul><h1 class="big" id="eight-title"></h1><p class="e-sub" id="eight-sub"></p>`;
   const rows = [...box.children], row = n => rows.find(r => +r.dataset.n === n);
   for (const r of rows) {

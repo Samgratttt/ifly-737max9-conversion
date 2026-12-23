@@ -175,7 +175,7 @@ body:is(.grid, .regs) :is(#repair, #remove, #names) { display: none; } body.tigh
 .f-jet { display: block; height: min(86%, 21vw); aspect-ratio: 46.8 / 13; flex: none; overflow: visible; transition: transform .7s cubic-bezier(.2, .8, .15, 1); } .home .f-jet { width: min(52vw, 760px); height: auto; max-height: 90%; }
 .fam:not(:disabled):is(:hover, :focus-visible) .f-jet { transform: translateX(-26px); }
 .f-jet * { stroke-linejoin: round; } .f-ink { fill: currentColor; stroke: none; } .f-line { fill: none; stroke: currentColor; stroke-width: .13; } .home .f-cut { stroke: #000; } .home .f-paper { fill: #000; } .home .f-pane { fill: #000; } .home .f-open { fill: #fff; } .home .f-door { stroke: #000; }
-.f-cut { stroke: #fff; stroke-width: .34; paint-order: stroke; } .f-pane { fill: #fff; stroke: none; } .f-door { fill: none; stroke: #fff; stroke-width: .07; } .soon .f-door { display: none; }
+.f-cut { stroke: #fff; stroke-width: .34; paint-order: stroke; } .f-pane { fill: #fff; stroke: none; } .f-door { fill: none; stroke: #fff; stroke-width: .05; } .soon .f-jet { opacity: .3; }
 .sweep-home { position: fixed; inset: 0; background: #000; z-index: 5; visibility: hidden; pointer-events: none; }
 /* the MAX 8: what it gets */
 .eight { position: absolute; inset: 60px 0 0; background: #fff; z-index: 1; } body.eight .act { z-index: 2; }
