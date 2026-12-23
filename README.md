@@ -54,3 +54,5 @@ You only download the installer once. When an update is out, a small notificatio
 - **flydubai liveries:** hex_
 - **Lion Air liveries:** Ric Yuan
 - **Air Tanzania liveries:** ARz
+- **SCAT liveries:** Arbuzer
+- **Alaska Seattle Kraken, Mariners and World Cup liveries:** redrawn for this mod on Jviation's Alaska livery
