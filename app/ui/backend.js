@@ -4,7 +4,7 @@ const api = window.__TAURI__ ? (() => {
   const { invoke } = window.__TAURI__.core, win = window.__TAURI__.window.getCurrentWindow();
   return {
     newer: () => invoke('newer'), downloads: () => invoke('downloads'), renew: then => invoke('renew_self', { then }), resume: () => invoke('resume'), corner: () => invoke('corner'), cornerShow: () => invoke('corner_show'), cornerOpen: () => invoke('corner_open'), cornerFill: () => invoke('corner_fill'), cornerDone: () => invoke('corner_done'), cornerClose: () => invoke('corner_close'), scan: () => invoke('scan'), measure: ids => invoke('measure', { ids }), apply: (ids, engines) => invoke('apply', { ids, engines }),
-    cancel: () => invoke('cancel'), remove: () => invoke('remove'), repair: () => invoke('repair'), fixStartup: () => invoke('fix_startup'), simRunning: () => invoke('sim_running'), startSim: () => invoke('start_sim'), openCommunity: () => invoke('open_community'), openProject: () => invoke('open_project'), openSimbrief: () => invoke('open_simbrief'),
+    cancel: () => invoke('cancel'), remove: () => invoke('remove'), repair: () => invoke('repair'), fixStartup: () => invoke('fix_startup'), liveryNames: () => invoke('livery_names'), fixLiveryNames: () => invoke('fix_livery_names'), simRunning: () => invoke('sim_running'), startSim: () => invoke('start_sim'), openCommunity: () => invoke('open_community'), openProject: () => invoke('open_project'), openSimbrief: () => invoke('open_simbrief'),
     minimise: () => win.minimize(), close: () => win.close(), on: (n, f) => window.__TAURI__.event.listen(n, e => f(e.payload)),
   };
 })() : (() => {
@@ -47,6 +47,8 @@ const api = window.__TAURI__ ? (() => {
       for (let i = 0; i <= 60; i++) { if (stop) throw 'Cancelled'; on.progress?.({ phase: 'verify', fraction: i / 60, component: 'livery-N17401', label: '', bytes: i * 170e6, total: 10.2e9 }); await pause(+q.get('step') || 60); }
       return { checked: 2214, fixed: q.has('broken') ? ['a', 'b', 'c'] : [] };
     },
+    liveryNames: async () => q.has('misnamed') && !window.namesFixed ? ['SCAT UP-B3720', 'SCAT UP-B3737', 'AeroMexico XA-GQS (178Seat)'].map(l => ({ package: 'demo', file: '', livery: l, has: '737-MAX8', should: '737-MAX8 (178Seats)' })) : [],
+    async fixLiveryNames() { await pause(700); window.namesFixed = true; return { fixed: 3, failed: [] }; },
     async fixStartup() { await pause(400); manual = false; },
     simRunning: async () => simOpen(), startSim: async () => {},
     cancel: async () => { stop = true; }, async remove() { await pause(900); state = 'absent'; },

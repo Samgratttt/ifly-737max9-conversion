@@ -7,10 +7,10 @@
 const Spec = (() => {
   const set = s => new Set(s.split(' '));
   const B1 = set('N27515 N37521 N37531 N37532 N37535 N37540 N37567 N47517 N47524 N716AL N720AL N722AL N935AK N956AK N958AK N976AK N499AM N804AM N891AM');
-  const BLANK = set('N37508 N838AM N17529 N17550 N17595 N37538 N921AK N934AK N942AK N949AK');
+  const BLANK = set('N17496 N17497 N37508 N838AM N17529 N17550 N17595 N37538 N921AK N934AK N942AK N949AK');
   const ENGINES = { '1B27': 'LEAP-1B27', '1B28': 'LEAP-1B28', '1B28B1': 'LEAP-1B28B1' }, DOORS = { plug: 'Plug', off: 'Deactivated', exit: 'Exit door' }, SAY = { plug: 'door plug', off: 'deactivated door', exit: 'exit door' };
   const engine = r => B1.has(r) ? '1B28B1' : '1B28', engineSure = r => r[0] === 'N' && !BLANK.has(r);
-  const door = r => /^(PH|PK|5H)-/.test(r) ? 'exit' : /^(A6|TF|TC)-/.test(r) || /^HP-990[1-8]/.test(r) ? 'off' : 'plug', doorSure = r => !/^(PH|TC|5H)-/.test(r);
+  const door = r => /^(PH|PK|5H|UP)-/.test(r) ? 'exit' : /^(A6|TF|TC)-/.test(r) || /^HP-990[1-8]/.test(r) ? 'off' : 'plug', doorSure = r => !/^(PH|TC|5H)-/.test(r);
   return {
     ENGINES, DOORS, engine, door,
     text: (r, on) => `${engineSure(r) ? ENGINES[engine(r)] : on ? 'Starts on the ' + ENGINES[on] : ENGINES['1B28'] + ' or 1B27'}, ${SAY[door(r)]}${doorSure(r) ? '' : ' (likely)'}`,

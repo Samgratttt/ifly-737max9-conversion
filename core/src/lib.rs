@@ -5,6 +5,7 @@ pub mod bundle;
 pub mod env;
 pub mod fetch;
 pub mod install;
+pub mod names;
 pub mod renew;
 pub mod startup;
 

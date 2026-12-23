@@ -3,7 +3,7 @@
 window.M9DOOR = (function () {
   var KEY = 'max9_doors', NAMES = { 1: 'Plug', 2: 'Exit door', 3: 'Deactivated', 4: 'Off' }, ORDER = [1, 2, 3, 4], plane = '', now = 1, put = null, hold = 0, changed = null;
   function real(title) {
-    return /\b(PH|PK|5H)-[A-Z]{3}\b/.test(title) ? 2 : /\b(A6|TF|TC)-[A-Z]{3}\b/.test(title) || /\bHP-990[1-8][A-Z]{3}\b/.test(title) ? 3 : 1;
+    return /\b((PH|PK|5H)-[A-Z]{3}|UP-B\d{4})\b/.test(title) ? 2 : /\b(A6|TF|TC)-[A-Z]{3}\b/.test(title) || /\bHP-990[1-8][A-Z]{3}\b/.test(title) ? 3 : 1;
   }
   function all() { try { return JSON.parse(localStorage.getItem(KEY)) || {}; } catch (e) { return {}; } }
   /* only what differs from the real aircraft is stored */
@@ -11,7 +11,7 @@ window.M9DOOR = (function () {
   /* which aircraft and which door in one number: what another aircraft left in the variable doesn't count */
   function id(s) { var h = 7; for (var i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) % 999983; return h + 1; }
   /* art that crosses the door: the wall beside the plug's window then wears the livery's own small picture (5 in the models) */
-  function art(title) { return /\bN(933AK|710AL)\b/.test(title); }
+  function art(title) { return /\bN(933AK|710AL|985AK)\b/.test(title); }
   function word() { return id(plane) * 10 + (now === 1 && art(plane) ? 5 : now); }
   function tell() { if (changed) changed(); }
   function pick(n) { n = Number(n); if (!NAMES[n] || !plane) return; now = n; keep(); hold = Date.now() + 1500; if (put) put('MAX9_DOOR', word()); tell(); }

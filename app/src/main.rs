@@ -2,7 +2,7 @@
 //! The installer window. All work is done by max9core; this file only connects it to the interface.
 mod corner;
 
-use max9core::{bundle::Index, env::Env, fetch::Origin, install, is_our_package, renew};
+use max9core::{bundle::Index, env::Env, fetch::Origin, install, is_our_package, names, renew};
 use serde::Serialize;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Mutex;
@@ -284,6 +284,28 @@ async fn fix_startup(app: AppHandle) -> Result<(), String> {
     .await
 }
 
+/// Other people's MAX 8 liveries that the simulator would list as a plane of their own. Reads only.
+#[tauri::command]
+async fn livery_names() -> Vec<names::Wrong> {
+    tauri::async_runtime::spawn_blocking(|| Env::detect().map(|e| names::find(&e)).unwrap_or_default()).await.unwrap_or_default()
+}
+
+#[derive(serde::Serialize)]
+struct Named {
+    fixed: usize,
+    failed: Vec<String>,
+}
+
+#[tauri::command]
+async fn fix_livery_names(app: AppHandle) -> Result<Named, String> {
+    let busy = Busy::take(&app)?;
+    off_thread(move || {
+        let _busy = busy;
+        Env::detect().and_then(|e| names::fix(&e)).map(|(fixed, failed)| Named { fixed, failed }).map_err(text)
+    })
+    .await
+}
+
 #[tauri::command]
 async fn sim_running() -> bool {
     tauri::async_runtime::spawn_blocking(|| Env::detect().is_ok_and(|e| e.sim_running())).await.unwrap_or(false)
@@ -353,7 +375,7 @@ fn main() {
             }
             Ok(())
         })
-        .invoke_handler(tauri::generate_handler![scan, newer, downloads, resume, renew_self, measure, apply, cancel, remove, repair, fix_startup, sim_running, start_sim, open_community, open_project, open_simbrief, corner::corner, corner::corner_show, corner::corner_open, corner::corner_fill, corner::corner_done, corner::corner_close])
+        .invoke_handler(tauri::generate_handler![scan, newer, downloads, resume, renew_self, measure, apply, cancel, remove, repair, livery_names, fix_livery_names, fix_startup, sim_running, start_sim, open_community, open_project, open_simbrief, corner::corner, corner::corner_show, corner::corner_open, corner::corner_fill, corner::corner_done, corner::corner_close])
         .on_window_event(|w, ev| {
             // closing in the middle of an install stops it cleanly first
             if let tauri::WindowEvent::CloseRequested { api, .. } = ev {

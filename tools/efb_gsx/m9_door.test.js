@@ -37,7 +37,9 @@ function art() {
 }
 
 test('the Mariners jet gets its own wall too, a normal Alaska jet does not', () => {
-  for (const [t, v] of [['iFly 737-MAX9 Alaska Airlines N710AL Seattle Mariners', 5], ['iFly 737-MAX9 Alaska Airlines N703AL', 1]]) {
+  for (const [t, v] of [['iFly 737-MAX9 Alaska Airlines N710AL Seattle Mariners', 5], ['iFly 737-MAX9 Alaska Airlines N985AK Seattle World Cup 2026', 5], ['iFly 737-MAX9 Alaska Airlines N703AL', 1]]) {
     const { D, vars, set } = art(); vars.TITLE = t; D.sync(vars, set); assert.equal(vars.MAX9_DOOR % 10, v); assert.equal(D.get(), 1);
   }
 });
+
+test('SCAT starts with the exit door', () => { for (const r of ['UP-B3726', 'UP-B3740']) assert.equal(tablet({}).d.real(T(r)), 2); });
