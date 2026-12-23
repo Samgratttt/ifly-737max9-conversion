@@ -35,3 +35,9 @@ function art() {
   new Function('window', 'localStorage', require('fs').readFileSync(__dirname + '/m9_door.js', 'utf8'))(w, { getItem: k => store[k] || null, setItem: (k, v) => { store[k] = v; } });
   return { D: w.M9DOOR, vars, set };
 }
+
+test('the Mariners jet gets its own wall too, a normal Alaska jet does not', () => {
+  for (const [t, v] of [['iFly 737-MAX9 Alaska Airlines N710AL Seattle Mariners', 5], ['iFly 737-MAX9 Alaska Airlines N703AL', 1]]) {
+    const { D, vars, set } = art(); vars.TITLE = t; D.sync(vars, set); assert.equal(vars.MAX9_DOOR % 10, v); assert.equal(D.get(), 1);
+  }
+});

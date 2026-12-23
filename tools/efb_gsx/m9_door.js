@@ -11,7 +11,7 @@ window.M9DOOR = (function () {
   /* which aircraft and which door in one number: what another aircraft left in the variable doesn't count */
   function id(s) { var h = 7; for (var i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) % 999983; return h + 1; }
   /* art that crosses the door: the wall beside the plug's window then wears the livery's own small picture (5 in the models) */
-  function art(title) { return /\bN933AK\b/.test(title); }
+  function art(title) { return /\bN(933AK|710AL)\b/.test(title); }
   function word() { return id(plane) * 10 + (now === 1 && art(plane) ? 5 : now); }
   function tell() { if (changed) changed(); }
   function pick(n) { n = Number(n); if (!NAMES[n] || !plane) return; now = n; keep(); hold = Date.now() + 1500; if (put) put('MAX9_DOOR', word()); tell(); }
