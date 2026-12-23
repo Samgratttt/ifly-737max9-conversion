@@ -1,7 +1,8 @@
-//! Started by the simulator next to iFly's plugin. Four jobs:
+//! Started by the simulator next to iFly's plugin. Five jobs:
 //! - a flight is restarted: start iFly's plugin again, or the cockpit stays dead (MAX 8 and MAX 9)
 //! - the simulator closes: close iFly's plugin and both tablet programs
 //! - then: start the installer's own copy, which shows a notification if there is an update and ends at once if not
+//! - all the while: pass iFly's MAX 8 tablet to the cockpit with our app in it (MAX 8 Renewed)
 //! - all the while: put the MAX 9 tablet's folder setting right, or SimBrief plans never reach the aircraft
 //! It only ever touches programs in the two iFly folders, found by their full path, and changes no files but that setting
 //! and its own log.
@@ -9,6 +10,7 @@
 mod flights;
 mod folder;
 mod link;
+mod tablet;
 
 use flights::Flights;
 use folder::Folder;
@@ -153,6 +155,8 @@ fn main() {
     }
     let _ = std::fs::write(&p.log, "");
     p.note(concat!("helper ", env!("CARGO_PKG_VERSION")));
+    let ports = std::env::var("MAX9_HELPER_PORTS").ok().and_then(|s| s.split_once(',').and_then(|(a, b)| Some((a.parse().ok()?, b.parse().ok()?)))).unwrap_or(tablet::PORTS);
+    p.note(if tablet::open(ports) { "ready for the MAX 8 tablet" } else { "the MAX 8 tablet's port is taken" });
     let (tx, rx) = channel();
     std::thread::spawn(move || listen(tx));
     let (mut f, mut seen, mut away, mut plugin) = (Flights::default(), false, 0, vec![]);
