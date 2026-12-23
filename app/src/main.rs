@@ -343,9 +343,21 @@ fn another() -> bool {
     }
 }
 
+/// New MAX 8 liveries get iFly's plane name, or the simulator lists them as a plane of their own.
+fn name_new_liveries() {
+    if let Ok(e) = Env::detect() {
+        if !e.sim_running() && !install::receipt(&e).components.is_empty() {
+            let _ = names::fix_new(&e);
+        }
+    }
+}
+
 fn main() {
     let notice = std::env::args().any(|a| a == corner::ARG);
     let open = another();
+    if notice && !open {
+        name_new_liveries(); // the simulator has just closed
+    }
     let told = if notice && !open { corner::due() } else { None };
     if notice && told.is_none() {
         return;
@@ -358,6 +370,7 @@ fn main() {
             if !e.sim_running() && !install::receipt(&e).components.is_empty() {
                 let _ = install::right_folder(&e);
                 let _ = install::follow_style(&e);
+                let _ = names::fix_new(&e);
             }
         }
     });

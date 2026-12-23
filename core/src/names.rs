@@ -146,11 +146,21 @@ fn fix_one(e: &Env, w: &Wrong) -> Result<()> {
 
 /// Corrects every livery `find` reports. Returns how many were fixed and what went wrong with the others.
 pub fn fix(e: &Env) -> Result<(usize, Vec<String>)> {
+    fix_where(e, |_| true)
+}
+
+/// The same without being asked, for packages named like iFly's own (ifly-aircraft-737max8-SWA-N8977G). Runs when the
+/// simulator has closed and when the installer opens, so a new livery is right from the next start of the simulator.
+pub fn fix_new(e: &Env) -> Result<(usize, Vec<String>)> {
+    fix_where(e, |package| package.to_lowercase().contains("ifly-aircraft"))
+}
+
+fn fix_where(e: &Env, wanted: impl Fn(&str) -> bool) -> Result<(usize, Vec<String>)> {
     if e.sim_running() {
         bail!("Close Flight Simulator first.");
     }
     let (mut n, mut bad) = (0, vec![]);
-    for w in find(e) {
+    for w in find(e).into_iter().filter(|w| wanted(&w.package)) {
         match fix_one(e, &w) {
             Ok(()) => n += 1,
             Err(x) => bad.push(format!("{}: {x:#}", w.package)),
@@ -207,6 +217,17 @@ mod tests {
         assert_eq!(fix(&e).unwrap(), (2, vec![]));
         assert!(find(&e).is_empty());
         assert_eq!(std::fs::read(f).unwrap(), b"base_container = \"..\\iFly 737-MAX8\"\r\nui_manufacturer=\"iFly Jets\"\r\nui_type=\"737-MAX8 (178Seats)\"\r\nui_createdby=\"iFly Development Team\"\r\nui_variation=\"N1\"\r\n");
+    }
+    #[test]
+    fn by_itself_only_packages_named_like_iflys() {
+        let e = tree("auto");
+        let cfg = b"base_container=\"..\\iFly 737-MAX8\"\nui_type=\"737-MAX8\"\n";
+        livery(&e, "iFly-Aircraft-737max8-SWA-N1", cfg);
+        let other = livery(&e, "hues-pack", cfg);
+        assert_eq!(fix_new(&e).unwrap(), (1, vec![]));
+        assert_eq!(std::fs::read(other).unwrap(), cfg);
+        assert_eq!(find(&e).iter().map(|w| w.package.as_str()).collect::<Vec<_>>(), ["hues-pack"]);
+        assert_eq!(fix_new(&e).unwrap(), (0, vec![]));
     }
     #[test]
     fn leaves_right_ones_other_planes_and_ours_alone() {
