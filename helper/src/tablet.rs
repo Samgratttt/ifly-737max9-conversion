@@ -42,15 +42,35 @@ fn add(path: &str, text: &str) -> Option<String> {
         return Some(script() + text);
     }
     // iFly's own text has to be there exactly once
-    let after = |mark: &str, then: &str, new: &str| {
+    let after = |text: &str, mark: &str, then: &str, new: &str| {
         let (a, rest) = text.split_once(mark)?;
         let at = rest.find(then)? + then.len();
         (!rest.contains(mark)).then(|| format!("{a}{mark}{}{new}{}", &rest[..at], &rest[at..]))
     };
     if p.contains("balance") {
-        return after("Fast time (x mins)", "</div>", "<div class=\"read-from-modal-item\" data-action=\"gsx\" data-gsx=\"1\">Use GSX</div>");
+        return after(text, "Fast time (x mins)", "</div>", "<div class=\"read-from-modal-item\" data-action=\"gsx\" data-gsx=\"1\">Use GSX</div>");
     }
-    after("<span class=\"app-name\">Cabin Voice</span>", "</div>", &format!("<div class=\"app-icon\" data-module=\"max9options\"><img src=\"{}\" alt=\"737 MAX 8\"><span class=\"app-name\">737 MAX 8</span></div>", icon()))
+    let t = tap(text);
+    let text = t.as_deref().unwrap_or(text);
+    after(text, "<span class=\"app-name\">Cabin Voice</span>", "</div>", &format!("<div class=\"app-icon\" data-module=\"max9options\"><img src=\"{}\" alt=\"737 MAX 8\"><span class=\"app-name\">737 MAX 8</span></div>", icon()))
+}
+
+/// "Tap to open": the start animation waits for a tap, as on the MAX 9. None if iFly's page isn't the one we know.
+fn tap(page: &str) -> Option<String> {
+    let mut t = page.replace("\r\n", "\n");
+    // from the start of `a` up to the end of the first `b` after it
+    let mut swap = |a: &str, b: &str, new: &str| {
+        let i = t.find(a).filter(|&i| !t[i + a.len()..].contains(a))?;
+        let end = i + a.len() + if b.is_empty() { 0 } else { t[i + a.len()..].find(b)? + b.len() };
+        t.replace_range(i..end, new);
+        Some(())
+    };
+    swap("          startBootGifPreloadForFile(readBootGifFromStorage());\n          fetchBootWallpaperSettings();\n", "", "          fetchBootWallpaperSettings();\n")?;
+    swap("          var preloadImg = window.__efbBootGifPreload", "          window.__efbBootSplash.startedAt = Date.now();\n", "")?;
+    swap("          splash.addEventListener('click', finishBootSplash);\n", "", "")?;
+    swap("          window.__efbBootSplash.active = true;\n          if (img.complete", "setSplashFallbackTimer(getBootGifLoadTimeoutMs());\n          }\n", &include_str!("../../tools/efb_gsx/tap.js").replace("\r\n", "\n"))?;
+    swap("            setTimeout(tryRevealPage, 16);", "", "            setTimeout(tryRevealPage, window.__efbBootSplash.ended ? 16 : 250);")?;
+    Some(t)
 }
 
 /// Reads up to the empty line. Returns the head and what came after it.
@@ -228,6 +248,13 @@ mod tests {
         assert!(i.contains("</div><div class=\"app-icon\" data-module=\"max9options\">") && i.ends_with("</span></div>\n<p>"));
         let b = add("/js/Balance/balance.min.js", "`<div data-value1=\"2\">Fast time (x mins)</div>\\n<div>Cancel</div>`").unwrap();
         assert!(b.contains("Fast time (x mins)</div><div class=\"read-from-modal-item\" data-action=\"gsx\"") && b.ends_with("Cancel</div>`"));
+    }
+    #[test]
+    fn tap_to_open_all_or_nothing() {
+        let page = "    startBootGifPreloadForFile(readBootGifFromStorage());\r\n          startBootGifPreloadForFile(readBootGifFromStorage());\r\n          fetchBootWallpaperSettings();\r\n          var preloadImg = window.__efbBootGifPreload;\r\n          window.__efbBootSplash.startedAt = Date.now();\r\n          splash.addEventListener('click', finishBootSplash);\r\n          window.__efbBootSplash.active = true;\r\n          if (img.complete) {\r\n            setSplashFallbackTimer(getBootGifLoadTimeoutMs());\r\n          }\r\n            setTimeout(tryRevealPage, 16);\r\nend";
+        let t = tap(page).unwrap();
+        assert!(t.contains("Tap to open") && !t.contains("preloadImg") && !t.contains("click', finishBootSplash") && t.ends_with("ended ? 16 : 250);\nend"));
+        assert!(tap(&page.replace("tryRevealPage, 16", "tryRevealPage, 20")).is_none());
     }
     #[test]
     fn own_start_animation_only_for_iflys_first_one() {
