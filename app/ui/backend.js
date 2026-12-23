@@ -47,7 +47,7 @@ const api = window.__TAURI__ ? (() => {
       for (let i = 0; i <= 60; i++) { if (stop) throw 'Cancelled'; on.progress?.({ phase: 'verify', fraction: i / 60, component: 'livery-N17401', label: '', bytes: i * 170e6, total: 10.2e9 }); await pause(+q.get('step') || 60); }
       return { checked: 2214, fixed: q.has('broken') ? ['a', 'b', 'c'] : [] };
     },
-    liveryNames: async () => q.has('misnamed') && !window.namesFixed ? ['SCAT UP-B3720', 'SCAT UP-B3737', 'AeroMexico XA-GQS (178Seat)'].map(l => ({ package: 'demo', file: '', livery: l, has: '737-MAX8', should: '737-MAX8 (178Seats)' })) : [],
+    liveryNames: async () => q.has('misnamed') && !window.namesFixed ? ['SCAT UP-B3720', 'SCAT UP-B3737', 'AeroMexico XA-GQS (178Seat)'].map((l, i) => ({ package: i < 2 ? 'SCAT - B38M PACK' : 'aeromexico-b38m-kukulcan', file: '', livery: l, has: '737-MAX8', should: '737-MAX8 (178Seats)' })) : [],
     async fixLiveryNames() { await pause(700); window.namesFixed = true; return { fixed: 3, failed: [] }; },
     async fixStartup() { await pause(400); manual = false; },
     simRunning: async () => simOpen(), startSim: async () => {},

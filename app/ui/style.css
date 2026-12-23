@@ -76,7 +76,7 @@ body.open .stage { bottom: 0; } body.open :is(.low, .act) { visibility: hidden; 
 .go:focus-visible { outline-offset: 5px; } .go.busy { visibility: hidden; }
 .tick { position: absolute; width: 46%; height: 46%; stroke-width: 2.4; stroke-dasharray: 22; stroke-dashoffset: 22; opacity: 0; }
 .act-text { position: absolute; right: calc(var(--go) + 54px); bottom: 34px; text-align: right; white-space: nowrap; } .sum { white-space: pre; color: var(--grey); } .sum b { color: var(--ink); font-weight: 600; }
-.act-text { display: flex; flex-direction: row-reverse; align-items: center; gap: 26px; }
+.act-text { display: flex; flex-direction: row-reverse; align-items: center; gap: 26px; } @media (max-width: 1240px) { #names { position: absolute; right: 0; bottom: calc(100% + 14px); } }
 body.dark .act-text { right: var(--pad); }
 /* real speed and time left, opposite the percentage */
 .flow { position: absolute; right: var(--pad); bottom: 84px; text-align: right; pointer-events: none; font-variant-numeric: tabular-nums; } .flow b { display: block; font: 700 clamp(34px, 4.4vw, 60px)/1.1 var(--font); letter-spacing: -.045em; min-height: 1.1em; } .flow span { display: block; color: var(--grey); min-height: 1.45em; }
@@ -151,7 +151,7 @@ body.booting .bar, body.booting .low, body.booting .act, body.booting .t-nav, bo
 .sieve > div { display: flex; align-items: center; gap: 4px; } .sieve span { color: var(--grey); margin-right: 6px; } .count .sieve span { width: 52px; }
 .sieve button { height: 36px; padding: 0 12px; font-weight: 600; box-shadow: inset 0 0 0 2px transparent; transition: background .2s, color .2s, box-shadow .2s; } .sieve button:hover { box-shadow: inset 0 0 0 2px var(--ink); } .sieve button[aria-pressed=true] { background: var(--ink); color: var(--bg); }
 /* Repair and Remove are in the row; beside the filter or a registration's facts the corner text goes when there is no room (see app.js) */
-body:is(.grid, .regs) :is(#repair, #remove) { display: none; } body.tight:is(.grid, .regs) .act-text { visibility: hidden; }
+body:is(.grid, .regs) :is(#repair, #remove, #names) { display: none; } body.tight:is(.grid, .regs) .act-text { visibility: hidden; }
 @media (max-width: 1150px) { .count .search.open { width: 160px; } .count-tools:has(.search.open) #pick-toggle { display: none; } }
 #spec { color: var(--ink); font-weight: 600; }
 .reg-list { flex: 1; min-height: 0; overflow: hidden auto; scrollbar-width: thin; scrollbar-color: #000 transparent; position: relative; isolation: isolate; background: #fff; }

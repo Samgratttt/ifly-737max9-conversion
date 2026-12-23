@@ -363,7 +363,7 @@ addEventListener('resize', () => { Gallery.measure(); if (mode === 'grid') { Gal
 /* ---------- what will happen, in one line and one button ---------- */
 const selection = () => data.items.filter(i => i.kind === 'aircraft' || chosen.has(i.id)).map(i => i.id);
 const starts = () => data.startup.plugin && data.startup.tablet && data.startup.helper;
-let sumRun = 0, newer = 0, simOpen = false, waiting = false;
+let misnamed = [], sumRun = 0, newer = 0, simOpen = false, waiting = false;
 async function summary() {
   if (!data || working) return;
   const run = ++sumRun, sel = new Set(selection());
@@ -371,6 +371,7 @@ async function summary() {
   const size = add.length && !blocked ? await api.measure(add.map(i => i.id)) : { download: 0, disk: 0 };
   if (run !== sumRun || working) return;
   simOpen = data.checks.some(c => c.id === 'closed' && !c.ok); if (!simOpen) waiting = false;
+  $('names').hidden = simOpen || blocked || !misnamed.length;
   $('repair').hidden = simOpen || blocked || !data.items.some(i => i.state === 'current'); $('cancel').hidden = !waiting;
   const go = $('go'), need = size.disk + size.download + 1e9;
   $('remove').hidden = !data.installed || data.checks.some(c => c.id !== 'max8' && c.blocking && !c.ok);
@@ -494,7 +495,7 @@ function leave(from) {
 }
 async function work(job, done, stoppable, from, start = 0) {
   working = true; const began = performance.now(); span = [start, 1]; target = drawn = start; part = phase = ''; const go = $('go');
-  $('remove').hidden = $('repair').hidden = true; $('sum').innerHTML = ''; go.disabled = true; leave(from);
+  $('remove').hidden = $('repair').hidden = $('names').hidden = true; $('sum').innerHTML = ''; go.disabled = true; leave(from);
   if (mode !== 'row') enter('row');
   parts('run'); Gallery.set('core'); body.add('dark'); go.classList.add('busy'); $('cancel').hidden = !stoppable; cursorTo(cx, cy, 0); stage.style.cursor = 'default'; say('Getting ready'); $('now').replaceChildren(); cutName = ''; cut('Starting', true);
   pctOdo.put(Math.floor(start * 100 + .2)); flood(true, from); focus($('gl'), [0, 1], [34, 1.08], 420, 'cubic-bezier(.4,0,.8,.6)');
@@ -582,6 +583,15 @@ addEventListener('focus', async () => { if (data && !working && !waiting && !blo
 $('cancel').onclick = () => {
   if (waiting) { waiting = false; return summary(); }
   $('cancel').hidden = true; say('Stopping'); api.cancel(); };
+/* other people's MAX 8 liveries the simulator lists as a plane of their own */
+$('names').onclick = async () => {
+  const packs = [...new Set(misnamed.map(w => w.package))], n = misnamed.length, more = packs.length - 4, jets = n === 1 ? '1 livery' : n + ' liveries', it = n === 1 ? 'It' : 'They';
+  const list = packs.slice(0, 4).map(p => { const k = misnamed.filter(w => w.package === p).length; return `${p}${k > 1 ? ` (${k})` : ''}`; }).join('\n') + (more > 0 ? `\nand ${more} more` : '');
+  if (!await ask({ title: `Fix ${jets}?`, body: `${list}\n\n${it} will move from a separate plane to your iFly MAX 8 in the simulator’s menu. The menu will show iFly as the maker instead of the painter. The original files are kept.`, yes: n === 1 ? 'Fix it' : 'Fix them', no: 'Leave them' })) return;
+  let r; try { r = await api.fixLiveryNames(); } catch (e) { r = { fixed: 0, failed: [String(e)] }; }
+  await ask(r.failed.length ? { title: r.fixed ? `Fixed ${r.fixed} of ${n}` : 'That didn’t work', body: r.failed.slice(0, 4).join('\n'), yes: 'Close' } : { title: 'Fixed', body: `${it === 'It' ? 'The livery is' : 'The liveries are'} listed under your iFly MAX 8 the next time the simulator starts.`, yes: 'OK' });
+  scan(false, true);
+};
 $('remove').onclick = async () => {
   if (await ask({ title: 'Remove the MAX 9?', body: 'This takes out the aircraft, its lighting and all its liveries. Your iFly MAX 8 and other add-ons stay as they are.', yes: 'Remove', no: 'Keep it' }))
     work(() => api.remove(), { title: 'Removed', text: 'Your iFly MAX 8 is unchanged.' });
@@ -783,6 +793,7 @@ async function scan(again, after) {
   const first = !data, was = blocked;
   loads();
   try { data = await api.scan(); } catch (e) { data = { checks: [{ ok: false, blocking: true, title: 'Installer', detail: String(e) }], items: [], free: 0, version: '', installed: false }; }
+  misnamed = await Promise.resolve(api.liveryNames()).catch(() => []);
   blocked = data.checks.some(c => c.id !== 'closed' && c.blocking && !c.ok) || !data.items.length; body.toggle('blocked', blocked);
   if (data.items.length && (first || !chosen.size || after)) { const have = data.items.filter(i => i.state !== 'absent'); if (!after) chosen = new Set((have.length ? have : data.items.filter(i => i.kind !== 'livery' || FLEETS.some(f => i.id === 'livery-' + f.first))).map(i => i.id)); }
   for (const g of Gallery.items) {
