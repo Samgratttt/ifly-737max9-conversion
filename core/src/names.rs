@@ -1,5 +1,5 @@
-//! Other people's MAX 8 liveries that carry another plane name than the iFly plane they are made for. The simulator lists
-//! such a livery as a plane of its own. Only the name inside the livery is corrected, after a copy is kept.
+//! Other people's MAX 8 liveries that carry another plane or maker name than the iFly plane they are made for. The simulator
+//! groups by both, so it lists such a livery as a plane of its own. Only those names inside the livery is corrected, after a copy is kept.
 use crate::*;
 use crate::env::Env;
 use anyhow::{anyhow, bail, Context, Result};
@@ -47,20 +47,32 @@ fn first(cfg: &[u8], key: &str) -> Option<String> {
 }
 
 /// The iFly plane a livery is made for, and that plane's own name.
-fn plane(e: &Env, cfg: &[u8]) -> Option<String> {
+const KEYS: [&str; 3] = ["ui_manufacturer", "ui_type", "ui_createdby"];
+
+fn plane(e: &Env, cfg: &[u8]) -> Option<[Option<String>; 3]> {
     let base = first(cfg, "base_container")?;
     let base = base.rsplit(['\\', '/']).next()?.trim().to_string();
     if base.is_empty() || base == ".." || base == "." {
         return None;
     }
     let own = std::fs::read(e.max8.join("SimObjects/Airplanes").join(base).join("aircraft.cfg")).ok()?;
-    first(&own, "ui_type").filter(|t| !t.is_empty())
+    first(&own, "ui_type").filter(|t| !t.is_empty())?;
+    Some(KEYS.map(|k| first(&own, k).filter(|t| !t.is_empty())))
 }
 
 fn look(e: &Env, package: &str, file: &Path, rel: String) -> Option<Wrong> {
     let cfg = std::fs::read(file).ok()?;
     let should = plane(e, &cfg)?;
-    let has = values(&cfg, "ui_type").into_iter().map(|(a, b)| String::from_utf8_lossy(&cfg[a..b]).into_owned()).find(|t| *t != should)?;
+    let mut wrong = KEYS.iter().zip(&should).filter_map(|(k, s)| {
+        let s = s.as_ref()?;
+        let has = values(&cfg, k).into_iter().map(|(a, b)| String::from_utf8_lossy(&cfg[a..b]).into_owned()).find(|t| t != s)?;
+        Some((has, s.clone()))
+    });
+    let (mut has, mut should) = wrong.next()?;
+    for (h, s) in wrong {
+        has = format!("{has}, {h}");
+        should = format!("{should}, {s}");
+    }
     let livery = first(&cfg, "ui_variation").or_else(|| first(&cfg, "title")).unwrap_or_else(|| package.into());
     Some(Wrong { package: package.into(), file: rel, livery, has, should })
 }
@@ -108,8 +120,11 @@ fn fix_one(e: &Env, w: &Wrong) -> Result<()> {
     let old = std::fs::read(&file)?;
     let should = plane(e, &old).ok_or_else(|| anyhow!("{} has changed since the check", w.package))?;
     let mut new = old.clone();
-    for (a, b) in values(&old, "ui_type").into_iter().rev() {
-        new.splice(a..b, should.bytes());
+    for (k, s) in KEYS.iter().zip(&should) {
+        let Some(s) = s else { continue };
+        for (a, b) in values(&new, k).into_iter().rev() {
+            new.splice(a..b, s.bytes());
+        }
     }
     let lay = pkg.join("layout.json");
     let lay_old = std::fs::read(&lay).with_context(|| format!("{} has no layout.json", w.package))?;
@@ -154,7 +169,7 @@ mod tests {
         for (d, t) in [("iFly 737-MAX8", "737-MAX8 (178Seats)"), ("iFly 737-MAX8-189Seats", "737-MAX8 (189Seats)")] {
             let p = e.max8.join("SimObjects/Airplanes").join(d);
             std::fs::create_dir_all(&p).unwrap();
-            std::fs::write(p.join("aircraft.cfg"), format!("ui_type=\"{t}\"\r\n")).unwrap();
+            std::fs::write(p.join("aircraft.cfg"), format!("ui_createdby=\"iFly Development Team\"\r\nui_manufacturer=\"iFly Jets\"\r\nui_type=\"{t}\"\r\n")).unwrap();
         }
         e
     }
@@ -180,6 +195,18 @@ mod tests {
         assert_eq!(j["content"][0]["size"], want.len());
         assert_eq!(j["content"][1]["size"], 1);
         assert_eq!(std::fs::read(backups(&e).join("scat/SimObjects/Airplanes/x/aircraft.cfg")).unwrap(), cfg);
+    }
+    #[test]
+    fn another_maker_makes_another_plane_too() {
+        let e = tree("maker");
+        let f = livery(&e, "hues", b"base_container = \"..\\iFly 737-MAX8\"\r\nui_manufacturer=\"iFly Jets\"\r\nui_type=\"737-MAX8\"\r\nui_createdby=\"Zaph | Hues\"\r\nui_variation=\"N1\"\r\n");
+        livery(&e, "maker-only", b"base_container = \"..\\iFly 737-MAX8\"\r\nui_type=\"737-MAX8 (178Seats)\"\r\nui_createdby=\"Someone\"\r\n");
+        let w = find(&e);
+        assert_eq!(w.len(), 2);
+        assert_eq!((w[0].has.as_str(), w[0].should.as_str()), ("737-MAX8, Zaph | Hues", "737-MAX8 (178Seats), iFly Development Team"));
+        assert_eq!(fix(&e).unwrap(), (2, vec![]));
+        assert!(find(&e).is_empty());
+        assert_eq!(std::fs::read(f).unwrap(), b"base_container = \"..\\iFly 737-MAX8\"\r\nui_manufacturer=\"iFly Jets\"\r\nui_type=\"737-MAX8 (178Seats)\"\r\nui_createdby=\"iFly Development Team\"\r\nui_variation=\"N1\"\r\n");
     }
     #[test]
     fn leaves_right_ones_other_planes_and_ours_alone() {
