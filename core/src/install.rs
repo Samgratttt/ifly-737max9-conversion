@@ -276,7 +276,9 @@ pub fn apply(e: &Env, ix: &Index, o: &Origin, want: &[String], stop: &AtomicBool
         bail!("This release is made for iFly 737 MAX 8 version {}.", ix.ifly_version);
     }
     let mut want: Vec<String> = want.to_vec();
-    for c in ix.components.iter().filter(|c| c.kind == "aircraft") {
+    // liveries and lighting are nothing without the MAX 9; MAX 8 Renewed stands by itself
+    let alone = !want.is_empty() && want.iter().all(|w| ix.component(w).is_some_and(|c| c.kind == "max8"));
+    for c in ix.components.iter().filter(|c| c.kind == "aircraft" && !alone) {
         if !want.contains(&c.id) {
             want.push(c.id.clone())
         }
@@ -437,15 +439,20 @@ fn tablet(e: &Env) -> PathBuf {
 }
 
 fn helper(e: &Env) -> Option<String> {
-    let h = e.community.join(BASE_PKG).join(HELPER);
-    h.is_file().then(|| win(&h))
+    // both packages have it, and one is enough
+    [BASE_PKG, RENEWED_PKG].map(|p| e.community.join(p).join(HELPER)).iter().find(|h| h.is_file()).map(|h| win(h))
+}
+
+/// The MAX 9's tablet as the startup list needs it: nothing without the MAX 9.
+fn own_tablet(e: &Env) -> Option<String> {
+    e.community.join(BASE_PKG).is_dir().then(|| win(&tablet(e)))
 }
 
 /// Whether the simulator starts iFly's plugin and the tablet by itself.
 pub fn startup_look(e: &Env) -> startup::Startup {
     let there = |p: PathBuf| p.is_file();
-    let s = startup::look(&e.exe_xml, &win(&e.max8.join(PLUGIN)), &win(&tablet(e)), helper(e).as_deref());
-    startup::Startup { plugin: s.plugin && there(e.max8.join(PLUGIN)), tablet: s.tablet && there(tablet(e)), helper: s.helper }
+    let s = startup::look(&e.exe_xml, &win(&e.max8.join(PLUGIN)), own_tablet(e).as_deref(), helper(e).as_deref());
+    startup::Startup { plugin: s.plugin && there(e.max8.join(PLUGIN)), tablet: s.tablet && if own_tablet(e).is_some() { there(tablet(e)) } else { e.community.join(RENEWED_PKG).is_dir() }, helper: s.helper }
 }
 
 /// Makes it start both, and switches the simulator's whole startup list on if it was off.
@@ -454,7 +461,7 @@ pub fn startup_fix(e: &Env) -> Result<()> {
     if !e.max8.join(PLUGIN).is_file() {
         bail!("iFly's plugin is missing: {}. Antivirus may have removed it. Install the iFly MAX 8 again.", win(&e.max8.join(PLUGIN)));
     }
-    startup::fix(&e.exe_xml, &win(&e.max8.join(PLUGIN)), &win(&tablet(e)), helper(e).as_deref(), true)
+    startup::fix(&e.exe_xml, &win(&e.max8.join(PLUGIN)), own_tablet(e).as_deref(), helper(e).as_deref(), true)
 }
 
 /// Antivirus programs may take the tablet away or lock it right after it is written. Better said here than by a dead
@@ -537,11 +544,17 @@ pub fn follow_style(e: &Env) -> Result<Cockpit> {
 }
 
 fn finish(e: &Env, todo: &[&Component], r: &mut Receipt) -> Result<Cockpit> {
-    link_work(e, r)?;
+    if e.community.join(BASE_PKG).is_dir() {
+        link_work(e, r)?;
+    } else {
+        unlink_work(e)?;
+        r.links.clear();
+    }
+    crate::renewed::follow_cabins(e)?;
     right_folder(e)?;
     let cockpit = follow_style(e)?;
     r.other_cockpit = cockpit == Cockpit::Other && todo.iter().any(|c| c.packages.iter().any(|p| p == BASE_PKG));
-    startup::fix(&e.exe_xml, &win(&e.max8.join(PLUGIN)), &win(&tablet(e)), helper(e).as_deref(), false)?;
+    startup::fix(&e.exe_xml, &win(&e.max8.join(PLUGIN)), own_tablet(e).as_deref(), helper(e).as_deref(), false)?;
     let work = e.wasm.join(MAX8_PKG).join("work");
     for p in todo.iter().filter_map(|c| c.profile.as_ref()) {
         let f = work.join(format!("{}.ini", p.name));
@@ -667,11 +680,34 @@ fn link_work(e: &Env, r: &mut Receipt) -> Result<()> {
     Ok(())
 }
 
+/// Takes the MAX 9's folder links away again. The MAX 8's work folder behind them stays.
+fn unlink_work(e: &Env) -> Result<()> {
+    let target = e.wasm.join(MAX8_PKG).join("work");
+    for n in [BASE_PKG, "ifly-aircraft-737max9"] {
+        let d = e.wasm.join(n);
+        let l = d.join("work");
+        if junction::exists(&l).unwrap_or(false) && junction::get_target(&l).is_ok_and(|t| same(&t, &target)) {
+            fs::remove_dir(&l).with_context(|| format!("Couldn't remove the link {}", l.display()))?;
+        }
+        if n == BASE_PKG && d.is_dir() && !l.exists() {
+            for f in fs::read_dir(&d)?.flatten() {
+                // the simulator's compiled copies of the MAX 9's module
+                let x = f.path().extension().map(|x| x.to_string_lossy().to_lowercase()).unwrap_or_default();
+                if ["cache", "dll", "lib", "obj"].contains(&x.as_str()) {
+                    let _ = fs::remove_file(f.path());
+                }
+            }
+        }
+        let _ = fs::remove_dir(&d); // only when empty
+    }
+    Ok(())
+}
+
 /// Ends only the MAX 9 tablet program, if it outlived the simulator.
 fn stop_tablet(e: &Env) {
     use sysinfo::{ProcessRefreshKind, ProcessesToUpdate, System, UpdateKind};
     let pkg = e.community.join(BASE_PKG);
-    let exes = [pkg.join(EFB_DIR).join(TABLET), pkg.join(EFB_DIR).join(TABLET_OLD), pkg.join(HELPER)].map(|p| win(&p).to_lowercase());
+    let exes = [pkg.join(EFB_DIR).join(TABLET), pkg.join(EFB_DIR).join(TABLET_OLD), pkg.join(HELPER), e.community.join(RENEWED_PKG).join(HELPER)].map(|p| win(&p).to_lowercase());
     let mut s = System::new();
     s.refresh_processes_specifics(ProcessesToUpdate::All, true, ProcessRefreshKind::nothing().with_exe(UpdateKind::Always));
     let mut any = false;
@@ -703,7 +739,7 @@ pub fn repair(e: &Env, ix: &Index, o: &Origin, stop: &AtomicBool, on: &(dyn Fn(P
         .filter(|c| r.components.get(&c.id).is_some_and(|i| i.fingerprint == fingerprint(c)) && c.packages.iter().any(|p| e.community.join(p).is_dir()))
         .collect();
     if mine.is_empty() {
-        bail!("There is nothing to repair. Install or update the MAX 9 instead.");
+        bail!("There is nothing to repair. Install or update first.");
     }
     let all: Vec<(&Component, &FileEntry)> = mine.iter().flat_map(|c| c.files.iter().map(move |f| (*c, f))).collect();
     let total: u64 = all.iter().map(|(_, f)| f.size).sum();
@@ -902,24 +938,7 @@ pub fn uninstall(e: &Env, ix: Option<&Index>, on: &(dyn Fn(Progress) + Sync)) ->
         moved.push(n);
     }
     startup::remove(&e.exe_xml)?;
-    let target = e.wasm.join(MAX8_PKG).join("work");
-    for n in [BASE_PKG, "ifly-aircraft-737max9"] {
-        let d = e.wasm.join(n);
-        let l = d.join("work");
-        if junction::exists(&l).unwrap_or(false) && junction::get_target(&l).is_ok_and(|t| same(&t, &target)) {
-            fs::remove_dir(&l).with_context(|| format!("Couldn't remove the link {}", l.display()))?;
-        }
-        if n == BASE_PKG && d.is_dir() && !l.exists() {
-            for f in fs::read_dir(&d)?.flatten() {
-                // the simulator's compiled copies of the MAX 9's module
-                let x = f.path().extension().map(|x| x.to_string_lossy().to_lowercase()).unwrap_or_default();
-                if ["cache", "dll", "lib", "obj"].contains(&x.as_str()) {
-                    let _ = fs::remove_file(f.path());
-                }
-            }
-        }
-        let _ = fs::remove_dir(&d); // only when empty
-    }
+    unlink_work(e)?;
     for (i, n) in names.iter().enumerate() {
         on(Progress { phase: "remove", fraction: i as f64 / names.len() as f64, bytes: 0, total: 0, label: n.clone(), component: String::new() });
         remove_tree(&bin.join(n))?;

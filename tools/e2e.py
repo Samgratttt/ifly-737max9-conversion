@@ -498,6 +498,57 @@ def mini():
     drop(T)
 
 
+def eight():
+    """MAX 8 Renewed: alone, beside the MAX 9, and with a livery pack that has a cabin of its own."""
+    T = Path(tempfile.mkdtemp(prefix="max9-eight-"))
+    made, R8, A = T / "made", "ifly-mod-737max8-renewed", "SimObjects/Airplanes"
+    cab = f"{A}/iFly 737-MAX8/model.178Seat/iFly737Max_INTERIOR_178.xml"
+    small = '<ModelInfo>\r\n\t<LOD ModelFile="..\\..\\iFly 737-MAX8\\model\\iFly737Max_INTERIOR_178.gltf"/>\r\n\t<Behaviors>\r\n\t\t<Include Path="iFly737Max_INTERIOR.xml"/>\r\n\t</Behaviors>\r\n</ModelInfo>'
+    code8 = '<!-- engine wobble mod -->\r\n\t\t<Component ID="WOBBLE_Engines"/>'
+    for p, d in {"manifest.json": '{"package_version": "1.1.0.3"}', "layout.json": "{}", f"{A}/iFly 737-MAX8/model/iFly737Max.gltf": b"model" * 500, cab: small, "Data/Tool/737MAX_Plugin.exe": b"plugin", "Data/Tool/EFB/iFly-EFB.exe": b"tablet" * 900}.items():
+        put(made / M8 / p, d)
+    for p, d in {"manifest.json": "{}", "layout.json": "{}", cab: small.replace("\t</Behaviors>", f"\t\t{code8}\r\n\t</Behaviors>"), "Data/Tool/MAX9-Helper.exe": b"helper"}.items():
+        put(made / R8 / p, d)
+    for p, d in {"manifest.json": "{}", "layout.json": "{}", "Data/Tool/EFB/iFly-MAX9-EFB.exe": b"nine" * 900, "Data/Tool/MAX9-Helper.exe": b"helper"}.items():
+        put(made / BASE / p, d)
+    put(made / "ifly-mod-737max9-livery-a/manifest.json", "{}"), put(made / "ifly-mod-737max9-livery-a/tex/a.dds", b"a" * 5000)
+    parts = [dict(id="aircraft", kind="aircraft", title="737 MAX 9", packages=[BASE], group="aircraft"), dict(id="max8", kind="max8", title="MAX 8 Renewed", packages=[R8], group="max8"), dict(id="a", kind="livery", title="A", packages=["ifly-mod-737max9-livery-a"], group="a")]
+    put(T / "plan.json", json.dumps(dict(version="1.9.9", community=str(made), max8=str(made / M8), level=3, components=parts)))
+    r = subprocess.run([str(PACK), str(T / "plan.json"), str(T / "rel")], capture_output=True, text=True)
+    assert r.returncode == 0, r.stderr
+    rel, w = T / "rel", T / "w"
+    c, wasm = w / "Packages/Community", w / "WASM/MSFS2020"
+    shutil.copytree(made / M8, c / M8)
+    put(c / "HUES pack/manifest.json", "{}"), put(c / f"HUES pack/{A}/SWA/model.178Seat/cabin.xml", small)
+    put(wasm / M8 / "work/nav.db", "nav"), put(w / "LocalCache/exe.xml", "")
+    before = snap(c)
+    code, out = run(w, rel, "install", "max8")
+    xml = (w / "LocalCache/exe.xml").read_text()
+    check("8: installs by itself", code == 0 and (c / R8).is_dir() and not (c / BASE).exists(), out)
+    check("8: starts iFly's plugin and the helper, no MAX 9 tablet", "737MAX_Plugin.exe" in xml and f"{R8}\\Data\\Tool\\MAX9-Helper.exe" in xml and "MAX9-EFB" not in xml, xml)
+    check("8: nothing left to fix at startup", "plugin: true, tablet: true, helper: true" in run(w, rel, "startup")[1], run(w, rel, "startup")[1])
+    check("8: no MAX 9 folder links", not (wasm / BASE).exists())
+    own = c / R8 / A / "SWA/model.178Seat/cabin.xml"
+    check("8: a pack's own cabin gets the wobble, in our package", own.is_file() and "WOBBLE_Engines" in own.read_text() and layout_ok(c / R8))
+    check("8: the pack and iFly's MAX 8 are untouched", {k: v for k, v in snap(c).items() if not k.startswith(R8)} == before)
+    check("8: status", {"current max8", "absent aircraft"} <= {" ".join(l.split()) for l in run(w, rel, "status")[1].splitlines()}, run(w, rel, "status")[1])
+    code, out = run(w, rel, "repair")
+    check("8: repair finds nothing wrong", code == 0 and "fixed []" in out and own.is_file(), out)
+    shutil.rmtree(c / "HUES pack")
+    code, out = run(w, rel, "install", "max8", "a")
+    xml = (w / "LocalCache/exe.xml").read_text()
+    check("8: a MAX 9 livery brings the MAX 9, the MAX 8 stays", code == 0 and all((c / n).is_dir() for n in (R8, BASE, "ifly-mod-737max9-livery-a")) and is_link(wasm / BASE / "work"), out)
+    check("8: one helper, and the tablet", xml.count("MAX9-Helper.exe") == 1 and f"{BASE}\\Data\\Tool\\MAX9-Helper.exe" in xml and "MAX9-EFB" in xml, xml)
+    check("8: the copy goes with its pack", not (c / R8 / A / "SWA").exists() and layout_ok(c / R8))
+    code, out = run(w, rel, "install", "max8")
+    xml = (w / "LocalCache/exe.xml").read_text()
+    check("8: taking the MAX 9 out leaves the MAX 8 working", code == 0 and (c / R8).is_dir() and not (c / BASE).exists() and "MAX9-EFB" not in xml and f"{R8}\\Data\\Tool\\MAX9-Helper.exe" in xml, out)
+    check("8: its links are gone, the work folder is not", not os.path.lexists(wasm / BASE / "work") and (wasm / M8 / "work/nav.db").read_text() == "nav")
+    code, out = run(w, rel, "uninstall")
+    check("8: uninstall", code == 0 and [p.name for p in c.iterdir()] == [M8] and "MAX9" not in (w / "LocalCache/exe.xml").read_text(), out)
+    drop(T)
+
+
 def md5(p):
     with open(p, "rb") as f:
         return hashlib.file_digest(f, "md5").hexdigest()
@@ -532,6 +583,6 @@ def full(community, release):
 
 
 if __name__ == "__main__":
-    mini() if sys.argv[1] == "mini" else full(*sys.argv[2:4])
+    {"mini": mini, "eight": eight}[sys.argv[1]]() if len(sys.argv) == 2 else full(*sys.argv[2:4])
     print("\nALL PASSED" if not fails else f"\n{len(fails)} FAILED: {fails}")
     sys.exit(bool(fails))

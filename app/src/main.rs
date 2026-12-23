@@ -348,6 +348,7 @@ fn name_new_liveries() {
     if let Ok(e) = Env::detect() {
         if !e.sim_running() && !install::receipt(&e).components.is_empty() {
             let _ = names::fix_new(&e);
+            let _ = max9core::renewed::follow_cabins(&e);
         }
     }
 }
@@ -371,6 +372,7 @@ fn main() {
                 let _ = install::right_folder(&e);
                 let _ = install::follow_style(&e);
                 let _ = names::fix_new(&e);
+                let _ = max9core::renewed::follow_cabins(&e);
             }
         }
     });

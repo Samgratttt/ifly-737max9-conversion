@@ -7,9 +7,12 @@ pub mod fetch;
 pub mod install;
 pub mod names;
 pub mod renew;
+pub mod renewed;
 pub mod startup;
 
 pub const BASE_PKG: &str = "ifly-mod-737max9-stretch";
+/// MAX 8 Renewed: our package over iFly's own, which stays as it is.
+pub const RENEWED_PKG: &str = "ifly-mod-737max8-renewed";
 pub const MAX8_PKG: &str = "ifly-aircraft-737max8";
 pub const EFB_DIR: &str = "Data/Tool/EFB";
 /// The MAX 9's tablet program. Not called iFly-EFB.exe on purpose: iFly's plugin ends every program of that name before
@@ -32,6 +35,7 @@ pub const DEFAULT_SOURCE: &str =
 /// Only folders with these names are ever created, replaced or removed in Community.
 pub fn is_our_package(name: &str) -> bool {
     (name == BASE_PKG
+        || name == RENEWED_PKG
         || name.starts_with("ifly-mod-737max9-livery-")
         || name == "xhvxuvx-ifly737-lighting-overhaul-2024-max9"
         || name == "z-Ashton-Sweet-iFly737Max8-lights-mod MSFS2024-max9")

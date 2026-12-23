@@ -169,16 +169,22 @@ pub struct Startup {
 }
 
 /// `helper`: releases up to 1.1.2 have none.
-pub fn look(p: &Path, plugin: &str, tablet: &str, helper: Option<&str>) -> Startup {
+/// `tablet`: the MAX 9's, which isn't there with only MAX 8 Renewed.
+pub fn look(p: &Path, plugin: &str, tablet: Option<&str>, helper: Option<&str>) -> Startup {
     let d = std::fs::read(p).unwrap_or_default();
-    Startup { plugin: starts(&d, plugin), tablet: starts(&d, tablet), helper: helper.is_none_or(|h| starts(&d, h)) }
+    Startup { plugin: starts(&d, plugin), tablet: tablet.is_none_or(|t| starts(&d, t)), helper: helper.is_none_or(|h| starts(&d, h)) }
 }
 
 /// Makes both programs start with the simulator. `list`: also switch the whole list back on when someone turned it off;
 /// only done when asked for, as it starts other add-ons too.
-pub fn fix(p: &Path, plugin: &str, tablet: &str, helper: Option<&str>, list: bool) -> Result<()> {
+pub fn fix(p: &Path, plugin: &str, tablet: Option<&str>, helper: Option<&str>, list: bool) -> Result<()> {
     let old = std::fs::read(p).unwrap_or_default();
-    let mut v = with_plugin(&with(&old, ADDON_NAME, tablet)?, plugin)?;
+    let own = match tablet {
+        Some(t) => with(&old, ADDON_NAME, t)?,
+        // an empty list has nothing to take out, and with_plugin starts it
+        None => without(&old, ADDON_NAME),
+    };
+    let mut v = with_plugin(&own, plugin)?;
     v = match helper {
         Some(h) => with(&v, HELPER_NAME, h)?,
         None => without(&v, HELPER_NAME),

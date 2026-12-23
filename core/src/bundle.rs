@@ -62,7 +62,7 @@ pub struct Blob {
 #[derive(Serialize, Deserialize, Clone, Debug)]
 pub struct Component {
     pub id: String,
-    /// "aircraft", "lights", "livery", or "set": textures several liveries share, installed with the first and removed with the last
+    /// "aircraft", "max8" (MAX 8 Renewed), "lights", "livery", or "set": textures several liveries share, installed with the first and removed with the last
     pub kind: String,
     pub title: String,
     #[serde(default)]

@@ -33,14 +33,15 @@ struct Places {
 }
 
 impl Places {
-    /// This program is in <Community>\ifly-mod-737max9-stretch\Data\Tool.
+    /// This program is in <Community>\<the MAX 9 or MAX 8 Renewed>\Data\Tool.
     fn find() -> Option<Places> {
         let tool = std::env::current_exe().ok()?.parent()?.to_path_buf();
         let community = tool.ancestors().nth(3)?;
         let max8 = community.join(r"ifly-aircraft-737max8\Data\Tool");
+        let max9 = community.join(r"ifly-mod-737max9-stretch\Data\Tool");
         let notes = std::env::var_os("MAX9_HELPER_NOTES").or(std::env::var_os("LOCALAPPDATA")).map(PathBuf::from)?.join("iFly 737 MAX 9 Conversion");
         std::fs::create_dir_all(&notes).ok()?;
-        Some(Places { plugin: max8.join("737MAX_Plugin.exe"), tablets: [tool.join(r"EFB\iFly-MAX9-EFB.exe"), max8.join(r"EFB\iFly-EFB.exe")], log: notes.join("helper.log"), installer: notes.join("737 MAX 9 Installer.exe"), setting: tool.join(r"EFB\config.ini") })
+        Some(Places { plugin: max8.join("737MAX_Plugin.exe"), tablets: [max9.join(r"EFB\iFly-MAX9-EFB.exe"), max8.join(r"EFB\iFly-EFB.exe")], log: notes.join("helper.log"), installer: notes.join("737 MAX 9 Installer.exe"), setting: max9.join(r"EFB\config.ini") })
     }
 
     fn note(&self, s: &str) {
