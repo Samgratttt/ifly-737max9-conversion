@@ -163,3 +163,24 @@ body:is(.grid, .regs) :is(#repair, #remove, #names) { display: none; } body.tigh
 .reg-list.none::after { content: "No registration like that. Star Alliance jets aren’t in the list."; display: block; color: var(--grey); padding: 8px; }
 .cell .cap { position: absolute; left: 0; right: 52px; bottom: 0; width: auto; text-align: left; } .cell .pic { position: absolute; inset: 0 0 42px; } .cell .flip { position: absolute; right: 0; bottom: 6px; height: 36px; display: grid; align-items: center; }
 .cell .flip[aria-checked=true] .sw { background: var(--ink); } .cell .flip[aria-checked=true] .sw i { transform: translateX(18px); }
+
+/* the family: one band each, and the black that floods it */
+.home { position: fixed; inset: 60px 0 0; display: grid; grid-template-rows: repeat(4, 1fr); z-index: 3; background: #fff; }
+.fam { position: relative; overflow: hidden; text-align: left; isolation: isolate; border-top: 2px solid #000; background: #fff; min-height: 0; outline-offset: -8px; } .fam:disabled { cursor: default; }
+.fam-ink { position: absolute; inset: -2px 0 0; background: #000; clip-path: circle(0 at var(--ix, 50%) var(--iy, 50%)); transition: clip-path .62s cubic-bezier(.3, 0, .1, 1); }
+.fam:not(:disabled):is(:hover, :focus-visible, .on) .fam-ink { clip-path: circle(120% at var(--ix, 50%) var(--iy, 50%)); }
+.fam-in { position: absolute; inset: 0; display: flex; align-items: center; justify-content: space-between; padding: 0 var(--pad); color: #fff; mix-blend-mode: difference; }
+.fam-text { display: block; flex: none; } .fam-text b { display: block; font: 700 clamp(44px, 9.2vh, 82px)/1 var(--font); letter-spacing: -.05em; margin-left: -.04em; white-space: nowrap; } .fam-text > span { display: block; font-size: 16px; font-weight: 500; margin-top: 8px; min-height: 1.45em; }
+.soon .fam-text b { font-size: clamp(40px, 8vh, 72px); color: transparent; -webkit-text-stroke: 1.6px #fff; } .soon .fam-text > span { margin-top: 5px; }
+.f-jet { display: block; height: min(86%, 21vw); aspect-ratio: 46.8 / 13; flex: none; overflow: visible; transition: transform .7s cubic-bezier(.2, .8, .15, 1); } .home .f-jet { width: min(52vw, 760px); height: auto; max-height: 90%; }
+.fam:not(:disabled):is(:hover, :focus-visible) .f-jet { transform: translateX(-26px); }
+.f-jet * { stroke-linejoin: round; } .f-ink { fill: currentColor; stroke: none; } .f-line { fill: none; stroke: currentColor; stroke-width: .13; } .home .f-cut { stroke: #000; } .home .f-paper { fill: #000; } .home .f-pane { fill: #000; } .home .f-open { fill: #fff; } .home .f-door { stroke: #000; }
+.f-cut { stroke: #fff; stroke-width: .34; paint-order: stroke; } .f-pane { fill: #fff; stroke: none; } .f-door { fill: none; stroke: #fff; stroke-width: .07; } .soon .f-door { display: none; }
+.sweep-home { position: fixed; inset: 0; background: #000; z-index: 5; visibility: hidden; pointer-events: none; }
+/* the MAX 8: what it gets */
+.eight { position: absolute; inset: 60px 0 0; background: #fff; z-index: 1; } body.eight .act { z-index: 2; }
+.e-jet { position: absolute; left: var(--pad); right: var(--pad); top: 1.5vh; height: 29vh; display: grid; place-items: center; } .e-jet .f-jet { height: 29vh; max-width: 100%; }
+.e-adds { list-style: none; padding: 0; position: absolute; left: var(--pad); right: var(--pad); top: 34vh; display: grid; grid-template-columns: repeat(4, 1fr); gap: 2.6vh 34px; } .e-adds li { display: grid; grid-template-columns: 30px 1fr; gap: 13px; } .e-adds svg { width: 30px; height: 30px; stroke-width: 1.6; } .e-adds b { font: 600 17px/1.75 var(--font); } .e-adds p { color: var(--grey); font-size: 14.5px; line-height: 1.38; max-width: 25em; }
+.eight .big { position: absolute; left: var(--pad); bottom: 66px; font-size: clamp(60px, 12.5vh, 112px); right: calc(var(--go) + 80px); } .e-sub { position: absolute; left: var(--pad); bottom: 44px; color: var(--grey); }
+body:is(.family, .eight) :is(#gl, .ruler, .view, #tour-open, .stage, .low, #lamp) { visibility: hidden; } body.family .act { visibility: hidden; } body.family #home-open { display: none; }
+#home-open { position: absolute; left: var(--pad); } #home-open + .brand { transition: none; } body:not(.family) .brand { margin-left: 132px; }

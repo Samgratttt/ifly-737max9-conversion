@@ -38,8 +38,8 @@ async function retext(el, text) {
 }
 const wait = ms => new Promise(r => setTimeout(r, calm.matches ? Math.min(ms, 10) : ms));
 
-// The mark: a 9 cut in two on a slant, as the aircraft is where its new sections go in.
-const MARK = ['M40.59 66.91A34 34 0 1 1 83.84 47.65ZM41.28 34.98a11 11 0 1 0 22 0a11 11 0 1 0-22 0Z', 'M24.54 99.02H54.73L75.21 58.06 36.38 75.35Z'];
+// The mark: the split winglet every 737 MAX has, as it stands on an aircraft flying to the right.
+const MARK = ['M26 4 L38 38 C42 48 47 53 58 54 L97 58 L97 78 L45 73 L28 97 H7 L28 63 C24 59 22 55 20 49 L4 4Z'];
 function drawMark(svg) { svg.innerHTML = MARK.map(d => `<path fill-rule="evenodd" d="${d}"/>`).join(''); }
 
 /* Motion blur: a smear along one direction, as strong as the thing is fast. */

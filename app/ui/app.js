@@ -7,6 +7,7 @@ const body = document.body.classList, clamp = (v, a, b) => Math.max(a, Math.min(
 const shortName = i => i.kind === 'lights' ? 'Lighting' : i.airline.replace(/ (Dutch )?Airlines$/, '');
 const OUT = 'cubic-bezier(.7,0,.1,1)';
 
+let room = 'home';                                           // 'home', the family; '9', the MAX 9 with its liveries; '8', the MAX 8
 let data = null, chosen = new Set(), working = false, query = '', mode = 'row', blocked = false;
 let keys = false;                                            // was the keyboard used last?
 addEventListener('keydown', () => { keys = true; }, true); addEventListener('pointerdown', () => { keys = false; }, true);
@@ -133,9 +134,12 @@ const drop = e => {
 };
 stage.addEventListener('pointerup', drop); stage.addEventListener('pointercancel', drop);
 let wheelAt = 0;
-addEventListener('wheel', e => { if ((mode !== 'row' && mode !== 'open') || blocked || working || !$('tour').hidden || $('ask').open) return; const d = Math.abs(e.deltaX) > Math.abs(e.deltaY) ? e.deltaX : e.deltaY; if (Math.abs(d) < 8 || performance.now() - wheelAt < 150) return; wheelAt = performance.now(); if (mode === 'open') return Gallery.closer(d); Gallery.go(Gallery.goal + Math.sign(d)); }, { passive: true });
+addEventListener('wheel', e => { if (room !== '9' || (mode !== 'row' && mode !== 'open') || blocked || working || !$('tour').hidden || $('ask').open) return; const d = Math.abs(e.deltaX) > Math.abs(e.deltaY) ? e.deltaX : e.deltaY; if (Math.abs(d) < 8 || performance.now() - wheelAt < 150) return; wheelAt = performance.now(); if (mode === 'open') return Gallery.closer(d); Gallery.go(Gallery.goal + Math.sign(d)); }, { passive: true });
 addEventListener('keydown', e => {
-  if (working || !$('tour').hidden || $('ask').open || !data || e.target.tagName === 'INPUT') return;
+  if (working || !$('tour').hidden || $('ask').open || e.target.tagName === 'INPUT') return;
+  if (room === '8') { if (e.key === 'Escape') goHome(); return; }
+  if (room !== '9' || !data) return;
+  if (e.key === 'Escape' && mode === 'row') return goHome();
   if (mode === 'grid' || mode === 'regs') { if (e.key === 'Escape') enter(mode === 'regs' ? regFrom : 'row'); return; }
   if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') { if (mode === 'ring') enter('row'); Gallery.go(Gallery.goal + (e.key === 'ArrowRight' ? 1 : -1)); }
   if (mode === 'open' && e.key === 'Escape') return enter('row');
@@ -189,7 +193,7 @@ function parts(name) { for (const id of ['title', 'meta', 'count', 'pct-odo', 'n
 function enter(m, opt = {}) {
   const from = mode; mode = m; if (m !== 'grid' && m !== 'regs') filter.engine = filter.door = ''; if (m === 'regs' && from !== 'regs') regFrom = from === 'grid' ? 'grid' : 'row';
   for (const c of ['row', 'grid', 'ring', 'open', 'regs']) body.toggle(c, c === m);
-  const shut = m === 'grid' || m === 'open', at = Gallery.items[Gallery.index]; retext($('brand'), m === 'open' ? at.title : '737 MAX 9');
+  const shut = m === 'grid' || m === 'open', at = Gallery.items[Gallery.index]; retext($('brand'), m === 'open' ? at.title : brand());
   $('view').classList.toggle('on', shut); $('view').setAttribute('aria-pressed', shut); retext($('view-label'), shut ? 'Close' : 'All liveries');
   if (m !== 'row') { if (m === 'grid' || m === 'regs') cursorTo(cx, cy, 0); $('title').style.fontVariationSettings = ''; }
   if (m !== 'grid') { if (from === 'grid' && m === 'regs' && !calm.matches) captionsOut(); else $('cells').hidden = true; if ($('search').classList.contains('open')) search(false, true); }
@@ -361,7 +365,8 @@ $('ruler').onclick = e => { const b = e.target.closest('button'); if (b) Gallery
 addEventListener('resize', () => { Gallery.measure(); if (mode === 'grid') { Gallery.set('grid'); cells(); } if (mode === 'regs') { Gallery.set('side'); exitSpot(); marks('sift'); Boxes.at(regCells().find(b => b.dataset.r === regAt().live.reg)); } frameTour(); });
 
 /* ---------- what will happen, in one line and one button ---------- */
-const selection = () => data.items.filter(i => i.kind === 'aircraft' || chosen.has(i.id)).map(i => i.id);
+const max8 = () => data?.items.find(i => i.kind === 'max8'), has = i => !!i && i.state !== 'absent';
+const selection = () => data.items.filter(i => room === '8' ? i.kind === 'max8' || has(i) : i.kind === 'max8' ? has(i) : i.kind === 'aircraft' || chosen.has(i.id)).map(i => i.id);
 const starts = () => data.startup.plugin && data.startup.tablet && data.startup.helper;
 let misnamed = [], sumRun = 0, newer = 0, simOpen = false, waiting = false;
 async function summary() {
@@ -371,13 +376,15 @@ async function summary() {
   const size = add.length && !blocked ? await api.measure(add.map(i => i.id)) : { download: 0, disk: 0 };
   if (run !== sumRun || working) return;
   simOpen = data.checks.some(c => c.id === 'closed' && !c.ok); if (!simOpen) waiting = false;
-  $('names').hidden = simOpen || blocked || !misnamed.length;
+  $('names').hidden = room !== '8' || simOpen || blocked || !misnamed.length;
   $('repair').hidden = simOpen || blocked || !data.items.some(i => i.state === 'current'); $('cancel').hidden = !waiting;
   const go = $('go'), need = size.disk + size.download + 1e9;
-  $('remove').hidden = !data.installed || data.checks.some(c => c.id !== 'max8' && c.blocking && !c.ok);
+  const here = room === '8' ? has(max8()) : data.installed; if (room === '8' && !blocked && !told) eightFacts();
+  $('remove').hidden = !here || data.checks.some(c => c.id !== 'max8' && c.blocking && !c.ok);
   go.dataset.act = 'apply'; go.disabled = false;
   let label, text = '';
   if (blocked) { label = 'Check again'; go.dataset.act = 'scan'; }
+  else if (room === '8' && !max8()) { label = 'Not ready'; go.disabled = true; text = 'This release has no MAX 8 Renewed'; }
   else if (add.length && need > data.free) { label = 'Not enough space'; go.disabled = true; text = `<b>${gb(need)} needed</b>\n${gb(data.free)} free`; }
   else if (idle && !starts()) {
     label = 'Fix startup'; go.dataset.act = 'startup'; go.disabled = simOpen; const s = data.startup, one = !s.plugin ? 'iFly’s plugin' : !s.tablet ? 'The tablet' : 'The MAX 9 helper';
@@ -385,9 +392,9 @@ async function summary() {
   }
   else if (idle) { label = simOpen ? 'Up to date' : 'Start simulator'; go.dataset.act = 'fly'; go.disabled = simOpen; text = `<b>Version ${esc(data.version)}</b>\nPlugin and tablet start with the simulator`; }
   else {
-    label = !data.installed ? 'Install' : add.some(i => i.state === 'outdated') ? 'Update' : 'Apply changes';
+    label = !here ? 'Install' : add.some(i => i.state === 'outdated') ? 'Update' : 'Apply changes';
     const n = add.filter(i => i.kind === 'livery').length, p = [], bits = [];
-    if (add.some(i => i.kind === 'aircraft')) p.push('aircraft'); if (add.some(i => i.kind === 'lights')) p.push('lighting'); if (n) p.push(n === 1 ? '1 livery' : n + ' liveries');
+    if (add.some(i => i.kind === 'aircraft')) p.push('aircraft'); if (add.some(i => i.kind === 'max8')) p.push('MAX 8 Renewed'); if (add.some(i => i.kind === 'lights')) p.push('lighting'); if (n) p.push(n === 1 ? '1 livery' : n + ' liveries');
     const t = p.length > 1 ? p.slice(0, -1).join(', ') + ' and ' + p.at(-1) : p[0] || (gone.length ? `Removes ${gone.length === 1 ? gone[0].title : gone.length + ' items'}` : `New engine for ${turned.length === 1 ? turned[0].reg : turned.length + ' jets'}`);
     if (size.download) bits.push(gb(size.download) + ' download'); if (size.disk) bits.push(gb(size.disk) + ' on disk'); if (p.length && gone.length) bits.push(`removes ${gone.length}`);
     text = `<b>${t[0].toUpperCase() + t.slice(1)}</b>\n${waiting ? 'Starts when the simulator closes' : simOpen ? 'Waits until the simulator is closed' : bits.join(', ')}`;
@@ -399,7 +406,7 @@ async function summary() {
 /* ---------- the update notice: a black slab drops into the bar; pressed, it grows until it is the room the progress runs in ---------- */
 let ready4note = false, noteRun = 0;
 const stale = () => blocked || !data ? [] : data.items.filter(i => i.state === 'outdated').map(i => i.id);
-const owned = () => data.items.filter(i => i.kind === 'aircraft' || i.state !== 'absent').map(i => i.id);
+const owned = () => data.items.filter(has).map(i => i.id);
 async function offer() {
   const n = $('note'), run = ++noteRun, old = stale(), want = ready4note && !working && $('tour').hidden && (newer || old.length);
   if (!want) { n.hidden = true; return body.remove('noted'); }
@@ -434,7 +441,7 @@ function onProgress(p) {
   if (p.phase === 'place' || p.phase === 'done') { $('cancel').hidden = true; if ($('ask').open) $('ask-no').click(); }
   if ((p.component === part && p.phase === phase) || Bulb.busy) return;                     // the bulb has the room to itself
   part = p.component; phase = p.phase;
-  if (lampDue && (p.phase === 'build' || p.phase === 'verify') && p.component && p.component !== 'aircraft') { lampDue = false; cutAt = 0; cut('Lighting'); say('Building MAX 9 lighting'); part = ''; Painter.leave(); if (Bulb.show()) return; }
+  if (lampDue && (p.phase === 'build' || p.phase === 'verify') && p.component && p.component !== 'aircraft' && p.component !== 'max8') { lampDue = false; cutAt = 0; cut('Lighting'); say('Building MAX 9 lighting'); part = ''; Painter.leave(); if (Bulb.show()) return; }
   const i = data.items.find(x => x.id === p.component), set = Gallery.items.find(x => 'set-' + x.code === p.component), k = Gallery.items.findIndex(x => x === set || partsOf(x).includes(p.component)); if (k >= 0 && !set && Gallery.items[k].ids) Gallery.items[k].live.show(regOf(p.component));
   if (k >= 0) Gallery.go(k, true);
   if (p.component === 'installer') { cut('Installer'); return say('Downloading the new installer'); }
@@ -444,7 +451,7 @@ function onProgress(p) {
     return say(`${PHASE[p.phase] || 'Working on'} ${set ? set.title : i.title}`);
   }
   if (p.phase !== 'place' && p.phase !== 'done') Painter.leave(); else if (Painter.on) return say(p.phase === 'place' ? 'Moving into place' : 'Finishing');   // the last stroke goes on to the end
-  cut(p.phase === 'place' || p.phase === 'done' ? 'Finishing' : i && i.kind !== 'aircraft' ? shortName(i) : 'MAX 9');
+  cut(p.phase === 'place' || p.phase === 'done' ? 'Finishing' : i && i.kind === 'lights' ? shortName(i) : i?.kind === 'max8' ? 'MAX 8' : 'MAX 9');
   say(p.phase === 'place' ? 'Moving into place' : p.phase === 'done' ? 'Finishing' : `${PHASE[p.phase] || 'Working on'} ${i ? i.title : 'the MAX 9'}`);
 }
 /* every new part is a cut: its name whips in, a slanted slab crosses the room, and whatever it crosses flips colour */
@@ -480,8 +487,8 @@ async function rise() {
     await wait(200 + parts.length * 45);
   }
   Painter.stop();
-  body.remove('dark'); n.hidden = $('now').hidden = true; n.getAnimations({ subtree: true }).forEach(a => a.cancel()); f.style.clipPath = ''; Gallery.set('row');
-  if (!calm.matches) {                                     // a whip-pan through all of them, landing on one
+  body.remove('dark'); n.hidden = $('now').hidden = true; n.getAnimations({ subtree: true }).forEach(a => a.cancel()); f.style.clipPath = ''; Gallery.set('row'); if (room === '8') { eightRoom(true); Home.eightIn(); }
+  if (!calm.matches && room !== '8') {                                     // a whip-pan through all of them, landing on one
     const end = Gallery.goal, last = Gallery.items.length - 1; panning = true; setTimeout(() => { panning = false; }, 1500);
     Gallery.pos = end > last / 2 ? Math.max(0, end - 8) : Math.min(last, end + 8); Gallery.go(end); $('gl').animate([{ scale: 1.16 }, { scale: 1 }], { duration: 1000, easing: 'cubic-bezier(.2,.8,.1,1)' });
   }
@@ -496,7 +503,7 @@ function leave(from) {
 async function work(job, done, stoppable, from, start = 0) {
   working = true; const began = performance.now(); span = [start, 1]; target = drawn = start; part = phase = ''; const go = $('go');
   $('remove').hidden = $('repair').hidden = $('names').hidden = true; $('sum').innerHTML = ''; go.disabled = true; leave(from);
-  if (mode !== 'row') enter('row');
+  if (room === 'home') toRoom('9'); if (mode !== 'row') enter('row'); eightRoom(false);
   parts('run'); Gallery.set('core'); body.add('dark'); go.classList.add('busy'); $('cancel').hidden = !stoppable; cursorTo(cx, cy, 0); stage.style.cursor = 'default'; say('Getting ready'); $('now').replaceChildren(); cutName = ''; cut('Starting', true);
   pctOdo.put(Math.floor(start * 100 + .2)); flood(true, from); focus($('gl'), [0, 1], [34, 1.08], 420, 'cubic-bezier(.4,0,.8,.6)');
   move($('pct-odo'), [{ transform: 'scale(2.1)', filter: 'blur(40px)', opacity: 0 }, { filter: 'blur(0px)', opacity: 1, offset: .45 }, { transform: 'none', filter: 'blur(0px)', opacity: 1 }], S.soft, { delay: 170 });
@@ -511,11 +518,11 @@ async function work(job, done, stoppable, from, start = 0) {
   clearTimeout(cutNext); for (const o of $('now').children) carry(o, {}, { x: -innerWidth * 1.1 }, 300, EASE.in);
   if (!error) await rise(); else {
     if (!calm.matches) await $('pct-odo').animate([{ filter: 'blur(0px)', opacity: 1 }, { filter: 'blur(30px)', opacity: 0 }], { duration: 240, easing: 'ease-in' }).finished;
-    $('pct-odo').hidden = $('now').hidden = true; $('sub').textContent = ''; Gallery.set('row'); focus($('gl'), [30, 1.06, 0], [0, 1], 800); $('go-label').textContent = ''; body.remove('dark'); await flood(false); Painter.stop();
+    $('pct-odo').hidden = $('now').hidden = true; $('sub').textContent = ''; Gallery.set('row'); focus($('gl'), [30, 1.06, 0], [0, 1], 800); $('go-label').textContent = ''; body.remove('dark'); if (room === '8') eightRoom(true); await flood(false); Painter.stop();
   }
   go.classList.remove('busy'); if (!error) go.classList.add('done'); stage.style.cursor = ''; working = false;
   if (!error) {
-    parts('ring'); $('title').replaceChildren(); $('title').dataset.text = ''; roll($('title'), done.title); $('sub').textContent = ''; retext($('sub'), done.text + (done.ring ? ` Done in ${took < 60 ? took + ' seconds' : Math.floor(took / 60) + ' min ' + took % 60 + ' s'}.` : '')); $('live').textContent = done.title;
+    if (room !== '8') parts('ring'); else told = true; const big = room === '8' ? $('eight-title') : $('title'), under = room === '8' ? $('eight-sub') : $('sub'); big.replaceChildren(); big.dataset.text = ''; roll(big, done.title); under.textContent = ''; retext(under, done.text + (done.ring ? ` Done in ${took < 60 ? took + ' seconds' : Math.floor(took / 60) + ' min ' + took % 60 + ' s'}.` : '')); $('live').textContent = done.title;
     go.querySelector('.tick').animate([{ opacity: 1, strokeDashoffset: 22 }, { opacity: 1, strokeDashoffset: 0, offset: .3 }, { opacity: 1, strokeDashoffset: 0, offset: .88 }, { opacity: 0, strokeDashoffset: 0 }], { duration: calm.matches ? 500 : 1500, easing: 'ease-out' });
     await wait(1450);
   }
@@ -547,9 +554,9 @@ async function install(ids = selection(), note = false, resumed = false, from = 
     lampDue = ids.includes('lights') && data.items.some(i => i.id === 'lights' && i.state !== 'current');
     if (!ids.length) throw 'Cancelled';                      // an empty list would mean: remove everything
     plane = ids.includes('aircraft'); odd = await api.apply(ids, Object.fromEntries(Object.entries(engines).map(([r, g]) => ['livery-' + r, g]).filter(([i]) => ids.includes(i)))); engines = {}; fine = true;
-  }, { title: was ? 'Updated' : 'Installed', text: 'In the simulator, pick iFly 737-MAX9.', ring: true }, true, resumed ? true : note ? $('note') : undefined, from);
+  }, { title: was ? 'Updated' : 'Installed', text: room === '8' ? 'Fly your iFly MAX 8 as always.' : 'In the simulator, pick iFly 737-MAX9.', ring: true }, true, resumed ? true : note ? $('note') : undefined, from);
   if (odd) await ask({ title: 'iFly Default switches', body: 'Another add-on changed the cockpit file of your MAX 8, so its switch style couldn’t be read. The MAX 9 uses iFly Default.', yes: 'OK' });
-  if (fine && plane) await profile();
+  if (fine && plane && room === '9') await profile();
   if (!fine || !news().length) return;
   await wait(1600); showNews();
 }
@@ -593,9 +600,46 @@ $('names').onclick = async () => {
   scan(false, true);
 };
 $('remove').onclick = async () => {
+  if (room === '8') {
+    const rest = owned().filter(i => i !== max8().id);
+    if (await ask({ title: 'Remove MAX 8 Renewed?', body: 'Your iFly MAX 8 goes back to how iFly made it. The MAX 9 stays as it is.', yes: 'Remove', no: 'Keep it' })) work(() => rest.length ? api.apply(rest, {}) : api.remove(), { title: 'Removed', text: 'Your iFly MAX 8 is as iFly made it.' });
+    return;
+  }
+  if (has(max8())) {
+    if (await ask({ title: 'Remove the MAX 9?', body: 'This takes out the aircraft, its lighting and all its liveries. MAX 8 Renewed and your other add-ons stay as they are.', yes: 'Remove', no: 'Keep it' })) work(() => api.apply([max8().id], {}), { title: 'Removed', text: 'MAX 8 Renewed is still installed.' });
+    return;
+  }
   if (await ask({ title: 'Remove the MAX 9?', body: 'This takes out the aircraft, its lighting and all its liveries. Your iFly MAX 8 and other add-ons stay as they are.', yes: 'Remove', no: 'Keep it' }))
     work(() => api.remove(), { title: 'Removed', text: 'Your iFly MAX 8 is unchanged.' });
 };
+
+/* ---------- the family, and the way in and out of a room ---------- */
+let told = false;                                            // the MAX 8's page shows how the work ended
+const brand = () => room === '8' ? '737 MAX 8' : room === '9' ? '737 MAX 9' : '737 MAX';
+function eightRoom(on) { body.toggle('eight', on); $('eight').hidden = !on; if (on) { $('sum').style.visibility = ''; } }
+function eightFacts() {
+  const m = max8(), t = $('eight-title'); if (t.dataset.text !== 'MAX 8 Renewed') { t.replaceChildren(); t.dataset.text = ''; roll(t, 'MAX 8 Renewed'); }
+  retext($('eight-sub'), !m ? 'Works with every version of the iFly MAX 8' : m.state === 'current' ? 'Installed, on every version of your iFly MAX 8' : m.state === 'outdated' ? 'Installed, update ready' : 'Works with every version of the iFly MAX 8');
+}
+function homeFacts() {
+  const l = data?.items.filter(i => i.kind === 'livery') || [], n = l.filter(has).length, m = max8(), up = i => i?.state === 'outdated' ? ', update ready' : '';
+  Home.say(9, data?.installed ? `Installed with ${n === 1 ? '1 livery' : n + ' liveries'}${up(data.items.find(i => i.kind === 'aircraft'))}` : `${FLEETS.reduce((a, f) => a + f.regs.length, 0)} liveries from ${FLEETS.length} airlines`);
+  Home.say(8, has(m) ? 'Installed' + up(m) : 'Everything the MAX 9 got, for your iFly MAX 8');
+}
+function toRoom(r) {
+  room = r; told = false; body.remove('family'); $('home').hidden = true; $('main').inert = false; $('brand').textContent = brand(); eightRoom(r === '8'); if (r !== '8') return;
+  $('eight-title').replaceChildren(); $('eight-title').dataset.text = ''; if (blocked) { const b = data.checks.find(c => c.blocking && !c.ok && c.id !== 'closed'); roll($('eight-title'), 'No MAX 8'); retext($('eight-sub'), b?.detail || data.release_error || ''); } else eightFacts();
+}
+Home.onOpen = n => Home.open(n, () => {
+  toRoom(String(n)); if (n === 8) { Home.eightIn(); $('go').focus({ preventScroll: true }); return summary(); }
+  if (!keep.get('toured')) { openTour(); if (data?.version) keep.set('seen-launch', data.version); return summary(); }
+  data && blocked ? problem() : enter('row'); focus($('gl'), [40, 1.14], [0, 1], 1000); summary();
+});
+function family() {
+  if (mode !== 'row') enter('row'); if (waiting) { waiting = false; } const from = room; room = 'home'; body.add('family'); eightRoom(false); $('main').inert = true; $('brand').textContent = brand(); homeFacts(); cursorTo(cx, cy, 0); return from;
+}
+async function goHome() { if (working || Home.busy || $('ask').open) return; let from = room; await Home.back(() => { from = family(); }); if (keys) Home.row(+from || 9).focus(); }
+$('home-open').onclick = goHome;
 
 /* ---------- questions ---------- */
 function ask({ title, body: text, yes, no, esc = !no }) {
@@ -795,7 +839,7 @@ async function scan(again, after) {
   try { data = await api.scan(); } catch (e) { data = { checks: [{ ok: false, blocking: true, title: 'Installer', detail: String(e) }], items: [], free: 0, version: '', installed: false }; }
   misnamed = await Promise.resolve(api.liveryNames()).catch(() => []);
   blocked = data.checks.some(c => c.id !== 'closed' && c.blocking && !c.ok) || !data.items.length; body.toggle('blocked', blocked);
-  if (data.items.length && (first || !chosen.size || after)) { const have = data.items.filter(i => i.state !== 'absent'); if (!after) chosen = new Set((have.length ? have : data.items.filter(i => i.kind !== 'livery' || FLEETS.some(f => i.id === 'livery-' + f.first))).map(i => i.id)); }
+  if (data.items.length && (first || !chosen.size || after)) { const have = data.items.filter(i => i.state !== 'absent'); if (!after) chosen = new Set((have.length ? have : data.items.filter(i => i.kind !== 'livery' && i.kind !== 'max8' || FLEETS.some(f => i.id === 'livery-' + f.first))).map(i => i.id)); }
   for (const g of Gallery.items) {
     const d = partsOf(g).map(part4).find(Boolean); if (!d) continue;
     if (!g.ids) Object.assign(g, { credit: d.credit, title: d.title }); else { g.credit = d.credit; const l = picked(g).map(regOf); if (l.length && !l.includes(g.live.reg)) g.live.show(l[0]); }
@@ -803,7 +847,8 @@ async function scan(again, after) {
   }
   if (!$('tour').hidden || document.body.classList.contains('booting')) { /* shown when the opening or the tour ends */ }
   else if (working) { /* the progress stays on screen */ }
-  else if (blocked) problem(); else if (was) enter('row'); else if (after) { /* the result stays on screen */ } else if (working === false && $('title').dataset.text !== undefined && !$('pct-odo').hidden) enter('row');
+  else if (room !== '9') { /* the gallery waits */ } else if (blocked) problem(); else if (was) enter('row'); else if (after) { /* the result stays on screen */ } else if (working === false && $('title').dataset.text !== undefined && !$('pct-odo').hidden) enter('row');
+  homeFacts(); if (room === '8' && !working && !after) toRoom('8');
   await summary();
 }
 /* started as a notification: wait in the corner, then grow into the installer. Resolves true once it has. */
@@ -842,20 +887,11 @@ async function look() { newer = await api.newer().catch(() => null) || 0; if (ne
   let next = await api.resume().catch(() => []), from = HALF; const c = await api.corner().catch(() => null);
   if (c) { const seen = scan(false), n = api.newer().catch(() => 0); await cornered(c); newer = await n || 0; await seen; next = stale().length ? owned() : []; from = 0; }
   if (next.length || c) {
-    body.add('dark');                                       // straight on from the installer before this one
+    toRoom('9'); body.add('dark');                          // straight on from the installer before this one
     drawMark($('mark')); $('boot')?.remove(); $('main').inert = false; body.remove('booting'); await install(next, false, c ? Promise.resolve() : scan(false), from); ready4note = true; return offer();
   }
-  const tour = !keep.get('toured'), ready = scan(false); look(); let toured = null;
-  if (tour) { toured = openTour(true); await Promise.race([photo('s-sky')().decode?.().catch(() => {}), wait(400)]); }
-  await boot(() => {
-    chrome();
-    if (tour) { slide(0); move($('tour-art').firstElementChild, [{ transform: 'translateZ(-900px) rotateX(25deg)' }, { transform: 'none' }], S.long); $('tour-title').focus(); }
-    else if (data && blocked) problem(); else enter('row');
-  });
-  if (!tour) $('main').inert = false;
-  await toured; await ready;
-  if (tour && data.version) keep.set('seen-launch', data.version);
-  if ($('tour').hidden && mode === 'row' && !blocked && !working) { $('title').dataset.text ||= ''; tell(Gallery.index); } else if (blocked && $('tour').hidden && $('checks').hidden) problem();
-  ready4note = true; await wait(350); offer();
-  if (!tour && !blocked && !stale().length) { await wait(900); if (!newer) showNews(); }
+  const ready = scan(false); look(); family(); $('main').inert = true;
+  await boot(() => { chrome(); Home.show(); });
+  await ready; homeFacts(); ready4note = true; await wait(350); offer();
+  if (keep.get('toured') && !blocked && !stale().length) { await wait(900); if (!newer && room === 'home') showNews(); }
 })();

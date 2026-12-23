@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>737 MAX 9 Installer</title>
+<title>737 MAX Installer</title>
 <link rel="stylesheet" href="style.css">
 </head>
 <body class="booting">
@@ -25,7 +25,8 @@
 <canvas id="gl" aria-hidden="true"></canvas>
 
 <header class="bar" data-tauri-drag-region>
-  <div class="brand" data-tauri-drag-region><svg class="mark" id="mark" viewBox="0 0 100 100" aria-hidden="true"></svg><span id="brand" data-tauri-drag-region>737 MAX 9</span><span class="loads" id="loads" data-tauri-drag-region hidden></span></div>
+  <button class="tool" id="home-open" type="button"><svg aria-hidden="true"><use href="#i-back"/></svg><span>Aircraft</span></button>
+  <div class="brand" data-tauri-drag-region><svg class="mark" id="mark" viewBox="0 0 100 100" aria-hidden="true"></svg><span id="brand" data-tauri-drag-region>737 MAX</span><span class="loads" id="loads" data-tauri-drag-region hidden></span></div>
   <button class="note" id="note" type="button" hidden><span class="note-ink"></span><span class="note-text" id="note-text"><b id="note-a"></b><span id="note-b"></span></span></button>
   <div class="ruler" id="ruler" role="group" aria-label="Go to a livery"></div>
   <nav class="tools">
@@ -35,6 +36,9 @@
     <button class="icon" id="win-close" type="button" aria-label="Close"><svg><use href="#i-x"/></svg></button>
   </nav>
 </header>
+
+<section class="home" id="home" aria-label="Choose an aircraft" hidden></section>
+<div class="sweep-home" id="sweep-home" aria-hidden="true"></div>
 
 <main id="main" inert>
   <section class="stage" id="stage" tabindex="0" aria-label="Liveries. Use the left and right arrow keys."></section>
@@ -63,6 +67,8 @@
   </section>
 
   <div class="flow" id="flow" hidden><b id="rate"></b><span id="left"></span></div>
+
+  <section class="eight" id="eight" aria-label="MAX 8 Renewed" hidden></section>
 
   <section class="act">
     <div class="act-text"><div class="sum" id="sum"></div><button class="link" id="remove" type="button" hidden>Remove</button><button class="link" id="repair" type="button" hidden>Repair</button><button class="link" id="names" type="button" hidden>Fix MAX 8 liveries</button><button class="link" id="cancel" type="button" hidden>Cancel</button></div>
@@ -96,6 +102,8 @@
 <script src="regs.js"></script>
 <script src="spec.js"></script>
 <script src="backend.js"></script>
+<script src="family.js"></script>
+<script src="home.js"></script>
 <script src="gallery.js"></script>
 <script src="plane.js"></script>
 <script src="flow.js"></script>
