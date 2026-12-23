@@ -1,8 +1,8 @@
-//! The installer without its window, for tests: max9cli status | install <all|id...> | repair | folder | style | startup [fix] | uninstall
+//! The installer without its window, for tests: max9cli status | install <all|id...> | repair | folder | style | startup [fix] | names [fix] | uninstall
 //! max9cli stamp <installer.exe> <version> <release folder>      adds the installer and installer.json to a release
 //! max9cli renew <installer.exe> <its version>                   updates that installer from the release
 use anyhow::Result;
-use max9core::{env::Env, fetch::Origin, install, renew};
+use max9core::{env::Env, fetch::Origin, install, names, renew};
 use std::sync::atomic::{AtomicBool, Ordering};
 
 fn main() -> Result<()> {
@@ -67,6 +67,14 @@ fn main() -> Result<()> {
                 install::startup_fix(&e)?
             }
             println!("{:?}", install::startup_look(&e))
+        }
+        Some("names") => {
+            for w in names::find(&e) {
+                println!("{} | {} | {} -> {}", w.package, w.livery, w.has, w.should);
+            }
+            if a.get(1).map(String::as_str) == Some("fix") {
+                println!("fixed: {:?}, copies in {}", names::fix(&e)?, names::backups(&e).display());
+            }
         }
         Some("uninstall") => install::uninstall(&e, Origin::detect().index().ok().as_ref(), &on)?,
         _ => {
