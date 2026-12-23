@@ -1,6 +1,7 @@
-<!doctype html><meta charset="utf-8"><title>MAX 9 tablet start animation</title><canvas id="c" width="960" height="720"></canvas>
+<!doctype html><meta charset="utf-8"><title>MAX tablet start animation</title><canvas id="c" width="960" height="720"></canvas>
 <script>
-// The MAX 9 tablet's start animation. draw(t) paints the moment t (seconds); frame(i) blends many moments for real motion blur.
+// The MAX 9 tablet's start animation, or with ?8 the MAX 8's. draw(t) paints the moment t (seconds); frame(i) blends many moments for real motion blur.
+const EIGHT = location.search === '?8', NEW = EIGHT ? '8' : '9';
 const W = 960, H = 720, FPS = 25, END = 4.8, SUB = 48, SHUTTER = .75, F = '"Segoe UI Variable Display","Segoe UI",sans-serif';
 const c = document.getElementById('c'), g = c.getContext('2d', { willReadFrequently: true });
 const cl = x => Math.min(1, Math.max(0, x)), mix = (a, b, k) => a + (b - a) * k, at = (t, a, b) => cl((t - a) / (b - a));
@@ -35,15 +36,15 @@ function draw(t) {
     g.save(); const sl = 190, x = W - mix(-sl, W + sl, s1); g.beginPath(); g.moveTo(W + 9, 0); g.lineTo(x + sl / 2, 0); g.lineTo(x - sl / 2, H); g.lineTo(W + 9, H); g.clip();
     const k = out(at(t, 1.0, 1.4)), q = inn(at(t, 1.68, 1.95)); word('MAX', W / 2 + (1 - k) * W * 1.15 - q * W * 1.1, mid, 340, { sc: 1 + .05 * at(t, 1.1, 1.8), col: '#000' }); g.restore();
   }
-  // 3. black again: the 8 snaps to a 9
+  // 3. black again: the 8 snaps to a 9 (MAX 8: the outline of the 8 fills up)
   if (s2 > 0) {
     slab(s2, -1, '#000'); g.save(); const sl = 190, x = W - mix(-sl, W + sl, s2); g.beginPath(); g.moveTo(W + 9, 0); g.lineTo(x + sl / 2, 0); g.lineTo(x - sl / 2, H); g.lineTo(W + 9, H); g.clip();
     const roll = back(at(t, 2.36, 2.68)), small = io(at(t, 3.08, 3.6)), size = 640;
-    font(128); const A = g.measureText('737 MAX ').width, N = g.measureText('9').width, left = (W - A - N) / 2, nx = left + A + N / 2, ly = mid - 22;
-    if (t < 2.75) word('8', W / 2, mid - roll * H * 1.08, size, { sc: mix(1.5, 1, out(at(t, 1.85, 2.25))) });
+    font(128); const A = g.measureText('737 MAX ').width, N = g.measureText(NEW).width, left = (W - A - N) / 2, nx = left + A + N / 2, ly = mid - 22;
+    if (EIGHT) { if (t < 2.75) word('8', W / 2, mid, size, { sc: mix(1.5, 1, out(at(t, 1.85, 2.25))), stroke: 6, a: 1 - at(t, 2.36, 2.6) }); } else if (t < 2.75) word('8', W / 2, mid - roll * H * 1.08, size, { sc: mix(1.5, 1, out(at(t, 1.85, 2.25))) });
     // echoes of the 9
-    for (let i = 0; i < 4; i++) { const k = at(t, 2.56 + i * .07, 3.16 + i * .07); if (k > 0 && k < 1) word('9', W / 2, mid, size, { sc: 1 + out(k) * (.35 + i * .28), stroke: 3, a: (1 - k) * .85 }); }
-    if (roll > 0) word('9', mix(W / 2, nx, small), mix(mid + (1 - roll) * H * 1.08, ly, small), size, { sc: mix(1, 128 / size, small) * (1 + .05 * Math.sin(Math.PI * at(t, 2.62, 2.85))) });
+    for (let i = 0; i < 4; i++) { const k = at(t, 2.56 + i * .07, 3.16 + i * .07); if (k > 0 && k < 1) word(NEW, W / 2, mid, size, { sc: 1 + out(k) * (.35 + i * .28), stroke: 3, a: (1 - k) * .85 }); }
+    if (roll > 0) word(NEW, mix(W / 2, nx, small), mix(mid + (1 - roll) * H * 1.08, ly, small), size, { sc: mix(1, 128 / size, small) * (1 + .05 * Math.sin(Math.PI * at(t, 2.62, 2.85))) });
     // 4. the name closes up around it
     const nm = out(at(t, 3.26, 3.72)); if (nm > 0) word('737 MAX', left - (1 - nm) * W * .9, ly, 128, { align: 'left' });
     // 5. and says it is there

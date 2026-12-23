@@ -8,6 +8,9 @@ use std::time::Duration;
 pub const PORTS: (u16, u16) = (8084, 8086); // iFly's, ours
 /// The cockpit asks for this to know that the helper is here.
 const HELLO: &str = "/max8-renewed";
+/// iFly's start animation; one the pilot has picked instead stays.
+const START: &str = "/boot-gif/begin.gif";
+pub type Note = std::sync::Arc<dyn Fn(&str) + Send + Sync>;
 
 fn script() -> String {
     let parts = [include_str!("../../tools/efb_gsx/m9_gsx.js"), include_str!("../../tools/efb_gsx/m9_options.js"), include_str!("../../tools/efb_gsx/m9_gsx_page.js")];
@@ -91,14 +94,20 @@ fn both_ways(a: TcpStream, b: TcpStream) {
     let _ = up.join();
 }
 
-fn serve(mut c: TcpStream, theirs: u16) -> std::io::Result<()> {
+fn serve(mut c: TcpStream, theirs: u16, note: &Note) -> std::io::Result<()> {
     c.set_read_timeout(Some(Duration::from_secs(20)))?;
     let (h, rest) = head(&mut c)?;
     c.set_read_timeout(None)?;
     let mut first = h.split(' ');
     let (verb, path) = (first.next().unwrap_or(""), first.next().unwrap_or("").to_string());
     if path == HELLO {
+        note("the cockpit asked for the MAX 8 tablet");
         return c.write_all(b"HTTP/1.1 200 OK\r\nAccess-Control-Allow-Origin: *\r\nCache-Control: no-store\r\nContent-Length: 2\r\nConnection: close\r\n\r\nok");
+    }
+    if verb == "GET" && path.split('?').next().unwrap_or("").eq_ignore_ascii_case(START) {
+        let gif = include_bytes!("../../tools/boot/max8.gif");
+        c.write_all(format!("HTTP/1.1 200 OK\r\nContent-Type: image/gif\r\nCache-Control: no-store\r\nContent-Length: {}\r\nConnection: close\r\n\r\n", gif.len()).as_bytes())?;
+        return c.write_all(gif);
     }
     let Ok(mut u) = TcpStream::connect(("127.0.0.1", theirs)) else {
         return c.write_all(b"HTTP/1.1 502 Bad Gateway\r\nAccess-Control-Allow-Origin: *\r\nContent-Length: 0\r\nConnection: close\r\n\r\n");
@@ -131,24 +140,28 @@ fn serve(mut c: TcpStream, theirs: u16) -> std::io::Result<()> {
     }
     let plain = h.split(' ').nth(1) == Some("200") && value(&h, "transfer-encoding").is_none() && value(&h, "content-encoding").is_none();
     if let Some(t) = plain.then(|| std::str::from_utf8(&body).ok().and_then(|t| add(&path, t))).flatten() {
+        note(&format!("MAX 8 tablet: added to {}", path.split('?').next().unwrap_or("")));
         body = t.into_bytes();
         let h = without(&h, &["content-length", "etag", "last-modified", "cache-control", "connection"]);
         c.write_all(&bytes(&format!("{h}\r\nCache-Control: no-store\r\nContent-Length: {}\r\nConnection: close\r\n\r\n", body.len())))?;
     } else {
+        note(&format!("MAX 8 tablet: nothing added to {}", path.split('?').next().unwrap_or("")));
         c.write_all(&bytes(&h))?;
     }
     c.write_all(&body)
 }
 
 /// Runs until this program ends. False if the port is taken.
-pub fn open((theirs, mine): (u16, u16)) -> bool {
+pub fn open((theirs, mine): (u16, u16), note: Note) -> bool {
     let Ok(l) = TcpListener::bind(("127.0.0.1", mine)) else { return false };
     // the simulator's browser may try "localhost" as ::1 first
     let six = TcpListener::bind(("::1", mine)).ok();
     for l in [Some(l), six].into_iter().flatten() {
+        let note = note.clone();
         std::thread::spawn(move || {
             for c in l.incoming().flatten() {
-                std::thread::spawn(move || serve(c, theirs));
+                let note = note.clone();
+                std::thread::spawn(move || serve(c, theirs, &note));
             }
         });
     }
@@ -164,6 +177,9 @@ mod tests {
         let mut b = vec![];
         s.read_to_end(&mut b).unwrap();
         String::from_utf8(b).unwrap()
+    }
+    fn quiet() -> Note {
+        std::sync::Arc::new(|_| ())
     }
     /// a tablet that answers with `body`, and repeats what it was asked in X-Asked
     fn tablet(body: &'static str) -> u16 {
@@ -186,7 +202,7 @@ mod tests {
     }
     fn start(body: &'static str) -> u16 {
         let theirs = tablet(body);
-        (20000..60000).step_by(37).find(|p| open((theirs, *p))).unwrap()
+        (20000..60000).step_by(37).find(|p| open((theirs, *p), quiet())).unwrap()
     }
     #[test]
     fn adds_the_script_and_leaves_iflys_after_it() {
@@ -214,8 +230,18 @@ mod tests {
         assert!(b.contains("Fast time (x mins)</div><div class=\"read-from-modal-item\" data-action=\"gsx\"") && b.ends_with("Cancel</div>`"));
     }
     #[test]
+    fn own_start_animation_only_for_iflys_first_one() {
+        let p = start("theirs");
+        let mut s = TcpStream::connect(("127.0.0.1", p)).unwrap();
+        s.write_all(b"GET /boot-gif/begin.gif?t=1 HTTP/1.1\r\nHost: x\r\n\r\n").unwrap();
+        let mut b = vec![];
+        s.read_to_end(&mut b).unwrap();
+        assert!(b.ends_with(include_bytes!("../../tools/boot/max8.gif")));
+        assert!(ask(p, "GET /boot-gif/mine.gif HTTP/1.1\r\nHost: x\r\n\r\n").ends_with("theirs"));
+    }
+    #[test]
     fn says_when_iflys_tablet_is_not_there() {
-        let p = (20011..60000).step_by(41).find(|p| open((9, *p))).unwrap();
+        let p = (20011..60000).step_by(41).find(|p| open((9, *p), quiet())).unwrap();
         assert!(ask(p, "GET / HTTP/1.1\r\nHost: x\r\n\r\n").starts_with("HTTP/1.1 502"));
         assert!(ask(p, "GET /max8-renewed HTTP/1.1\r\nHost: x\r\n\r\n").ends_with("\r\n\r\nok"));
     }

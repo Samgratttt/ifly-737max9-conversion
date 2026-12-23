@@ -44,10 +44,14 @@ impl Places {
     }
 
     fn note(&self, s: &str) {
-        if let Ok(mut f) = std::fs::OpenOptions::new().append(true).create(true).open(&self.log) {
-            let t = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.as_secs());
-            let _ = writeln!(f, "{:02}:{:02}:{:02} UTC  {s}", t / 3600 % 24, t / 60 % 60, t % 60);
-        }
+        note(&self.log, s)
+    }
+}
+
+fn note(log: &Path, s: &str) {
+    if let Ok(mut f) = std::fs::OpenOptions::new().append(true).create(true).open(log) {
+        let t = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.as_secs());
+        let _ = writeln!(f, "{:02}:{:02}:{:02} UTC  {s}", t / 3600 % 24, t / 60 % 60, t % 60);
     }
 }
 
@@ -156,7 +160,8 @@ fn main() {
     let _ = std::fs::write(&p.log, "");
     p.note(concat!("helper ", env!("CARGO_PKG_VERSION")));
     let ports = std::env::var("MAX9_HELPER_PORTS").ok().and_then(|s| s.split_once(',').and_then(|(a, b)| Some((a.parse().ok()?, b.parse().ok()?)))).unwrap_or(tablet::PORTS);
-    p.note(if tablet::open(ports) { "ready for the MAX 8 tablet" } else { "the MAX 8 tablet's port is taken" });
+    let log = p.log.clone();
+    p.note(if tablet::open(ports, std::sync::Arc::new(move |s| note(&log, s))) { "ready for the MAX 8 tablet" } else { "the MAX 8 tablet's port is taken" });
     let (tx, rx) = channel();
     std::thread::spawn(move || listen(tx));
     let (mut f, mut seen, mut away, mut plugin) = (Flights::default(), false, 0, vec![]);
