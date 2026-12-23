@@ -28,8 +28,8 @@ const Boot = (() => {
     c.save(); c.translate(px, py); c.rotate(rot); c.scale(s, s); c.translate(-fx, -fy); c.lineJoin = 'round';
     const n = kind(t), grown = io((t - OUT - 60) / 520, 2.4) - io((t - DIVE - 90) / 360, 2.4), tip = wing(cl(b));
     if (grown > .002) {                                      // the aircraft comes out from behind the wingtip
-      const p = jet(n), cut = k => { c.strokeStyle = '#fff'; c.lineWidth = .26; c.stroke(k); c.fillStyle = '#000'; c.fill(k); };
-      c.save(); c.beginPath(); c.arc(MC[0], MC[1], .2 + grown * 34, 0, 7); c.clip(); c.fillStyle = '#000'; c.fill(p.body); c.fill(p.stab); cut(tip); cut(p.pod); c.restore();
+      const p = jet(n), cut = (k, w) => { c.strokeStyle = '#fff'; c.lineWidth = w; c.stroke(k); c.fillStyle = '#000'; c.fill(k); };
+      c.save(); c.beginPath(); c.arc(MC[0], MC[1], .2 + grown * 34, 0, 7); c.clip(); c.fillStyle = '#000'; c.fill(p.body); c.fillStyle = '#fff'; c.fill(p.pane); c.strokeStyle = '#fff'; c.lineWidth = .05; c.stroke(p.lines); cut(p.stab, .1); cut(tip, mix(.24, .11, cl(b))); cut(p.core, .07); cut(p.pod, .11); c.restore();
     } else { c.fillStyle = '#000'; c.fill(tip); }
     c.restore();
     if (t > WIDE - 330 && t < HIT) words(c, t, W, H, n);
