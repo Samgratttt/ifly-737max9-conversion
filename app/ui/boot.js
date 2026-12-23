@@ -4,9 +4,9 @@
 // One canvas, drawn as a function of time. Motion blur is real: every frame is the average of many moments.
 const Boot = (() => {
   // the wingtip on the aircraft (metres) and the mark (0-100), the same twelve curves in the same order, so one becomes the other
-  const TIP = [[-7.5, 7.42], [-7, 8, -6.5, 8.6, -6.1, 9.1], [-5.95, 9.28, -5.8, 9.36, -5.55, 9.4], [-2.6, 9.72, .2, 10.03, 3.1, 10.35], [3.6, 10.45, 3.6, 10.7, 3.1, 10.78], [1.7, 10.83, .2, 10.89, -1.2, 10.95], [-3, 10.95, -4.5, 10.8, -5.8, 10.1], [-5.97, 10.02, -6.13, 9.93, -6.3, 9.85], [-6.65, 10.04, -7, 10.23, -7.35, 10.42], [-7.5, 10.42, -7.7, 10.42, -7.85, 10.42], [-7.7, 10.08, -7.55, 9.74, -7.4, 9.4], [-7.47, 9.2, -7.5, 9.05, -7.54, 8.9], [-7.68, 8.4, -7.8, 7.9, -7.95, 7.42]];
+  const TIP = [[-7.55, 6.87], [-7.02, 7.45, -6.48, 8.04, -5.95, 8.62], [-5.75, 8.82, -5.6, 8.93, -5.35, 8.97], [-2.6, 9.29, .15, 9.61, 2.9, 9.93], [3.1, 9.98, 3.1, 10.4, 2.9, 10.4], [1.9, 10.33, 1, 10.27, 0, 10.2], [-2, 9.93, -4.2, 9.5, -5.9, 9.22], [-6.03, 9.2, -6.15, 9.2, -6.3, 9.25], [-6.64, 9.41, -6.97, 9.56, -7.31, 9.72], [-7.45, 9.78, -7.6, 9.82, -7.67, 9.77], [-7.5, 9.42, -7.3, 9.07, -7.15, 8.72], [-7.12, 8.6, -7.15, 8.45, -7.2, 8.35], [-7.42, 7.86, -7.64, 7.36, -7.86, 6.87]];
   const SIGN = [[26, 4], [30, 15.3, 34, 26.7, 38, 38], [42, 48, 47, 53, 58, 54], [71, 55.3, 84, 56.7, 97, 58], [97, 64.7, 97, 71.3, 97, 78], [88.3, 77.2, 79.7, 76.3, 71, 75.5], [62.3, 74.7, 53.7, 73.8, 45, 73], [43.9, 74.6, 42.7, 76.2, 41.6, 77.8], [37, 84.2, 32.5, 90.6, 28, 97], [21, 97, 14, 97, 7, 97], [14, 85.7, 21, 74.3, 28, 63], [24, 59, 22, 55, 20, 49], [14.7, 34, 9.3, 19, 4, 4]];
-  const U = .0323, X0 = -7.95 - 4 * U, Y0 = 7.42 - 4 * U;      // the mark, laid over the wingtip in metres
+  const U = .0312, X0 = -7.86 - 4 * U, Y0 = 6.87 - 4 * U;      // the mark, laid over the wingtip in metres
   const SEAT = SIGN.map(q => q.map((v, i) => i % 2 ? Y0 + v * U : X0 + v * U));
   const wing = k => { const p = new Path2D(); TIP.forEach((q, i) => { const c = q.map((v, j) => SEAT[i][j] + (v - SEAT[i][j]) * k); i ? p.bezierCurveTo(...c) : p.moveTo(...c); }); p.closePath(); return p; };
   const PULL = 720, OUT = 800, WIDE = 1420, STEP = 430, DIVE = WIDE + STEP * 3 + 330, HIT = DIVE + 520, FLY = HIT + 260, END = FLY + 600, SHUTTER = 24;
@@ -28,8 +28,8 @@ const Boot = (() => {
     c.save(); c.translate(px, py); c.rotate(rot); c.scale(s, s); c.translate(-fx, -fy); c.lineJoin = 'round';
     const n = kind(t), grown = io((t - OUT - 60) / 520, 2.4) - io((t - DIVE - 90) / 360, 2.4), tip = wing(cl(b));
     if (grown > .002) {                                      // the aircraft comes out from behind the wingtip
-      const p = jet(n), cut = k => { c.strokeStyle = '#fff'; c.lineWidth = .34; c.stroke(k); c.fillStyle = '#000'; c.fill(k); };
-      c.save(); c.beginPath(); c.arc(MC[0], MC[1], .2 + grown * 34, 0, 7); c.clip(); c.fillStyle = '#000'; c.fill(p.body); c.fillStyle = '#fff'; c.fill(p.pane); c.strokeStyle = '#fff'; c.lineWidth = .07; c.stroke(p.door); cut(p.stab); cut(tip); cut(p.pod); c.restore();
+      const p = jet(n), cut = k => { c.strokeStyle = '#fff'; c.lineWidth = .26; c.stroke(k); c.fillStyle = '#000'; c.fill(k); };
+      c.save(); c.beginPath(); c.arc(MC[0], MC[1], .2 + grown * 34, 0, 7); c.clip(); c.fillStyle = '#000'; c.fill(p.body); c.fill(p.stab); cut(tip); cut(p.pod); c.restore();
     } else { c.fillStyle = '#000'; c.fill(tip); }
     c.restore();
     if (t > WIDE - 330 && t < HIT) words(c, t, W, H, n);
