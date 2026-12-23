@@ -84,6 +84,7 @@ def every(rel, plan):
         n, bad = same(c, rel, plan)
         check(f"{n} files are right", not bad, bad[:5])
         check("file lists correct", all(layout_ok(p) for p in c.iterdir() if p.name != M8))
+        print(f"      {sum(f.stat().st_size for p in c.iterdir() if p.name != M8 for f in p.rglob('*') if f.is_file()) / 1e9:.1f} GB on disk")
     finally:
         drop(root)
 
