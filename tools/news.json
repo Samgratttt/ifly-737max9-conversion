@@ -1,143 +1,172 @@
 [
-  {
-    "version": "1.5.0",
-    "title": "Two new airlines",
-    "text": "Lion Air with four jets and Air Tanzania with two.",
-    "items": [
-      "PK-LRF",
-      "5H-TCP"
-    ]
-  },
-  {
-    "version": "1.5.0",
-    "title": "Smoother taxiing",
-    "text": "Full pedal turns the nose wheel less as you speed up, so the jet is easier to keep straight. From outside, the wheel now shows the angle it really steers.",
-    "items": []
-  },
-  {
-    "version": "1.5.0",
-    "title": "New paint, one sweep",
-    "text": "Pick another paint and it sweeps over the jet from nose to tail. If an animation gets stuck, the list of registrations now shows anyway.",
-    "items": []
-  },
-  {
-    "version": "1.4.0",
-    "title": "Special liveries",
-    "text": "Seven special paints on 20 jets. Open an airline, pick a paint, then a registration.",
-    "items": [
-      "UALG",
-      "N932AK",
-      "XA-GQS",
-      "HP-9927CMP",
-      "HP-9926CMP",
-      "PH-CDQ"
-    ]
-  },
-  {
-    "version": "1.4.0",
-    "title": "Cleaner paint",
-    "text": "Alaska's stripes line up along the longer body, and the light bands on the nose of United, Alaska and Icelandair jets are gone.",
-    "items": []
-  },
-  {
-    "version": "1.3.0",
-    "title": "Mid-cabin doors",
-    "text": "The MAX 9 now has its mid-cabin doors, inside and out. Change the type on the tablet, in MAX 9 Options.",
-    "items": []
-  },
-  {
-    "version": "1.3.0",
-    "title": "Liveries fixed",
-    "text": "Corendon PH-CDP and PH-CDR and Icelandair TF-ICB, TF-ICC and TF-ICD no longer load with pink textures."
-  },
-  {
-    "version": "1.2.2",
-    "title": "Engine choice",
-    "text": "The tablet now has the MAX 9's own engines: LEAP-1B27, 1B28 and 1B28B1. Each jet starts on the engine it's registered with, and remembers what you pick.",
-    "items": []
-  },
-  {
-    "version": "1.2.2",
-    "title": "Know your jet",
-    "text": "The installer shows the engine and mid-cabin door of every registration, and filters by both. Pick a jet with an engine filter on, and it starts on that engine."
-  },
-  {
-    "version": "1.2.0",
-    "title": "Use GSX",
-    "text": "In Payload & Balance, press Load Aircraft, then Use GSX. It refuels, caters and boards, and the weights follow. Beacon on calls the pushback. After you park, everyone gets off by themselves."
-  },
-  {
-    "version": "1.2.0",
-    "title": "MAX 9 Options",
-    "text": "A new app on the tablet. Choose what happens at the gate, or load your next SimBrief flight with one button."
-  },
-  {
-    "version": "1.2.0",
-    "title": "Ready at the gate",
-    "text": "Ground power is connected when a flight starts at a gate and after you park, with chocks and cones on arrival."
-  },
-  {
-    "version": "1.2.0",
-    "title": "Landing calculator",
-    "text": "Landing distances now match Boeing's MAX 9 charts, and the weight limit follows the flaps you choose."
-  },
-  {
-    "version": "1.1.0",
-    "title": "Pick your jet",
-    "text": "319 registrations from eight airlines. Open an airline, choose the ones you want, and each becomes its own aircraft in the simulator.",
-    "show": "Regs"
-  },
-  {
-    "version": "1.1.0",
-    "title": "Much smaller",
-    "text": "Sister aircraft now share their textures. Your old liveries are replaced by the same registrations in the new size.",
-    "show": "Fleet"
-  },
-  {
-    "version": "1.1.0",
-    "title": "Icelandair",
-    "text": "All four MAX 9s, each with its own colour. The blue one is really TF-ICC, so it has its right registration and name now.",
-    "items": [
-      "TF-ICA",
-      "TF-ICB",
-      "TF-ICC",
-      "TF-ICD"
-    ]
-  },
-  {
-    "version": "1.0.3",
-    "title": "Both switch styles",
-    "text": "Installs with iFly Default or MSFS Style, and the MAX 9 uses the same one as your MAX 8. If you switch later, close the simulator and open this installer once.",
-    "show": "Click"
-  },
-  {
-    "version": "1.0.2",
-    "title": "SimBrief plans arrive",
-    "text": "The tablet checks where it saves your flight plan and puts it right by itself. Send all data and Read from SimBrief OFP now reach the aircraft.",
-    "show": "Sent"
-  },
-  {
-    "version": "1.0.2",
-    "title": "Same weight as SimBrief",
-    "text": "The empty weight is now the one SimBrief uses for the MAX 9, so your zero fuel weight is closer to your plan.",
-    "show": "ZFW"
-  },
-  {
-    "version": "1.0.1",
-    "title": "Calmer rudder",
-    "text": "The rudder no longer moves more than you ask for at low speed. Use more pedal in a crosswind.",
-    "show": "Yaw"
-  },
-  {
-    "version": "1.0.1",
-    "title": "Window blinds",
-    "text": "The ten blinds in the longer part of the cabin open and close.",
-    "show": "10"
-  },
-  {
-    "version": "1.0.1",
-    "title": "Knobs",
-    "text": "Left click turns speed and altitude down, right click turns them up. Push SPD INTV or ALT INTV next to them.",
-    "show": "Turn"
-  }
+ {
+  "version": "1.9.9",
+  "title": "MAX 8 Renewed",
+  "text": "iFly's MAX 8 gets GSX, turnaround and its own tablet app, calmer taxi steering, a calmer rudder and moving engines. Your MAX 8's own files stay as they are.",
+  "items": []
+ },
+ {
+  "version": "1.9.9",
+  "title": "Three new airlines",
+  "text": "SCAT with five jets, Lion Air with four and Air Tanzania with two.",
+  "items": [
+   "UP-B3727",
+   "PK-LRF",
+   "5H-TCP"
+  ]
+ },
+ {
+  "version": "1.9.9",
+  "title": "Alaska specials",
+  "text": "Seattle Kraken, Seattle Mariners and Seattle World Cup 2026. The art runs straight across the door plug.",
+  "items": [
+   "N933AK",
+   "N710AL",
+   "N985AK"
+  ]
+ },
+ {
+  "version": "1.9.9",
+  "title": "More jets",
+  "text": "Seven more for United and four for Alaska. Every Alaska jet now has its own number on the nose.",
+  "items": []
+ },
+ {
+  "version": "1.9.9",
+  "title": "Smoother taxiing",
+  "text": "Full pedal turns the nose wheel less as you speed up, so the jet is easier to keep straight. From outside, the wheel now shows the angle it really steers.",
+  "items": []
+ },
+ {
+  "version": "1.9.9",
+  "title": "Fix MAX 8 liveries",
+  "text": "Some livery packs show up as an extra aircraft in the menu. The MAX 8 page can put them back under the MAX 8.",
+  "items": []
+ },
+ {
+  "version": "1.9.9",
+  "title": "A new start",
+  "text": "Pick your aircraft first. The MAX 7 and MAX 10 are coming later.",
+  "items": []
+ },
+ {
+  "version": "1.4.0",
+  "title": "Special liveries",
+  "text": "Seven special paints on 20 jets. Open an airline, pick a paint, then a registration.",
+  "items": [
+   "UALG",
+   "N932AK",
+   "XA-GQS",
+   "HP-9927CMP",
+   "HP-9926CMP",
+   "PH-CDQ"
+  ]
+ },
+ {
+  "version": "1.4.0",
+  "title": "Cleaner paint",
+  "text": "Alaska's stripes line up along the longer body, and the light bands on the nose of United, Alaska and Icelandair jets are gone.",
+  "items": []
+ },
+ {
+  "version": "1.3.0",
+  "title": "Mid-cabin doors",
+  "text": "The MAX 9 now has its mid-cabin doors, inside and out. Change the type on the tablet, in MAX 9 Options.",
+  "items": []
+ },
+ {
+  "version": "1.3.0",
+  "title": "Liveries fixed",
+  "text": "Corendon PH-CDP and PH-CDR and Icelandair TF-ICB, TF-ICC and TF-ICD no longer load with pink textures."
+ },
+ {
+  "version": "1.2.2",
+  "title": "Engine choice",
+  "text": "The tablet now has the MAX 9's own engines: LEAP-1B27, 1B28 and 1B28B1. Each jet starts on the engine it's registered with, and remembers what you pick.",
+  "items": []
+ },
+ {
+  "version": "1.2.2",
+  "title": "Know your jet",
+  "text": "The installer shows the engine and mid-cabin door of every registration, and filters by both. Pick a jet with an engine filter on, and it starts on that engine."
+ },
+ {
+  "version": "1.2.0",
+  "title": "Use GSX",
+  "text": "In Payload & Balance, press Load Aircraft, then Use GSX. It refuels, caters and boards, and the weights follow. Beacon on calls the pushback. After you park, everyone gets off by themselves."
+ },
+ {
+  "version": "1.2.0",
+  "title": "MAX 9 Options",
+  "text": "A new app on the tablet. Choose what happens at the gate, or load your next SimBrief flight with one button."
+ },
+ {
+  "version": "1.2.0",
+  "title": "Ready at the gate",
+  "text": "Ground power is connected when a flight starts at a gate and after you park, with chocks and cones on arrival."
+ },
+ {
+  "version": "1.2.0",
+  "title": "Landing calculator",
+  "text": "Landing distances now match Boeing's MAX 9 charts, and the weight limit follows the flaps you choose."
+ },
+ {
+  "version": "1.1.0",
+  "title": "Pick your jet",
+  "text": "319 registrations from eight airlines. Open an airline, choose the ones you want, and each becomes its own aircraft in the simulator.",
+  "show": "Regs"
+ },
+ {
+  "version": "1.1.0",
+  "title": "Much smaller",
+  "text": "Sister aircraft now share their textures. Your old liveries are replaced by the same registrations in the new size.",
+  "show": "Fleet"
+ },
+ {
+  "version": "1.1.0",
+  "title": "Icelandair",
+  "text": "All four MAX 9s, each with its own colour. The blue one is really TF-ICC, so it has its right registration and name now.",
+  "items": [
+   "TF-ICA",
+   "TF-ICB",
+   "TF-ICC",
+   "TF-ICD"
+  ]
+ },
+ {
+  "version": "1.0.3",
+  "title": "Both switch styles",
+  "text": "Installs with iFly Default or MSFS Style, and the MAX 9 uses the same one as your MAX 8. If you switch later, close the simulator and open this installer once.",
+  "show": "Click"
+ },
+ {
+  "version": "1.0.2",
+  "title": "SimBrief plans arrive",
+  "text": "The tablet checks where it saves your flight plan and puts it right by itself. Send all data and Read from SimBrief OFP now reach the aircraft.",
+  "show": "Sent"
+ },
+ {
+  "version": "1.0.2",
+  "title": "Same weight as SimBrief",
+  "text": "The empty weight is now the one SimBrief uses for the MAX 9, so your zero fuel weight is closer to your plan.",
+  "show": "ZFW"
+ },
+ {
+  "version": "1.0.1",
+  "title": "Calmer rudder",
+  "text": "The rudder no longer moves more than you ask for at low speed. Use more pedal in a crosswind.",
+  "show": "Yaw"
+ },
+ {
+  "version": "1.0.1",
+  "title": "Window blinds",
+  "text": "The ten blinds in the longer part of the cabin open and close.",
+  "show": "10"
+ },
+ {
+  "version": "1.0.1",
+  "title": "Knobs",
+  "text": "Left click turns speed and altitude down, right click turns them up. Push SPD INTV or ALT INTV next to them.",
+  "show": "Turn"
+ }
 ]

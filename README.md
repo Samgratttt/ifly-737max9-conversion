@@ -15,14 +15,23 @@ Turns your iFly 737 MAX 8 into a 737 MAX 9 in Microsoft Flight Simulator 2024.
 - **GSX built in:** Use GSX on the tablet loads the plane, the beacon calls the pushback, and everyone gets off after you park. The MAX 9 Options app turns each part on or off
 - **Calmer nose-wheel steering** with rudder pedals or a joystick while taxiing
 - **Restart a flight without trouble:** the cockpit comes back by itself, and the iFly programs close together with the simulator
-- **344 registrations** from ten airlines, redone for the longer body, with seven special liveries. Pick any you like, and sister aircraft share their textures to save space: United, Alaska, Icelandair, Corendon, Turkish, Aeromexico, Copa, flydubai, Lion Air and Air Tanzania
+- **363 registrations** from eleven airlines, redone for the longer body, with ten special liveries. Pick any you like, and sister aircraft share their textures to save space: United, Alaska, Icelandair, Corendon, Turkish, Aeromexico, Copa, flydubai, Lion Air, SCAT and Air Tanzania
+
+## MAX 8 Renewed
+
+The same installer can also improve iFly's own MAX 8, all four versions of it. It works with or without the MAX 9, and iFly's files stay as they are:
+
+- **GSX and turnaround** on the tablet, with a 737 MAX 8 app to turn each part on or off
+- **Calmer nose-wheel steering**, and no extra rudder power at low speed
+- **Moving engines**, seen from outside and from the cabin
+- **Fix MAX 8 liveries:** puts livery packs that show up as an extra aircraft back under the MAX 8
 
 ## Install
 
 1. Install the iFly 737 MAX 8 and load it once in the simulator.
 2. Close the simulator.
 3. Download `737-MAX-9-Installer.exe` from [Releases](../../releases/latest) and open it.
-4. Open an airline, pick your registrations and press **Install**.
+4. Choose the MAX 9, open an airline, pick your registrations and press **Install**. For your MAX 8, choose the MAX 8 instead.
 
 It then shows up in the aircraft list as iFly 737-MAX9. The aircraft with one registration from every airline takes about 9 GB on disk, and all 344 take about 32 GB. The download is never more than 1 GB. If Windows says the publisher is unknown, choose **More info**, then **Run anyway**.
 

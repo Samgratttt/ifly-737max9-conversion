@@ -248,7 +248,8 @@ fn main() -> Result<()> {
         }
     }
     let ifly_version = man["package_version"].as_str().context("no MAX 8 version")?.to_string();
-    let ix = Index { format: FORMAT, version: plan.version, ifly_version, assets, blobs, components: comps, moved: plan.moved, news: plan.news };
+    let (more, comps): (Vec<_>, Vec<_>) = comps.into_iter().partition(|c| c.packages.iter().any(|p| p == max9core::RENEWED_PKG));
+    let ix = Index { format: FORMAT, version: plan.version, ifly_version, assets, blobs, components: comps, more, moved: plan.moved, news: plan.news };
     let t = serde_json::to_string(&ix)?;
     Index::parse(&t)?;
     fs::write(out.join("index.json"), t)?;

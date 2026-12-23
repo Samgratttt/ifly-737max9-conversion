@@ -17,6 +17,9 @@ pub struct Index {
     /// blob id -> where it is
     pub blobs: BTreeMap<String, Blob>,
     pub components: Vec<Component>,
+    /// Parts that installers up to 1.4.0 would refuse the whole release for (they know no MAX 8 package). They skip this list; `parse` adds it to `components`.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub more: Vec<Component>,
     /// liveries an earlier release had under another name: what was there -> what takes its place
     #[serde(default)]
     pub moved: Vec<Moved>,
@@ -113,10 +116,12 @@ pub struct Source {
 
 impl Index {
     pub fn parse(text: &str) -> Result<Self> {
-        let i: Index = serde_json::from_str(text)?;
+        let mut i: Index = serde_json::from_str(text)?;
         if i.format != FORMAT {
             bail!("This release needs a newer installer. Open the installer again to let it update itself, or download the latest one from GitHub.");
         }
+        let more = std::mem::take(&mut i.more);
+        i.components.extend(more);
         for c in &i.components {
             for p in &c.packages {
                 if !crate::is_our_package(p) {
