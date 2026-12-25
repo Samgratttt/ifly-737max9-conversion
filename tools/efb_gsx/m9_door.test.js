@@ -7,7 +7,7 @@ function tablet(vars, disk = {}) {
 }
 test('starts with what the real aircraft has, same as the installer says', () => {
   const box = {}; vm.runInNewContext(fs.readFileSync(__dirname + '/../../app/ui/spec.js', 'utf8') + '\n;this.S = typeof Spec !== "undefined" ? Spec : null;', Object.assign(box, { window: box, document: undefined }));
-  const S = box.S || Object.values(box).find(x => x && typeof x.door === 'function'), regs = [...new Set(fs.readFileSync(__dirname + '/../../target/r1.2.2/index.json', 'utf8').match(/\b(N\d{2,5}[A-Z]{0,2}|XA-[A-Z]{3}|HP-99\d\d[A-Z]{3}|(?:A6|TF|TC|PH)-[A-Z]{3})\b/g))];
+  const S = box.S || Object.values(box).find(x => x && typeof x.door === 'function'), regs = [...new Set(fs.readFileSync(__dirname + '/../../target/r1.9.9/index.json', 'utf8').match(/\b(N\d{2,5}[A-Z]{0,2}|XA-[A-Z]{3}|HP-99\d\d[A-Z]{3}|(?:A6|TF|TC|PH)-[A-Z]{3})\b/g))];
   assert.ok(regs.length >= 319, regs.length); for (const r of regs) assert.equal(tablet({}).d.real(T(r)), { plug: 1, exit: 2, off: 3 }[S.door(r)], r);
   assert.equal(tablet({}).d.real('iFly 737-MAX9 (178Seats)'), 1);
 });

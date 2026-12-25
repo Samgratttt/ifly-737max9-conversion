@@ -1,5 +1,26 @@
 [
  {
+  "version": "1.9.10",
+  "title": "Easier flare",
+  "text": "The MAX 9 was balanced too far forward, so the nose felt heavy just before touchdown. It now balances like the MAX 8.",
+  "items": []
+ },
+ {
+  "version": "1.9.10",
+  "title": "Cleaner paint",
+  "text": "The lines on HP-9927CMP and XA-GQS now meet behind the wing, and the belly line no longer stops halfway.",
+  "items": [
+   "HP-9927CMP",
+   "XA-GQS"
+  ]
+ },
+ {
+  "version": "1.9.10",
+  "title": "Tablet options that fit",
+  "text": "Every option is on one page, turnaround included, and you can drag the page if you need to. On the MAX 8 too.",
+  "items": []
+ },
+ {
   "version": "1.9.9",
   "title": "MAX 8 Renewed",
   "text": "iFly's MAX 8 gets GSX, turnaround and its own tablet app, calmer taxi steering, a calmer rudder and moving engines. Your MAX 8's own files stay as they are.",
