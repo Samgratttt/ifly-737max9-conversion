@@ -182,7 +182,7 @@ body:is(.grid, .regs) :is(#repair, #remove, #names) { display: none; } body.tigh
 .e-jet { position: absolute; left: var(--pad); right: var(--pad); top: 1.5vh; height: 29vh; display: grid; place-items: center; } .e-jet .f-jet { height: 29vh; max-width: 100%; }
 .e-adds { list-style: none; padding: 0; position: absolute; left: var(--pad); right: var(--pad); top: 34vh; display: grid; grid-template-columns: repeat(4, 1fr); gap: 2.6vh 34px; } .e-adds li { display: grid; grid-template-columns: 30px 1fr; gap: 13px; } .e-adds svg { width: 30px; height: 30px; stroke-width: 1.6; } .e-adds b { font: 600 17px/1.75 var(--font); } .e-adds p { color: var(--grey); font-size: 14.5px; line-height: 1.38; max-width: 25em; }
 .eight .big { position: absolute; left: var(--pad); bottom: 66px; font-size: clamp(60px, 12.5vh, 112px); right: calc(var(--go) + 80px); } .e-sub { position: absolute; left: var(--pad); bottom: 44px; color: var(--grey); }
-body:is(.family, .eight) :is(#gl, .ruler, .view, .stage, #main .low, #lamp) { visibility: hidden; } body.family .act { visibility: hidden; } body.family #home-open { display: none; }
+body:is(.family, .eight) :is(#gl, .ruler, .view, .stage, #main .low, #lamp) { visibility: hidden; } body.family .act { visibility: hidden; } body.family #home-open { display: none; } body:not(.family) #coffee { display: none; }
 #home-open { position: absolute; left: var(--pad); } #home-open + .brand { transition: none; } body:not(.family) .brand { margin-left: 132px; }
 
 /* what's new: everything on one page */

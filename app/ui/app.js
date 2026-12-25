@@ -844,6 +844,7 @@ async function closeNews() {
   el.hidden = true; delete el.dataset.out; $('home').inert = false; $('main').inert = room === 'home';
 }
 addEventListener('keydown', e => { if (e.key === 'Escape' && !$('news').hidden && $('tour').hidden) { e.stopPropagation(); closeNews(); } }, true);
+$('coffee').onclick = () => api.openCoffee();
 $('tour-open').onclick = () => { const r = $('tour-open').getBoundingClientRect(); newsAt = [r.left + r.width / 2, r.top + r.height / 2]; $('news').hidden ? openNews() : closeNews(); }; $('tour-skip').onclick = endTour; $('tour-next').onclick = () => slide(step + 1); $('tour-play').onclick = () => play(!playing);
 addEventListener('keydown', e => { if ($('tour').hidden || $('tour').dataset.out) return; if (e.key === 'Escape') endTour(); if (e.key === 'ArrowRight') slide(step + 1); if (e.key === 'ArrowLeft' && step > 0) slide(step - 1); });
 
