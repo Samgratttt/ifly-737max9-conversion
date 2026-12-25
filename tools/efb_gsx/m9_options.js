@@ -71,8 +71,8 @@ window.M9OPT = (function () {
       .then(function () { working = false; draw(); });
   }
 
-  var CSS = '#m9opt{position:absolute;left:0;right:0;top:0;bottom:0;z-index:900;overflow-y:auto;background:#f2f2f7;color:#000;font-family:"Segoe UI",Roboto,sans-serif;padding:5.2vw 0 7vw}' +
-    '#m9opt .w{width:64vw;margin:0 auto}#m9opt h1{font-size:3vw;font-weight:600;margin:0 0 2vw}#m9opt h2{font-size:1.5vw;font-weight:600;margin:2.2vw 0 .7vw;color:#444}' +
+  var CSS = '#m9opt{position:absolute;left:0;right:0;top:0;bottom:0;z-index:900;overflow-y:auto;-webkit-user-select:none;user-select:none;background:#f2f2f7;color:#000;font-family:"Segoe UI",Roboto,sans-serif;padding:4.6vw 0 6vw}' +
+    '#m9opt .w{width:91vw;margin:0 auto}#m9opt .c{display:flex;align-items:flex-start}#m9opt .c>div{flex:1 1 0;min-width:0}#m9opt .c>div+div{margin-left:2vw}#m9opt h1{font-size:2.6vw;font-weight:600;margin:0}#m9opt h2{font-size:1.5vw;font-weight:600;margin:2.2vw 0 .7vw;color:#444}' +
     '#m9opt .g{background:#fff;border-radius:1vw;overflow:hidden}#m9opt .r{display:flex;align-items:center;padding:1.15vw 1.6vw;cursor:pointer}#m9opt .r+.r{border-top:1px solid #e3e3e8}' +
     '#m9opt .t{flex:1;padding-right:2vw}#m9opt b{display:block;font-size:1.65vw;font-weight:500}#m9opt small{display:block;font-size:1.25vw;color:#5c5c63;margin-top:.2vw}' +
     '#m9opt i{flex:none;position:relative;width:4.4vw;height:2.6vw;border-radius:1.3vw;background:#d1d1d6;transition:background .2s}#m9opt i:after{content:"";position:absolute;left:.2vw;top:.2vw;width:2.2vw;height:2.2vw;border-radius:50%;background:#fff;transition:transform .2s}' +
@@ -93,13 +93,29 @@ window.M9OPT = (function () {
     var s = status || (alive ? 'Gets your newest SimBrief plan, sends it to the plane and starts Use GSX.' : 'Works on the tablets in the MAX 9 cockpit.');
     if (el.querySelector('.s').textContent !== s) el.querySelector('.s').textContent = s;
   }
+  /* the cockpit tablet has no wheel and no touch scrolling: a drag moves the page, and does not press what it started on */
+  function drag(box) {
+    var y0 = 0, top = 0, down = false, moved = false;
+    box.addEventListener('mousedown', function (e) { down = true; moved = false; y0 = e.clientY; top = box.scrollTop; });
+    box.addEventListener('mousemove', function (e) {
+      if (!down) return;
+      if (e.buttons === 0) { down = false; return; }
+      if (Math.abs(e.clientY - y0) > 8) moved = true;
+      if (moved) box.scrollTop = top - (e.clientY - y0);
+    });
+    box.addEventListener('mouseup', function () { down = false; });
+    box.addEventListener('click', function (e) { if (moved) { moved = false; e.stopImmediatePropagation(); e.preventDefault(); } }, true);
+  }
   function open() {
     if (el) return;
     if (!document.getElementById('m9optcss')) { var c = document.createElement('style'); c.id = 'm9optcss'; c.textContent = CSS; document.head.appendChild(c); }
     el = document.createElement('div'); el.id = 'm9opt';
-    el.innerHTML = '<div class="w"><h1>MAX 9 Options</h1>' + GROUPS.map(function (g) {
+    var parts = GROUPS.map(function (g) {
       return '<h2>' + g[0] + '</h2><div class="g">' + g[1].map(function (x) { return '<div class="r" data-o="' + x[0] + '"><div class="t"><b>' + x[3] + '</b><small>' + x[4] + '</small></div><i></i></div>'; }).join('') + '</div>';
-    }).join('') + (window.M9DOOR ? '<h2>Aircraft</h2><div class="g"><div class="r"><div class="t"><b>Mid-cabin door</b><small class="d"></small></div><div class="s4">' + window.M9DOOR.ORDER.map(function (n) { return '<span data-d="' + n + '">' + window.M9DOOR.NAMES[n] + '</span>'; }).join('') + '</div></div></div>' : '') + '<h2>Turnaround</h2><div class="g"><div class="r"><div class="t"><b>Next flight</b><small class="s"></small></div><button class="n">Load next flight</button></div></div></div><button class="x">Home</button>';
+    });
+    parts.push(window.M9DOOR ? '<h2>Aircraft</h2><div class="g"><div class="r"><div class="t"><b>Mid-cabin door</b><small class="d"></small></div><div class="s4">' + window.M9DOOR.ORDER.map(function (n) { return '<span data-d="' + n + '">' + window.M9DOOR.NAMES[n] + '</span>'; }).join('') + '</div></div></div>' : '', '<h2>Turnaround</h2><div class="g"><div class="r"><div class="t"><b>Next flight</b><small class="s"></small></div><button class="n">Load next flight</button></div></div>');
+    el.innerHTML = '<div class="w"><h1>MAX 9 Options</h1><div class="c"><div>' + parts[0] + parts[2] + '</div><div>' + parts[1] + parts[3] + '</div></div></div><button class="x">Home</button>';
+    drag(el);
     el.addEventListener('click', function (e) {
       var t = e.target.closest('[data-o]'), d = e.target.closest('[data-d]');
       if (d) return window.M9DOOR.pick(d.getAttribute('data-d'));
